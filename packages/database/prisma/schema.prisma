@@ -252,6 +252,7 @@ model Deal {
 }
 
 model Booking {
+  originalPaise   Int?
   id              String                 @id @default(uuid()) @db.Uuid
   status          BookingStatus
   pricePaise      Int
@@ -284,6 +285,10 @@ model BookingStatusHistory {
 }
 
 model Payment {
+  method      String?
+  scenario    String?
+  dueAt       DateTime?     @db.Timestamptz(3)
+  checkoutUrl String?
   id          String        @id @default(uuid()) @db.Uuid
   amountPaise Int
   status      PaymentStatus
@@ -296,6 +301,7 @@ model Payment {
 }
 
 model Refund {
+  status      String   @default("SUCCEEDED")
   id          String   @id @default(uuid()) @db.Uuid
   amountPaise Int
   reference   String   @unique

@@ -29,7 +29,7 @@ type Receipt = ReturnType<typeof view>;
 function missing(): never {
   throw new BookingError(404, "NOT_FOUND", "Booking or slot not found.");
 }
-async function lockSlot(tx: Tx, slotId: string) {
+export async function lockSlot(tx: Tx, slotId: string) {
   // Same order as owner calendar writes. Shared business locks allow independent slot transactions.
   const [business] = await tx.$queryRaw<
     { id: string; status: string; archivedAt: Date | null }[]
@@ -71,7 +71,7 @@ async function record(
     },
   });
 }
-async function transition(
+export async function transition(
   tx: Tx,
   b: Booking,
   to: BookingStatus,
@@ -98,7 +98,7 @@ async function transition(
   await record(tx, updated, businessId, actorId, at);
   return updated;
 }
-async function release(
+export async function release(
   tx: Tx,
   b: Booking,
   to: "EXPIRED" | "CANCELLED",
@@ -125,7 +125,7 @@ async function release(
   }
   return updated;
 }
-async function expireLocked(
+export async function expireLocked(
   tx: Tx,
   slotId: string,
   businessId: string,
@@ -212,6 +212,7 @@ export async function reserve(
         )
           unavailable();
         let pricePaise = slot.resource.pricePaise ?? slot.service.pricePaise;
+        let originalPaise = pricePaise;
         if (dealId) {
           const deal = await tx.deal.findFirst({
             where: {
@@ -228,6 +229,7 @@ export async function reserve(
               "This offer is no longer available.",
             );
           pricePaise = deal.pricePaise;
+          originalPaise = deal.originalPaise;
         }
         if (
           expectedPricePaise !== undefined &&
@@ -252,6 +254,7 @@ export async function reserve(
             customerId,
             status: "PENDING",
             pricePaise,
+            originalPaise,
             commissionBps,
             commissionPaise: Math.round((pricePaise * commissionBps) / 10000),
             createdAt: now,

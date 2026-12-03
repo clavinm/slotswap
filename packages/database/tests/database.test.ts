@@ -57,7 +57,7 @@ test("database rejects orphan and duplicate memberships", async () => {
 });
 
 test("database enforces positive, non-overlapping intervals and same-branch service references", async () => {
-  const slot = await db.slot.findFirstOrThrow();
+  const slot = await db.slot.findFirstOrThrow({ where: { retiredAt: null } });
   const base = {
     branchId: slot.branchId,
     resourceId: slot.resourceId,

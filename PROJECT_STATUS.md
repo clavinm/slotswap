@@ -1,6 +1,6 @@
 # SlotSwap project status
 
-**Current milestone:** Phase 5 completed. Phase 6 is next.
+**Current milestone:** Phase 6 is IN_PROGRESS. Local checkout and the Juspay sandbox adapter are implemented. Merchant-hosted verification is pending.
 
 ## Phase 0 — Repository inspection and planning
 
@@ -225,3 +225,49 @@ Ran the final staged sources from an empty temporary checkout against fresh loca
 **Operating state and limits.** The development marketplace is available at [localhost:3000/marketplace](http://localhost:3000/marketplace). Street tiles and owner-hosted photos depend on their respective hosts. The map’s degraded state was exercised with tile requests blocked. The clean verification run stopped its isolated test services. Existing local infrastructure and public map tiles required no paid service activation. The seeded checkout requires no additional manual setup for this phase.
 
 **Next milestone.** Phase 6, checkout and payment simulation, is NOT_STARTED.
+
+## Phase 6 — Checkout and payment simulation
+
+Status: IN_PROGRESS · Verified locally on 2026-12-03 (Asia/Kolkata)
+
+### Prerequisite verification
+
+Read the plan, prior status, architecture, decision log and master specification. Verified the original specification and the repository integrity checks. Rebuilt the Phase 5 checkpoint `2cb8b80` in an empty directory. The prior 19 Vitest and 22 Playwright tests passed, including authentication, tenant isolation, marketplace discovery and the two-process booking races. Lint, formatting, type checking and the production build passed.
+
+### Implementation and decisions
+
+Customers can open checkout from their booking history, inspect the saved price and hold countdown, accept the terms, pay, revisit a receipt, cancel an eligible booking and show a one-use QR ticket at the branch. The owner dashboard accepts a scanned or pasted ticket code from 30 minutes before the appointment until its end. Existing historical bookings retain their saved total.
+
+The provider interface supports local simulation and Juspay HyperCheckout sandbox. The hosted flow creates a server-side session, verifies the merchant order after returns and authenticated webhooks, and checks the provider's full-refund status. The worker recovers pending work after interruption. Duplicate results share a merchant order, commission and ticket. An expired booking stays expired even if a late charge needs a refund.
+
+The additive migration `202612030006_checkout` adds the original price snapshot, provider session and reconciliation fields, refund status, a unique checkout order per reservation and a due-work index. Core implementation is in [the payment domain](packages/domain/payments.ts), [gateway adapters](packages/domain/gateway.ts), [payment handlers](apps/web/src/server/payment/http.ts) and [checkout page](apps/web/src/app/checkout/[id]/page.tsx). Decisions and merchant setup are recorded in [DECISIONS.md](DECISIONS.md) and [README.md](README.md#juspay-hypercheckout-sandbox).
+
+### Acceptance evidence
+
+| Check | Observed result |
+| --- | --- |
+| Successful and duplicate payment | Concurrent callbacks confirmed one booking, booked its slot, sold its selected deal and created one commission and one QR digest. A retry returned the same order. Later catalogue changes did not alter the saved original or payable price. |
+| Failure, pending and delayed payment | Failure released inventory. A pending charge required completion, and a scheduled delayed charge completed through a separate worker pass. Invalid amounts and mismatched providers were rejected. |
+| Expiry and refunds | A callback racing an overdue hold produced a single refund and zero commissions. Replay preserved the next customer's hold. Concurrent refund reconciliation for a cancelled confirmed booking produced one refund for the frozen amount. |
+| Juspay sandbox contract | A fixture transport exercised Session, Order Status and Refund requests, merchant authentication, trusted-link handling, lost-session recovery and duplicate delivery. A return claiming success with a pending provider order left the reservation pending. The webhook rejected a mismatched amount. A verified charge settled once across the return and webhook handlers. |
+| Browser and tenant boundaries | Chrome reserved through the marketplace, paid, reopened the QR from history, redeemed it in the assigned owner's dashboard and displayed completion. Cross-account receipt access, an unrelated owner, a foreign origin, missing terms, an injected price and a repeated check-in were rejected. Checkout fit a 375 px viewport. |
+| Existing development data | Applied the migration to the verified local development database. The health endpoint reported PostgreSQL and Redis healthy. A seeded customer signed in and opened a pre-existing completed booking with its payment reference. |
+
+### Test results
+
+The clean verification directory used a new local PostgreSQL database, Redis and generated test credentials. No merchant account was used in automation.
+
+| Command | Actual result |
+| --- | --- |
+| `npm ci --no-fund` | Installed 684 packages, generated Prisma Client and reported 0 known vulnerabilities. |
+| `npm run db:migrate` twice and `npm run db:seed` twice | Applied all six migrations. The second run found none pending. Both seed runs succeeded. |
+| `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run build` | Passed. |
+| `npm test` | 29/29 database, booking, payment and gateway tests passed. |
+| `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` | 23/23 browser and HTTP tests passed, including checkout and both 100-customer contention runs. |
+| `npm run bookings:expire` | The worker completed one pass and the test services shut down successfully. |
+
+During verification, corrected a pre-existing database test that could choose a retired slot for its active-overlap assertion. Changed the private receipt browser test to check the rendered missing-page state and the scoped API's HTTP 404 separately because Next.js can stream that page with HTTP 200.
+
+### Outstanding merchant verification
+
+The sandbox API key, merchant ID, checkout client ID, public HTTPS callback origin and dashboard webhook credentials were absent. A hosted test payment, webhook delivery and merchant refund still require those settings and a sandbox test instrument. Local simulation is available immediately. Production processing is disabled. Phase 7, cancellation marketplace and dynamic pricing, is NOT_STARTED.

@@ -44,3 +44,9 @@ Accepted for implementation planning on 2026-12-03. Implementation and verificat
 - Evaluate date filters in the branch time zone and price filters in integer paise. Compute straight-line distance from a manually selected centre or consented approximate coordinates using the Haversine formula. Stable ordering and a repeatable-read transaction keep each page consistent with its count.
 - Give the Leaflet map the same page of offers as the list. Group co-located offers under a keyboard-accessible marker with individual appointment links. Browser tile requests occur only when the map is open. The list, marker data and distance filters work without street tiles.
 - Store saved businesses under the existing user/business unique key. Scope reads and writes to the current session. Public results contain listing information only. The booking engine makes the final availability and price check when the customer reserves.
+
+## Phase 6 checkout decisions
+
+Use local simulation by default and the Juspay HyperCheckout hosted sandbox for merchant testing. Pin outbound requests to the sandbox host. Keep keys on the server and use a stable customer routing ID. Verify order, merchant, currency and frozen amount with the Order Status API before settlement. Browser returns and authenticated webhooks can both trigger the same verification.
+
+Use one merchant order per reservation and one full-refund identifier per operation. A verified charge received after expiry is reversed while the original booking stays expired. Owner check-in opens 30 minutes before the appointment and closes at its end. QR codes contain only an opaque token, and the database stores its digest.

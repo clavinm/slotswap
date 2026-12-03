@@ -1,3 +1,4 @@
+import { RedeemTicket } from "@/features/payment/controls";
 import Link from "next/link";
 import type { Dashboard } from "@/server/management/dashboard";
 import { BranchEditor, Catalog } from "./catalog";
@@ -43,6 +44,7 @@ export function BusinessDesk({ data }: { data: Dashboard }) {
               />
             )}
           </section>
+          <RedeemTicket businessId={business.id} />
           {branch && (
             <div key={branch.id}>
               <div className="desk-heading">

@@ -1,3 +1,4 @@
+import { reconcilePayments } from "@slotswap/domain/payments";
 import { database } from "@slotswap/database";
 import { reconcileExpired } from "@slotswap/domain";
 import { setTimeout as delay } from "node:timers/promises";
@@ -16,6 +17,7 @@ async function main() {
   do {
     try {
       const expired = await sweep();
+      await reconcilePayments();
       if (expired || !watch) console.log("Expired reservations:", expired);
     } catch (error) {
       if (!watch) throw error;

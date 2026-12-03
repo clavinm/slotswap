@@ -81,6 +81,11 @@ export async function WorkspaceHome({
                 ) : (
                   row.text
                 )}
+                {role === "customer" && (
+                  <Link className="underline" href={"/checkout/" + row.id}>
+                    Checkout and ticket
+                  </Link>
+                )}
                 {role === "customer" && row.canCancel && (
                   <BookingAction
                     endpoint={"/api/bookings/" + row.id + "/cancel"}

@@ -62,7 +62,22 @@ npm run bookings:expire -- --watch
 
 The pooled database session uses UTC. The upgrade migration recognizes legacy local inventory from its deterministic demo identifiers and restores the intended UTC instants. Verify time-zone provenance separately before applying the upgrade to an imported or unseeded legacy installation.
 
-Optional server settings are `BOOKING_HOLD_MINUTES` (default 5, range 1–60), `BOOKING_COMMISSION_BPS` (default 1000, or 10%) and `BOOKING_CANCEL_LEAD_MINUTES` (default 0, allowing confirmed cancellations until the appointment starts). A settled cancellation records a pending refund for later settlement. Checkout and refund processing belong to later milestones.
+Optional server settings are `BOOKING_HOLD_MINUTES` (default 5, range 1–60), `BOOKING_COMMISSION_BPS` (default 1000, or 10%) and `BOOKING_CANCEL_LEAD_MINUTES` (default 0, allowing confirmed cancellations until the appointment starts). Cancelling a settled reservation queues a full test refund. The same worker also processes delayed local payments, sandbox status checks and pending refunds.
+
+### Test checkout and check-in
+
+Reserve an appointment, open **Checkout and ticket** in your booking history, review the frozen total and accept the terms. Local simulation supports test card and UPI with success, failure, pending, duplicate and delayed outcomes. The delayed callback is due after ten seconds. Use **Check payment status** or leave the worker running. A pending simulated charge also has a manual completion control.
+
+A confirmed booking shows its receipt, directions and a QR code. An assigned owner can scan the QR with a keyboard scanner or paste its code into **Ticket check-in** in the business dashboard. Check-in opens 30 minutes before the appointment and closes at its end. Each ticket can be used once.
+
+### Juspay HyperCheckout sandbox
+
+1. Use your Juspay **sandbox** merchant account to get the API key, merchant ID and payment page client ID. Put them in the ignored root `.env` as `JUSPAY_API_KEY`, `JUSPAY_MERCHANT_ID` and `JUSPAY_CLIENT_ID`. Set `PAYMENT_GATEWAY=juspay-sandbox`.
+2. Serve the test app on a reachable HTTPS origin. Set `JUSPAY_PUBLIC_ORIGIN` and `BETTER_AUTH_URL` to that origin without a trailing slash. Register the return endpoint `/api/payments/juspay/return` in your merchant setup where required.
+3. Configure the sandbox dashboard to send order and refund webhooks to `/api/payments/webhook` on the same origin. Configure matching HTTP Basic credentials in the dashboard and the server-only `JUSPAY_WEBHOOK_USERNAME` and `JUSPAY_WEBHOOK_PASSWORD` settings. Restart the app and reservation worker after changing settings.
+4. Make a new reservation and choose **Continue to Juspay sandbox**. Use the test instrument supplied for your merchant. After return, check the receipt and booking history. Cancel an eligible test booking and check its refund after the worker runs.
+
+The adapter sends API calls exclusively to the Juspay sandbox. Switching to real payments requires a separate production configuration and verification. The local simulation and automated test suite work without a merchant account. Provider setup references are the [Session API](https://juspay.io/in/docs/hyper-checkout/web/base-sdk-integration/session), [Order Status API](https://juspay.io/in/docs/hyper-checkout/web/base-sdk-integration/order-status-api), [webhooks](https://docs.juspay.io/hyper-checkout/web/base-sdk-integration/webhooks) and [Refund Order API](https://juspay.io/in/docs/hyper-checkout/web/base-sdk-integration/refund-order-api).
 
 ### Configuration
 

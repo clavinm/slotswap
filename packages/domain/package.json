@@ -4,6 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./bookings.ts",
+    "./payments": "./payments.ts",
+    "./gateway": "./gateway.ts",
     "./redis": "./redis.ts"
   },
   "dependencies": {

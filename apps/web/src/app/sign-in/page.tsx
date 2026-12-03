@@ -36,10 +36,15 @@ export default function SignIn() {
         return;
       }
       const back = new URLSearchParams(window.location.search).get("returnTo");
-      // Only marketplace listing links may be resumed after authentication.
+      // Resume only recognized internal routes.
       const listing =
         /^\/marketplace\/[a-f0-9-]{36}(?:\?(?:branch|slot)=[a-f0-9-]{36}(?:&slot=[a-f0-9-]{36})?)?$/i;
-      router.replace(back && listing.test(back) ? back : "/workspace");
+      router.replace(
+        back &&
+          (listing.test(back) || /^\/checkout\/[a-f0-9-]{36}$/i.test(back))
+          ? back
+          : "/workspace",
+      );
       router.refresh();
     } catch {
       setError("Could not reach SlotSwap. Try again.");

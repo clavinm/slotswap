@@ -97,3 +97,9 @@ Each reservation saves the price, commission, history, audit, outbox events and 
 The public marketplace, business pages, featured offer and customer suggestions use the [inventory query](apps/web/src/server/marketplace/search.ts). PostgreSQL joins each future available slot to its approved business and active catalog, and uses a lateral join for its cheapest active, unexpired deal. The query binds search inputs and restricts sort orders to a fixed set. The page count and items share a database snapshot. OpenStreetMap supplies browser-requested street tiles. Leaflet renders the same result IDs used by the list, including co-located slots.
 
 Listing actions carry the selected slot, deal and displayed price into the existing reservation API. Customer-scoped favourites, booking history, notifications, waitlists and account settings are read server-side. Saving a business and changing a display name use the existing authenticated, origin-checked, idempotent write handler.
+
+### Phase 6 checkout and check-in
+
+The customer checkout route reads an owned reservation and its frozen amount. The payment domain stores a durable order before contacting a provider. Session creation, status verification and refunds run outside inventory transactions. Reconciliation locks the business and slot, checks expiry with the database clock and commits booking, slot, deal, commission, ticket, audit and outbox changes together. The worker claims outstanding callbacks and refunds from PostgreSQL and reuses their identifiers after interruption. A late charge records a refund without claiming inventory.
+
+The Juspay adapter creates hosted test sessions on the sandbox endpoint. Browser returns and Basic-authenticated webhooks fetch authoritative merchant order details. Receipt pages require the customer's session. Owner check-in matches the QR digest, tenant membership, eligible time window and confirmed booking before redeeming the ticket under the slot lock.

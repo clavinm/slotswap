@@ -248,6 +248,7 @@ export async function seed(now = new Date()) {
                   customerId,
                   status,
                   pricePaise: amount,
+                  originalPaise: kind.price,
                   commissionBps: 1000,
                   commissionPaise: amount / 10,
                   createdAt: at,

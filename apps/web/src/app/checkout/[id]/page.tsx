@@ -1,0 +1,210 @@
+import Link from "next/link";
+import Image from "next/image";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import QRCode from "qrcode";
+import { z } from "zod";
+import { database } from "@slotswap/database";
+import {
+  BookingError,
+  cancellationLeadMinutes,
+  eligibleConfirmedCancellation,
+  getBooking,
+} from "@slotswap/domain";
+import { configuredProvider, JUSPAY, LOCAL } from "@slotswap/domain/gateway";
+import { receiptTicket } from "@slotswap/domain/payments";
+import { viewer } from "@/server/auth";
+import { money, appointment } from "@/features/marketplace/query";
+import { BookingAction } from "@/features/booking/action";
+import { PayForm, Refresh, HoldClock } from "@/features/payment/controls";
+export default async function Checkout({
+  params,
+}: PageProps<"/checkout/[id]">) {
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) notFound();
+  const user = await viewer(await headers());
+  if (!user) redirect("/sign-in?returnTo=/checkout/" + id);
+  try {
+    await getBooking(user.id, id);
+  } catch (e) {
+    if (e instanceof BookingError && e.status === 404) notFound();
+    throw e;
+  }
+  const b = await database().booking.findFirst({
+    where: { id, customerId: user.id },
+    include: {
+      payments: { include: { refunds: true }, orderBy: { createdAt: "desc" } },
+      checkIn: true,
+      slot: {
+        include: {
+          resource: true,
+          service: { include: { branch: { include: { business: true } } } },
+        },
+      },
+    },
+  });
+  if (!b) notFound();
+  const p = b.payments[0],
+    branch = b.slot.service.branch;
+  const held = ["PAYMENT_PENDING", "RESERVED"].includes(b.status),
+    canCancel =
+      held ||
+      (b.status === "CONFIRMED" &&
+        eligibleConfirmedCancellation(b.slot.startsAt, new Date()));
+  const provider = p?.provider ?? configuredProvider(),
+    local = provider !== JUSPAY;
+  const ticket = await receiptTicket(b);
+  const status = b.status.toLowerCase().replaceAll("_", " "),
+    original = b.originalPaise ?? b.pricePaise;
+  const lead = cancellationLeadMinutes();
+  return (
+    <main className="wrap workspace" id="main">
+      <Link href="/workspace/customer">← Booking history</Link>
+      <h1>
+        {held
+          ? "Reservation checkout"
+          : b.status === "CONFIRMED"
+            ? "Booking confirmed"
+            : "Booking details"}
+      </h1>
+      <div className="checkout-layout">
+        <section className="desk-panel space-y-3">
+          <h2>{b.slot.service.name}</h2>
+          <p>
+            {branch.business.name} · {branch.name}, {branch.locality}
+          </p>
+          <p>
+            {appointment(b.slot.startsAt.toISOString(), branch.timezone)} ·{" "}
+            {b.slot.resource.name}
+          </p>
+          <a
+            className="underline"
+            href={
+              "https://www.google.com/maps/dir/?api=1&destination=" +
+              branch.latitude +
+              "," +
+              branch.longitude
+            }
+          >
+            Directions to the branch
+          </a>
+          <dl className="checkout-facts">
+            <dt>Customer</dt>
+            <dd>
+              {user.name} · {user.email}
+            </dd>
+            <dt>Booking reference</dt>
+            <dd>{b.id}</dd>
+            <dt>Booking status</dt>
+            <dd>{status}</dd>
+            <dt>Appointment price</dt>
+            <dd>{money(original)}</dd>
+            {original > b.pricePaise && (
+              <>
+                <dt>Offer savings</dt>
+                <dd>{money(original - b.pricePaise)}</dd>
+              </>
+            )}
+            <dt>Total</dt>
+            <dd>
+              <strong>{money(b.pricePaise)}</strong>
+            </dd>
+          </dl>
+          <p>
+            {lead
+              ? "Cancellations close " +
+                lead +
+                " minutes before the appointment."
+              : "You can cancel before the appointment starts."}
+          </p>
+          {canCancel && (
+            <BookingAction
+              endpoint={"/api/bookings/" + id + "/cancel"}
+              body={{}}
+              label="Cancel reservation"
+            />
+          )}
+        </section>
+        <section className="desk-panel space-y-4">
+          <h2>
+            {ticket
+              ? "Your check-in ticket"
+              : local
+                ? "Simulated payment"
+                : "Juspay sandbox payment"}
+          </h2>
+          {held && b.expiresAt && (
+            <HoldClock expires={b.expiresAt.toISOString()} />
+          )}
+          {held && (!p || p.provider === JUSPAY) && (
+            <PayForm id={id} local={local} />
+          )}
+          {p && (
+            <>
+              <p>
+                {local ? "Simulated payment" : "Juspay sandbox"} ·{" "}
+                {p.method ?? "Test payment"} · {p.status.toLowerCase()}
+              </p>
+              <p className="break-all">Payment reference {p.reference}</p>
+              {b.status === "PAYMENT_PENDING" && (
+                <p>
+                  {p.scenario === "delayed"
+                    ? "Test confirmation is scheduled. Check again in a few seconds."
+                    : "Awaiting payment confirmation."}
+                </p>
+              )}
+              {p.status === "FAILED" && (
+                <p>
+                  Your reservation was released.{" "}
+                  <Link href="/marketplace" className="underline">
+                    Find another appointment
+                  </Link>
+                </p>
+              )}
+              {(b.status === "PAYMENT_PENDING" ||
+                b.status === "REFUND_PENDING" ||
+                p.refunds.some((r) => r.status === "PENDING")) && (
+                <Refresh id={id} />
+              )}
+              {b.status === "PAYMENT_PENDING" &&
+                p.provider === LOCAL &&
+                p.scenario === "pending" && <Refresh id={id} complete />}
+              {p.refunds.map((r) => (
+                <p key={r.id} className="break-all">
+                  Test refund · {money(r.amountPaise)} ·{" "}
+                  {r.status.toLowerCase()} · {r.reference}
+                </p>
+              ))}
+            </>
+          )}
+          {ticket && (
+            <>
+              <Image
+                unoptimized
+                src={await QRCode.toDataURL(ticket, { width: 208, margin: 4 })}
+                width={208}
+                height={208}
+                alt="One-time check-in QR ticket"
+              />
+              <p>
+                Show this ticket at the branch from 30 minutes before your
+                appointment until it ends.
+              </p>
+              <details>
+                <summary>Show ticket code</summary>
+                <code className="break-all">{ticket}</code>
+              </details>
+            </>
+          )}
+          {b.checkIn?.redeemedAt && (
+            <p>
+              Checked in{" "}
+              {appointment(b.checkIn.redeemedAt.toISOString(), branch.timezone)}
+            </p>
+          )}
+          {!held && !p && <p>This booking has no payment receipt.</p>}
+        </section>
+      </div>
+    </main>
+  );
+}

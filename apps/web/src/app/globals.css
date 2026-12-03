@@ -599,3 +599,28 @@ footer span:first-child {
     gap: 6px;
   }
 }
+
+.checkout-layout {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+  margin-block: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+.checkout-layout > section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.checkout-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.65rem 1rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--border);
+}
+.checkout-facts dt {
+  color: var(--muted-foreground);
+}
+.checkout-facts dd {
+  text-align: right;
+}
