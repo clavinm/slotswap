@@ -1,0 +1,103 @@
+"use client";
+import { useState } from "react";
+import {
+  ArrowUpRight,
+  Volleyball,
+  Scissors,
+  Gamepad2,
+  Search,
+} from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogTrigger,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+const categories = [
+  {
+    name: "Sports courts",
+    summary: "Turfs, courts & pitches",
+    icon: Volleyball,
+    color: "court",
+    detail:
+      "Explore time on football turfs and badminton, tennis and pickleball courts. Each slot covers a single playing area.",
+  },
+  {
+    name: "Salons",
+    summary: "Hair, styling & grooming",
+    icon: Scissors,
+    color: "salon",
+    detail:
+      "Discover appointment times for haircuts, styling and grooming. Each opening pairs a service with an available salon resource.",
+  },
+  {
+    name: "Gaming centres",
+    summary: "Consoles & gaming stations",
+    icon: Gamepad2,
+    color: "gaming",
+    detail:
+      "Find sessions on console and PC gaming stations. Each slot covers a specific station and play time.",
+  },
+];
+export function Directory() {
+  const [query, setQuery] = useState("");
+  const matches = categories.filter((c) =>
+    [c.name, c.summary, c.detail]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  return (
+    <section id="categories">
+      <div className="directory-head">
+        <h2>Explore by category</h2>
+        <label className="filter">
+          <Search size={17} />
+          <span className="sr-only">Filter categories</span>
+          <Input
+            type="search"
+            value={query}
+            placeholder="Find a category"
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+      </div>
+      <div className="category-grid">
+        {matches.map((c) => (
+          <Dialog key={c.name}>
+            <Card className="category">
+              <DialogTrigger asChild>
+                <button className="category-button">
+                  <span className={"category-icon " + c.color}>
+                    <c.icon size={28} />
+                  </span>
+                  <span>
+                    <strong>{c.name}</strong>
+                    <small>{c.summary}</small>
+                  </span>
+                  <ArrowUpRight size={17} aria-hidden />
+                </button>
+              </DialogTrigger>
+            </Card>
+            <DialogContent>
+              <DialogTitle>{c.name}</DialogTitle>
+              <DialogDescription>{c.detail}</DialogDescription>
+            </DialogContent>
+          </Dialog>
+        ))}
+      </div>
+      {matches.length === 0 && (
+        <div role="status" className="empty-filter">
+          <p>No categories match “{query}”.</p>
+          <Button variant="outline" onClick={() => setQuery("")}>
+            Clear search
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}

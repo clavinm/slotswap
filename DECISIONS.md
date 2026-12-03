@@ -11,3 +11,9 @@ Accepted for implementation planning on 2026-12-03. Implementation and verificat
 | Enforce authorization per actor and tenant in server use cases. | Membership grants business access; customer records are owner-scoped and admin actions require a platform role. Repository predicates and composite foreign keys enforce the same boundaries on nested resources. |
 | Store INR in paise, rates in basis points and instants in UTC. | Compute nonnegative amounts with integer arithmetic and round half up to the nearest paise. Snapshot the accepted price and commission. Display dates and generate branch schedules using Asia/Kolkata for the Mangaluru demo. |
 | Use local infrastructure and simulated external integrations. | Compose Postgres and Redis form the local data plane. A local payment adapter and mock messaging adapters let tests cover retries and failures with fictional data and no billing account. Neon remains an optional future database configuration. |
+
+## Phase 1 implementation decisions
+
+- Pin Node 26.13.1 and direct package versions, and track the npm workspace lockfile. The tested frontend uses Next.js 16.5.0, React 19.3.1 and Tailwind CSS 4.3.5.
+- Keep the three workspace shells public and visibly labeled as previews during Phase 1. They contain presentation only. Phase 2 must introduce server-side authorization before private reads or writes are attached.
+- Bundle fonts and the landing photograph locally. Use semantic CSS variables across the shadcn/ui primitives, system theme by default and a browser-persisted override.
