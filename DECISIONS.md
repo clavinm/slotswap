@@ -29,3 +29,11 @@ Accepted for implementation planning on 2026-12-03. Implementation and verificat
 - Registration creates a pending business and its membership in one transaction. An applicant gains an owner workspace and retains access to personal bookings. Only an administrator can approve or reject a pending registration.
 - Serialize management writes per business in PostgreSQL. Validate the current membership before serving a retried command. Store the audit entry, result and domain changes in one transaction.
 - Generate slots from the branch’s local calendar date, time zone and weekly hours. A holiday closes the branch. Manual blocks reserve their intervals until released. Superseded unsold inventory is retired so revised schedules can reuse the time while preserving historical references.
+
+## Phase 4 implementation decisions
+
+- Use a five-second Redis lease for admission and a configurable five-minute PostgreSQL hold. Bound a hold by appointment start. A deal cutoff controls entry into the hold. Subsequent changes in price leave the captured price and commission intact.
+- Return the original receipt for a successful idempotent write. Expose current state through a customer-scoped booking read. A changed payload under the same key conflicts. Failed database transactions leave the key reusable.
+- Reconcile due holds on the selected slot during reservation, on a due booking read, and through an independent local expiry command. Continuous mode scans every 15 seconds and resumes after interruptions. Phase 8 will schedule the same expiry logic using BullMQ.
+- Permit cancellation of an unexpired temporary hold. A confirmed appointment follows the configured lead time. Cancelling a settled booking persists a refund-pending transition and outbox event for later settlement. Keep sold offers as historical records.
+- Use UTC on every PostgreSQL application connection. The adapter sends UTC wall times without an offset. The database connection must interpret writes and return reads in the same time zone. Render appointment dates using the branch time zone.

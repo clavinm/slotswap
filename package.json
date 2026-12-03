@@ -20,9 +20,11 @@
     "db:migrate": "prisma migrate deploy --config prisma.config.ts",
     "db:seed": "tsx --env-file-if-exists=.env packages/database/seed.ts",
     "postinstall": "npm run db:generate",
-    "test": "vitest run packages/database/tests",
+    "test": "vitest run packages/database/tests packages/domain/tests --no-file-parallelism",
     "local:start": "node scripts/local-env.mjs && node --env-file=.env scripts/native-services.mjs start",
-    "local:stop": "node --env-file=.env scripts/native-services.mjs stop"
+    "local:stop": "node --env-file=.env scripts/native-services.mjs stop",
+    "bookings:expire": "tsx --env-file-if-exists=.env scripts/expire-bookings.ts",
+    "test:concurrency": "playwright test tests/contention.spec.ts --workers=1"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

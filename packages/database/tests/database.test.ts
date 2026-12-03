@@ -116,6 +116,7 @@ test("adjacent resource intervals are accepted, duplicate active holds rejected"
         slotId: slot.id,
         customerId: customer.id,
         status: "RESERVED" as const,
+        expiresAt: new Date(Date.now() + 300000),
         pricePaise: 100,
         commissionPaise: 10,
         commissionBps: 1000,

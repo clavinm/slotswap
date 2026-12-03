@@ -1,21 +1,6 @@
-import Redis from "ioredis";
 import { createHash } from "node:crypto";
-let client: Redis | undefined;
-export function redis() {
-  if (!process.env.REDIS_URL) throw new Error("Configure REDIS_URL.");
-  if (!client) {
-    client = new Redis(process.env.REDIS_URL, {
-      lazyConnect: true,
-      maxRetriesPerRequest: 1,
-      connectTimeout: 2000,
-      commandTimeout: 3000,
-    });
-    client.on("error", () => {
-      /* Callers handle command failure without logging the endpoint. */
-    });
-  }
-  return client;
-}
+import { redis } from "@slotswap/domain/redis";
+export { redis };
 export async function consume(
   key: string,
   { window, max }: { window: number; max: number },

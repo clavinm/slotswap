@@ -12,6 +12,8 @@ export function database() {
   return (cache.slotSwapDatabase ??= new PrismaClient({
     adapter: new PrismaPg({
       connectionString: process.env.DATABASE_URL,
+      // The adapter sends UTC wall times without offsets and expects UTC in timestamptz results.
+      options: "-c timezone=UTC",
       connectionTimeoutMillis: 3000,
     }),
   }));

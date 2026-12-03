@@ -1,6 +1,6 @@
 # SlotSwap project status
 
-**Current milestone:** Phase 3 completed. Phase 4 is next.
+**Current milestone:** Phase 4 completed. Phase 5 is next.
 
 ## Phase 0 — Repository inspection and planning
 
@@ -135,3 +135,44 @@ The final run installed the staged sources into an empty directory and used dedi
 **Operating state.** The development app and seeded services are running at localhost:3000. Dedicated test services were stopped after verification. All application and data checks used local services. Hosted database credentials were not used and no paid services were activated.
 
 **Next milestone.** Phase 4, booking engine and concurrency, is NOT_STARTED.
+
+## Phase 4 — Booking engine and concurrency
+
+Status: COMPLETED · Verified 2026-12-03 (Asia/Kolkata)
+
+### Prerequisite checks
+
+Started from the clean Phase 3 checkpoint `60ff26f`. Read the plan, status, architecture, decisions and master specification. Verified the stored specification against the supplied original, all 14 roadmap phases, Git integrity and the environment-file ignore rules. A clean export of Phase 3 passed installation, migration, seeding, lint, formatting, typechecking and production build. Its 7 database tests and 12 browser/API tests all passed.
+
+### Implementation
+
+Customers can reserve an appointment or active deal, see their frozen price and hold deadline, and cancel from their personal workspace. The authenticated API exposes reserve, read and cancel operations. A five-second Redis lease limits contention. PostgreSQL locks the slot, rechecks its availability, stores the booking and prevents a second active claim with a partial unique index. All changes to booking status pass through the transition rules. History, audit entries, outbox events and the idempotency receipt commit with the inventory change. Replay returns the original receipt. A private booking read returns current state.
+
+Holds default to five minutes and end by appointment start. Cancellation or expiry releases eligible inventory exactly once. A confirmed booking with a settled payment moves to refund pending on eligible cancellation. The local expiry runner scans PostgreSQL on startup, sweeps every 15 seconds in watch mode and also supports a single pass. Abandoned holds can be reclaimed during reservation or reconciled on a due personal booking read.
+
+See the [booking engine](packages/domain/bookings.ts), [transition rules](packages/domain/state.ts), [expiry runner](scripts/expire-bookings.ts), [API handler](apps/web/src/server/booking/http.ts), [database integration tests](packages/domain/tests/booking.test.ts), [contention tests](tests/contention.spec.ts) and [customer workflow test](tests/booking.spec.ts).
+
+### Database changes and corrections
+
+Added a database constraint requiring an expiry for both active temporary booking states. The first clean run of the near-start test revealed that the PostgreSQL adapter interpreted Asia/Kolkata wall time as UTC, shifting the database clock by 5 hours 30 minutes. Set pooled application connections to UTC. Added a transactional migration that recognizes previously shifted inventory using the UTC instant encoded in deterministic seed IDs, preserves those IDs and revalidates interval exclusion. Existing local development and test databases upgraded successfully. The upgraded test database passed all 19 integration/domain tests. Fresh UTC writes were also checked against numeric database epochs.
+
+### Final verification
+
+Exported staged source files to an empty directory and ran the full suite on a new native PostgreSQL cluster and Redis instance with generated local credentials.
+
+| Check | Actual result |
+| --- | --- |
+| Clean install and audit | `npm ci --no-fund` succeeded. `npm audit --audit-level=high` reported 0 known vulnerabilities. |
+| Migrations and seed | Applied all 5 migrations from scratch. A second migration run found none pending. Both seed invocations succeeded. |
+| Database and domain suite | `npm test` passed 19/19. Covered valid and rejected transitions, five-minute and shorter holds, elapsed-time expiry, frozen prices and commission, cancellation policy, replay, safe lock release, rollback and recovery in a fresh Node process. |
+| Static checks | Lint, formatting, strict typecheck and production build all exited 0. |
+| Browser and API | `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` passed 16/16 in 7.6 seconds. Includes reservation and cancellation through the customer UI, receipt access restricted to the booking customer, and earlier phase regressions. |
+| 100 customers, two production web processes | Each customer had a distinct authenticated session. One request returned HTTP 200, 99 returned HTTP 409, and the database contained one RESERVED booking, one HELD slot and one reserved event. |
+| Expired Redis lease during the first transaction | Kept the first request waiting on its PostgreSQL row lock, expired its Redis lease, observed the second server acquire the successor lease, then released the row. The same 100-customer result held. |
+| Interrupted Redis connection | Cut the second server’s TCP connection. The API returned HTTP 503, inventory remained available and the database contained zero bookings for the slot. The original request succeeded after reconnection. |
+| Independent contention rerun | `npm run test:concurrency` passed all 3 scenarios again in 3.3 seconds. |
+| Local development smoke | Seeded customer signed in, saw five reserve controls and signed out. Both dependencies reported healthy. Confirmed that the pooled session uses UTC and its timestamp matched the database epoch within two milliseconds. |
+
+**Operating state.** The local development app and expiry runner are running. The isolated test services were stopped after verification. See the [setup and API guide](README.md) for the two local processes, optional booking settings and retry behavior. No paid services were activated. The UTC migration recognizes the seeded Phase 2/3 data used by this project. For an externally imported or unseeded legacy database, verify the original time-zone provenance before applying it.
+
+**Next milestone.** Phase 5, marketplace and customer experience, is NOT_STARTED. Simulated checkout and refund settlement remain later milestones. BullMQ scheduling is planned for Phase 8.

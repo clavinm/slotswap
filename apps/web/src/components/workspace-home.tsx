@@ -1,3 +1,5 @@
+import { OpenSlots } from "@/features/booking/open-slots";
+import { BookingAction } from "@/features/booking/action";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -52,6 +54,13 @@ export async function WorkspaceHome({ role }: { role: Workspace }) {
                 ) : (
                   row.text
                 )}
+                {role === "customer" && row.canCancel && (
+                  <BookingAction
+                    endpoint={"/api/bookings/" + row.id + "/cancel"}
+                    body={{}}
+                    label="Cancel reservation"
+                  />
+                )}
                 {role === "admin" && <Review id={row.id} />}
               </li>
             ))}
@@ -60,6 +69,7 @@ export async function WorkspaceHome({ role }: { role: Workspace }) {
           <p>{role === "owner" ? "No businesses assigned." : current.empty}</p>
         )}
       </Card>
+      {role === "customer" && <OpenSlots />}
       {role !== "admin" && <Register />}
       <SignOut />
     </main>

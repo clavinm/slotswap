@@ -1,6 +1,6 @@
 # SlotSwap
 
-SlotSwap helps customers find discounted appointments in Mangaluru. The current implementation includes the landing page, category guide, account registration, sign-in, and database-backed customer, business owner and admin workspaces. The featured court session is an illustration. Booking mutations are scheduled for Phase 4.
+SlotSwap helps customers find discounted appointments in Mangaluru. The current implementation includes the landing page, category guide, account registration, sign-in, and database-backed customer, business owner and admin workspaces. The featured court session is an illustration. Customers can reserve available appointments, see their hold expiry and cancel from their workspace.
 
 ## Run locally
 
@@ -42,6 +42,20 @@ From the customer workspace, choose **Register a business** and submit its name.
 
 In **Slot calendar**, choose a branch and day, then generate slots for the selected service and resource. Holidays close the whole branch. Generation includes only complete future sessions inside the opening hours. Repeating generation fills gaps and preserves existing slots and manual blocks. Changes that would invalidate held or booked appointments return a conflict. Schedule edits retire invalid available slots and withdraw their active deals.
 
+### Reserve an appointment
+
+Sign in to the customer workspace and select **Reserve slot** under **Available appointments**. The receipt shows the price and the local time when the hold ends. A hold lasts five minutes or until the appointment starts, whichever comes first. Use **Cancel reservation** in recent bookings to release it early.
+
+For automatic expiry while the app is idle, run the following in a second terminal alongside the web app. The process sweeps on startup and every 15 seconds. To sweep once, omit `-- --watch`. Restarting the process recovers abandoned holds from PostgreSQL. A reservation attempt on an overdue slot also reclaims it immediately.
+
+```sh
+npm run bookings:expire -- --watch
+```
+
+The pooled database session uses UTC. The upgrade migration recognizes legacy local inventory from its deterministic demo identifiers and restores the intended UTC instants. Verify time-zone provenance separately before applying the upgrade to an imported or unseeded legacy installation.
+
+Optional server settings are `BOOKING_HOLD_MINUTES` (default 5, range 1–60), `BOOKING_COMMISSION_BPS` (default 1000, or 10%) and `BOOKING_CANCEL_LEAD_MINUTES` (default 0, allowing confirmed cancellations until the appointment starts). A settled cancellation records a pending refund for later settlement. Checkout and refund processing belong to later milestones.
+
 ### Configuration
 
 The local setup command creates .env with owner-only permissions on first use. [.env.example](.env.example) lists the keys. Runtime requires DATABASE_URL, REDIS_URL, BETTER_AUTH_URL (the exact web origin, without a trailing slash) and BETTER_AUTH_SECRET (at least 32 characters). Optional DIRECT_DATABASE_URL supplies the migration connection when the application uses a pooler. Hosted configuration requires a TLS-enabled database, TCP Redis with TLS and an HTTPS app origin. Keep all credentials server-side. Local seeding requires DEMO_PASSWORD. The other example keys configure Compose ports, credentials and project isolation.
@@ -74,7 +88,7 @@ For Compose, use `docker compose --env-file .env.test up -d --wait` in place of 
 )
 ```
 
-With Google Chrome installed, use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` in place of the last two commands. Playwright starts and stops the production build at 127.0.0.1:3478. Tests create fictional users in the dedicated test database. To stop native test services use `node --env-file=.env.test scripts/native-services.mjs stop --test`.
+With Google Chrome installed, use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` in place of the last two commands. Playwright starts and stops the production build at 127.0.0.1:3478. Tests create fictional users in the dedicated test database. The contention suite also starts a second local production server on port 3479. Run just that suite with `npm run test:concurrency` under the same test environment after building. To stop native test services use `node --env-file=.env.test scripts/native-services.mjs stop --test`.
 
 ### API entry points
 
@@ -88,6 +102,9 @@ With Google Chrome installed, use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` i
 | POST | /api/businesses | Submit a business name for admin review and create its owner membership. |
 | POST | /api/admin/businesses/{id}/review | Review a pending registration with status APPROVED or REJECTED. |
 | POST | /api/businesses/{id}/manage | Update the approved business’s branches, catalog, calendar or slots. |
+| POST | /api/bookings/reserve | Reserve a future slot, optionally at the price of a specified active deal. |
+| GET | /api/bookings/{id} | Read the signed-in customer’s current booking status, frozen price and expiry. |
+| POST | /api/bookings/{id}/cancel | Cancel an eligible personal reservation. Send an empty JSON object. |
 | GET | /api/health | Return PostgreSQL and Redis availability. HTTP 503 indicates a degraded dependency. |
 
 Auth writes use JSON, same-origin cookies and an Origin header matching BETTER_AUTH_URL. Private workspaces validate the current session server-side.
@@ -105,6 +122,8 @@ Business writes require a current session, matching Origin and a UUID in the Ide
 ```
 
 The response includes the number of newly created slots. See the [validated command fields](apps/web/src/features/business/contracts.ts) for the other management operations.
+
+Booking writes use the same cookie, Origin and UUID header conventions. A reservation body accepts `slotId`, an optional `dealId` and an optional integer `expectedPricePaise`. Supplying the displayed price prevents a changed price from being accepted. The response includes the booking ID, status, price and commission in paise, commission rate in basis points and the UTC expiry. Replaying a successful request returns its original receipt. Use GET to check its current status. A competing or stale offer returns HTTP 409. A dependency interruption returns HTTP 503 and the same request can be retried.
 
 ## Design system
 

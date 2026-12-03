@@ -5,5 +5,7 @@ import { resolve } from "node:path";
 // npm runs this workspace with apps/web as its working directory.
 const localSettings = resolve(__dirname, "../../.env");
 if (existsSync(localSettings)) process.loadEnvFile(localSettings);
-const config: NextConfig = { transpilePackages: ["@slotswap/database"] };
+const config: NextConfig = {
+  transpilePackages: ["@slotswap/database", "@slotswap/domain"],
+};
 export default config;

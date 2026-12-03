@@ -1,5 +1,12 @@
 {
   "extends": "../../apps/web/tsconfig.json",
   "compilerOptions": { "incremental": false },
-  "include": ["index.ts", "seed.ts", "tests/**/*.ts", "../../prisma.config.ts"]
+  "include": [
+    "index.ts",
+    "seed.ts",
+    "tests/**/*.ts",
+    "../../prisma.config.ts",
+    "../domain/**/*.ts",
+    "../../scripts/expire-bookings.ts"
+  ]
 }
