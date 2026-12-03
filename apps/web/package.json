@@ -2,24 +2,29 @@
   "name": "@slotswap/web",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --hostname localhost",
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@better-auth/prisma-adapter": "1.7.29",
     "@fontsource-variable/dm-sans": "5.3.0",
     "@fontsource/barlow-condensed": "5.3.0",
+    "@slotswap/database": "*",
+    "better-auth": "1.7.29",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "ioredis": "6.1.1",
     "lucide-react": "1.87.0",
     "next": "16.5.0",
     "next-themes": "0.4.6",
     "radix-ui": "1.8.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "tailwind-merge": "3.7.3"
+    "tailwind-merge": "3.7.3",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",

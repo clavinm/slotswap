@@ -82,17 +82,7 @@ for (const width of [360, 768, 1440]) {
       page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     expect(await overflow()).toBe(false);
     await nav.getByText("Workspaces").click();
-    await expect(
-      page.getByRole("heading", { name: "My bookings" }),
-    ).toBeVisible();
-    await page.getByRole("link", { name: "Business owner" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Business calendar" }),
-    ).toBeVisible();
-    await page.getByRole("link", { name: "Platform admin" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Platform overview" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     expect(await overflow()).toBe(false);
     await nav.getByText("Explore").click();
     await expect(page).toHaveURL(/\/$/);

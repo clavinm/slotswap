@@ -1,0 +1,404 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  OWNER
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  RESERVED
+  PAYMENT_PENDING
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+  COMPLETED
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum SlotStatus {
+  AVAILABLE
+  HELD
+  BOOKED
+  BLOCKED
+}
+
+enum DealStatus {
+  DRAFT
+  ACTIVE
+  SOLD
+  EXPIRED
+  WITHDRAWN
+}
+
+enum BusinessStatus {
+  PENDING
+  APPROVED
+  SUSPENDED
+  REJECTED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id            String               @id @default(uuid()) @db.Uuid
+  name          String
+  email         String               @unique
+  emailVerified Boolean              @default(false)
+  image         String?
+  role          Role                 @default(CUSTOMER)
+  isDemo        Boolean              @default(false)
+  createdAt     DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime             @updatedAt @db.Timestamptz(3)
+  accounts      Account[]
+  sessions      Session[]
+  memberships   BusinessMembership[]
+  bookings      Booking[]
+  waitlists     Waitlist[]
+  notifications Notification[]
+  favourites    Favourite[]
+  audits        AuditLog[]
+  requests      IdempotencyRecord[]
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  token     String   @unique
+  expiresAt DateTime @db.Timestamptz(3)
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Account {
+  id                    String    @id @default(uuid()) @db.Uuid
+  accountId             String
+  providerId            String
+  password              String?
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime? @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @db.Timestamptz(3)
+  scope                 String?
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
+  userId                String    @db.Uuid
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+}
+
+model Verification {
+  id         String   @id @default(uuid()) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([identifier])
+}
+
+model Business {
+  id           String               @id @default(uuid()) @db.Uuid
+  name         String
+  status       BusinessStatus       @default(PENDING)
+  archivedAt   DateTime?            @db.Timestamptz(3)
+  memberships  BusinessMembership[]
+  branches     BusinessBranch[]
+  pricingRules PricingRule[]
+  waitlists    Waitlist[]
+  favourites   Favourite[]
+  audits       AuditLog[]
+}
+
+model BusinessMembership {
+  id         String   @id @default(uuid()) @db.Uuid
+  role       Role     @default(OWNER)
+  businessId String   @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, businessId])
+}
+
+model BusinessBranch {
+  id         String            @id @default(uuid()) @db.Uuid
+  name       String
+  locality   String
+  timezone   String            @default("Asia/Kolkata")
+  latitude   Float
+  longitude  Float
+  businessId String            @db.Uuid
+  business   Business          @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  services   Service[]
+  resources  Resource[]
+  hours      OperatingHour[]
+  holidays   BusinessHoliday[]
+}
+
+model Category {
+  id        String     @id @default(uuid()) @db.Uuid
+  name      String     @unique
+  services  Service[]
+  waitlists Waitlist[]
+}
+
+model Service {
+  id              String         @id @default(uuid()) @db.Uuid
+  name            String
+  durationMinutes Int
+  pricePaise      Int
+  archivedAt      DateTime?      @db.Timestamptz(3)
+  branchId        String         @db.Uuid
+  branch          BusinessBranch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  categoryId      String         @db.Uuid
+  category        Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  slots           Slot[]
+
+  @@unique([branchId, id])
+}
+
+model Resource {
+  id         String         @id @default(uuid()) @db.Uuid
+  name       String
+  capacity   Int            @default(1)
+  archivedAt DateTime?      @db.Timestamptz(3)
+  branchId   String         @db.Uuid
+  branch     BusinessBranch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  slots      Slot[]
+  waitlists  Waitlist[]
+
+  @@unique([branchId, id])
+}
+
+model OperatingHour {
+  id          String         @id @default(uuid()) @db.Uuid
+  weekday     Int
+  openMinute  Int
+  closeMinute Int
+  branchId    String         @db.Uuid
+  branch      BusinessBranch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@unique([branchId, weekday, openMinute])
+}
+
+model BusinessHoliday {
+  id       String         @id @default(uuid()) @db.Uuid
+  date     DateTime       @db.Date
+  branchId String         @db.Uuid
+  branch   BusinessBranch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@unique([branchId, date])
+}
+
+model Slot {
+  id         String     @id @default(uuid()) @db.Uuid
+  branchId   String     @db.Uuid
+  serviceId  String     @db.Uuid
+  resourceId String     @db.Uuid
+  service    Service    @relation(fields: [branchId, serviceId], references: [branchId, id], onDelete: Restrict)
+  resource   Resource   @relation(fields: [branchId, resourceId], references: [branchId, id], onDelete: Restrict)
+  startsAt   DateTime   @db.Timestamptz(3)
+  endsAt     DateTime   @db.Timestamptz(3)
+  status     SlotStatus @default(AVAILABLE)
+  deals      Deal[]
+  bookings   Booking[]
+
+  @@unique([resourceId, startsAt])
+  @@index([status, startsAt])
+}
+
+model Deal {
+  id              String     @id @default(uuid()) @db.Uuid
+  originalPaise   Int
+  pricePaise      Int
+  cutoffAt        DateTime   @db.Timestamptz(3)
+  status          DealStatus @default(DRAFT)
+  slotId          String     @db.Uuid
+  slot            Slot       @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  bookings        Booking[]  @relation("Offer")
+  sourceBookingId String?    @unique @db.Uuid
+  sourceBooking   Booking?   @relation("Replacement", fields: [sourceBookingId], references: [id], onDelete: Restrict)
+
+  @@unique([slotId, id])
+  @@index([status, cutoffAt])
+}
+
+model Booking {
+  id              String                 @id @default(uuid()) @db.Uuid
+  status          BookingStatus
+  pricePaise      Int
+  commissionBps   Int
+  commissionPaise Int
+  expiresAt       DateTime?              @db.Timestamptz(3)
+  createdAt       DateTime               @default(now()) @db.Timestamptz(3)
+  dealId          String?                @db.Uuid
+  deal            Deal?                  @relation("Offer", fields: [slotId, dealId], references: [slotId, id], onDelete: Restrict)
+  replacementDeal Deal?                  @relation("Replacement")
+  slotId          String                 @db.Uuid
+  slot            Slot                   @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  customerId      String                 @db.Uuid
+  customer        User                   @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  history         BookingStatusHistory[]
+  payments        Payment[]
+  review          Review?
+  checkIn         CheckIn?
+  commission      Commission?
+
+  @@index([status, expiresAt])
+}
+
+model BookingStatusHistory {
+  id        String        @id @default(uuid()) @db.Uuid
+  status    BookingStatus
+  at        DateTime      @default(now()) @db.Timestamptz(3)
+  bookingId String        @db.Uuid
+  booking   Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+}
+
+model Payment {
+  id          String        @id @default(uuid()) @db.Uuid
+  amountPaise Int
+  status      PaymentStatus
+  provider    String        @default("simulation")
+  reference   String        @unique
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  bookingId   String        @db.Uuid
+  booking     Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  refunds     Refund[]
+}
+
+model Refund {
+  id          String   @id @default(uuid()) @db.Uuid
+  amountPaise Int
+  reference   String   @unique
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  paymentId   String   @db.Uuid
+  payment     Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+}
+
+model PricingRule {
+  id            String   @id @default(uuid()) @db.Uuid
+  minutesBefore Int
+  discountBps   Int
+  floorPaise    Int
+  businessId    String   @db.Uuid
+  business      Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@unique([businessId, minutesBefore])
+}
+
+model Waitlist {
+  id            String    @id @default(uuid()) @db.Uuid
+  maxPricePaise Int
+  startsAt      DateTime  @db.Timestamptz(3)
+  endsAt        DateTime  @db.Timestamptz(3)
+  locality      String
+  userId        String    @db.Uuid
+  user          User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  categoryId    String    @db.Uuid
+  category      Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  businessId    String?   @db.Uuid
+  business      Business? @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  resourceId    String?   @db.Uuid
+  resource      Resource? @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  kind      String
+  message   String
+  dedupeKey String    @unique
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  readAt    DateTime? @db.Timestamptz(3)
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model Favourite {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  businessId String   @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, businessId])
+}
+
+model Review {
+  id        String  @id @default(uuid()) @db.Uuid
+  rating    Int
+  body      String
+  bookingId String  @unique @db.Uuid
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+}
+
+model CheckIn {
+  id          String    @id @default(uuid()) @db.Uuid
+  tokenDigest String    @unique
+  redeemedAt  DateTime? @db.Timestamptz(3)
+  bookingId   String    @unique @db.Uuid
+  booking     Booking   @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+}
+
+model Commission {
+  id          String  @id @default(uuid()) @db.Uuid
+  rateBps     Int
+  amountPaise Int
+  bookingId   String  @unique @db.Uuid
+  booking     Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+}
+
+model AuditLog {
+  id         String    @id @default(uuid()) @db.Uuid
+  action     String
+  target     String
+  at         DateTime  @default(now()) @db.Timestamptz(3)
+  actorId    String?   @db.Uuid
+  actor      User?     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  businessId String?   @db.Uuid
+  business   Business? @relation(fields: [businessId], references: [id], onDelete: Restrict)
+}
+
+model IdempotencyRecord {
+  id          String @id @default(uuid()) @db.Uuid
+  operation   String
+  key         String
+  requestHash String
+  result      Json
+  actorId     String @db.Uuid
+  actor       User   @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@unique([actorId, operation, key])
+}
+
+model OutboxEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  kind        String
+  payload     Json
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  deliveredAt DateTime? @db.Timestamptz(3)
+
+  @@index([deliveredAt, createdAt])
+}

@@ -66,10 +66,16 @@ Store money in integer paise and percentages in basis points. Apply documented i
 
 ## Access, events and operations
 
-Validate an Auth.js server session on protected requests. Derive user and tenant membership on the server and scope every private query and mutation to the authorized business or customer. Require platform admin authorization for administration; require ownership and approval for business publication. Validate inputs, redirects and CSRF protections, expire sessions, hash passwords, rate-limit sensitive operations and use secure cookies in production. Generate opaque QR tokens, store a digest and redeem transactionally for one eligible booking.
+Validate a Better Auth database-backed session on protected requests. Derive user and tenant membership on the server and scope every private query and mutation to the authorized business or customer. Require platform admin authorization for administration; require ownership and approval for business publication. Validate inputs, redirects and CSRF protections, expire sessions, hash passwords, rate-limit sensitive operations and use secure cookies in production. Generate opaque QR tokens, store a digest and redeem transactionally for one eligible booking.
 
 Use resource-oriented REST for discovery and explicit commands for reserve, confirm, cancel and check-in. Return stable error codes and request IDs, including 409 for contention and 503 for unavailable dependencies. Structured logs carry correlation IDs and redact tokens, credentials and personal details. Public discovery gets sanitized fields. Private streams authorize tenant/user scope before subscription.
 
 The worker dispatches committed outbox entries to BullMQ with stable IDs. Consumers persist deduplication alongside side effects before acknowledging work. Retry with backoff and expose failed jobs and worker heartbeat. SSE signals trigger an authoritative REST refresh, including on reconnect. Reconcile overdue reservations and deals directly from PostgreSQL after downtime.
 
 Run web and worker as local Node processes alongside Compose PostgreSQL and TCP Redis. Use a dedicated test database. Provide health checks for web, database, Redis and worker heartbeat. Demo payments, refunds, email and WhatsApp use local simulations; in-app notifications persist. Use fictional businesses near Mangaluru and manual location entry, with browser geolocation by consent. Optional hosting requires a compatible persistent worker and streaming runtime. All core flows must work locally without billing accounts.
+
+## Implemented persistence boundary
+
+The database workspace owns the [Prisma schema](packages/database/prisma/schema.prisma), versioned SQL migrations and fictional seed. Slot and booking tenants are derived through the resource branch. Composite foreign keys on a slot require both its service and its resource to belong to that branch. A booking that references a deal must reference the same slot. PostgreSQL enforces interval exclusion, one active booking per slot and monetary checks alongside Prisma's generated constraints.
+
+The web server resolves the current user from the session cookie and PostgreSQL on each private request. Role changes and logout take effect on the next request. Owner reads include the membership predicate inside the database query. The browser cannot choose a role when registering. The auth API returns a minimal result and sets an HTTP-only cookie. Redis holds expiring request counters. The health endpoint checks both data services without returning connection details.

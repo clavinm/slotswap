@@ -2,7 +2,8 @@
   "name": "slotswap",
   "private": true,
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ],
   "engines": {
     "node": "26.x"
@@ -12,12 +13,28 @@
     "build": "npm run build -w @slotswap/web",
     "start": "npm start -w @slotswap/web",
     "lint": "npm run lint -w @slotswap/web",
-    "typecheck": "npm run typecheck -w @slotswap/web && tsc -p tests/tsconfig.json",
-    "format:check": "prettier --check apps/web tests playwright.config.ts package.json",
-    "test:e2e": "playwright test"
+    "typecheck": "npm run typecheck -w @slotswap/web && tsc -p packages/database/tsconfig.json && tsc -p tests/tsconfig.json",
+    "format:check": "prettier --check apps/web tests packages scripts prisma.config.ts playwright.config.ts package.json compose.yaml",
+    "test:e2e": "playwright test",
+    "db:generate": "prisma generate --config prisma.config.ts",
+    "db:migrate": "prisma migrate deploy --config prisma.config.ts",
+    "db:seed": "tsx --env-file-if-exists=.env packages/database/seed.ts",
+    "postinstall": "npm run db:generate",
+    "test": "vitest run packages/database/tests",
+    "local:start": "node scripts/local-env.mjs && node --env-file=.env scripts/native-services.mjs start",
+    "local:stop": "node --env-file=.env scripts/native-services.mjs stop"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "prettier": "3.10.2"
+    "dotenv": "18.0.10",
+    "prettier": "3.10.2",
+    "prisma": "7.10.1",
+    "tsx": "4.23.15",
+    "vitest": "4.1.12"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.6"
+    }
   }
 }

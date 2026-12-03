@@ -17,3 +17,9 @@ Accepted for implementation planning on 2026-12-03. Implementation and verificat
 - Pin Node 26.13.1 and direct package versions, and track the npm workspace lockfile. The tested frontend uses Next.js 16.5.0, React 19.3.1 and Tailwind CSS 4.3.5.
 - Keep the three workspace shells public and visibly labeled as previews during Phase 1. They contain presentation only. Phase 2 must introduce server-side authorization before private reads or writes are attached.
 - Bundle fonts and the landing photograph locally. Use semantic CSS variables across the shadcn/ui primitives, system theme by default and a browser-persisted override.
+
+## Phase 2 implementation decisions
+
+- Use Better Auth with its Prisma adapter for password hashing, transactional account creation and revocable PostgreSQL sessions. Roles come from the user record and business membership is checked separately. Demo identities are reserved, seeded with a locally generated password and denied during production sign-in and private session reads.
+- Pin compatible stable Prisma 7.10.1 packages. Pin the CLI's transitive Effect dependency to the patched 3.22.6 release. The SQL migration includes PostgreSQL-specific integrity checks beyond the Prisma schema language.
+- Support separate local development and test databases, secrets, TCP ports and data volumes. Keep development settings and native database storage ignored by Git. Docker Compose and native PostgreSQL/Redis use the same generated settings. Migrations can use an optional direct connection. Demonstration seeding is limited to local development and test databases.

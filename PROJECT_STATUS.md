@@ -1,6 +1,6 @@
 # SlotSwap project status
 
-**Current milestone:** Phase 1 completed. Phase 2 is next.
+**Current milestone:** Phase 2 completed. Phase 3 is next.
 
 ## Phase 0 — Repository inspection and planning
 
@@ -66,3 +66,36 @@ Status: COMPLETED · Verified 2026-12-03 (Asia/Kolkata)
 **Limitations and setup.** The Next ESLint configuration includes React and accessibility plugins whose installed peer ranges support ESLint through major 9. Revisit the lint pin when those plugins support a maintained major. Browser coverage used Chrome. Database changes: none. The workspace previews contain no private records or privileged operations. No account, paid service, credentials or database setup is needed for Phase 1. Runtime choices and preview boundaries are recorded in [DECISIONS.md](DECISIONS.md).
 
 **Next milestone.** Phases 2–13 are NOT_STARTED. Phase 2 adds local PostgreSQL and Redis connectivity, Prisma migrations, fictional seeds, authenticated sessions and tenant authorization.
+
+## Phase 2 — Database and authentication
+
+Status: COMPLETED · Verified 2026-12-03 (Asia/Kolkata)
+
+**Prerequisites.** Started from clean checkpoint cdf6324. Read the four planning documents and relevant master specification sections. Verified Git integrity and the Phase 0 specification and roadmap against their checkpoint. Reinstalled dependencies and reran Phase 1 lint, formatting, strict typecheck, production build and Playwright before editing. All seven baseline tests passed.
+
+**Implemented.** Added a database workspace, Prisma 7.10.1 schema, generated client setup, versioned PostgreSQL migration and atomic, repeatable fictional seed. The 28 application tables cover the specification's 27 models and Better Auth's verification table. Composite foreign keys enforce same-branch resources/services and same-slot deals. Additional SQL enforces non-overlapping time intervals, one active hold/booking per slot and monetary constraints. Seed keys use the actual appointment interval and resource. Repeating the seed preserves existing bookings.
+
+Better Auth 1.7.29 implements customer registration, password hashing, sign-in, sign-out and database-validated sessions with seven-day expiry. The three workspaces require the current session and role. Owner business reads filter by membership in SQL. Development accounts use generated local credentials and cannot sign in to a production build. Auth writes require the configured origin and use Redis-backed request limits. Local settings, passwords and database files are excluded from Git.
+
+**Important files.** See the [schema](packages/database/prisma/schema.prisma), [migration](packages/database/prisma/migrations/202612030001_initial/migration.sql), [seed](packages/database/seed.ts), [auth configuration](apps/web/src/server/auth.ts), [local setup guide](README.md), [integration tests](packages/database/tests/database.test.ts) and [browser/API tests](tests/auth.spec.ts). Runtime and tenancy decisions are recorded in [DECISIONS.md](DECISIONS.md).
+
+### Verification
+
+Ran the final suite from a clean export of the staged sources using Node 26.13.1, npm 11.20.0, native PostgreSQL 17.12, Redis 8.12.0 and Chrome. Development and test used separate local databases, Redis processes, ports and credentials.
+
+| Check | Actual result |
+| --- | --- |
+| npm ci --no-fund; npm audit --audit-level=high | Clean install generated Prisma Client. Final audit reported 0 known vulnerabilities. |
+| npm run db:migrate twice | Applied the initial migration to a new slotswap_test database. Second run reported no pending migrations. |
+| npm run db:seed twice | Both exited 0. Seeded 20 businesses, 40 branches, 3 categories, 200 available future slots, 80 active future deals and 80 historical bookings. History included 40 completed, 20 cancelled and 20 expired bookings, plus 60 simulated payments and 20 simulated refunds. |
+| npm test | 7 passed, 0 failed. Verified seed counts after reseeding, all three demo roles, password storage, Redis PING, membership uniqueness, foreign keys, cross-branch constraints, overlapping and adjacent intervals and active-booking uniqueness. |
+| npm run lint; npm run format:check; npm run typecheck; npm run build | All exited 0. The three private workspaces and private API reads are dynamic server routes. |
+| PLAYWRIGHT_CHANNEL=chrome npm run test:e2e | 10 passed, 0 failed in 5.9 s. Includes registration, invalid password, login, logout/revocation, expired session, role redirection, owner-only access and denial for another business, production demo-account rejection, origin checking, dependency health and Phase 1 UI regressions. |
+| Native development smoke check | Started, stopped and restarted the local services. Migrated and seeded slotswap_dev twice. All three primary demo users signed in, loaded their role workspace and signed out through the development server. Both dependencies returned healthy. |
+| Git checks | Staged whitespace check passed. Only the placeholder .env.example is tracked. Scanned staged source paths for generated local secret values without printing them. |
+
+**Corrections during verification.** The first production browser run exposed a signup hook that expected an uncommitted user to be visible outside its transaction. Corrected the lookup and retained the production demo-account guard. Replaced the dynamic role segment with explicit protected routes so unknown workspaces return HTTP 404. Fixed native initdb password input, Next dev environment loading and an ESLint navigation warning. Pinned a patched transitive CLI dependency and reran migration and application checks.
+
+**Operating state and limits.** Installed PostgreSQL and Redis through Homebrew for native local testing. The seeded local development services and web app are available at localhost:3000. Generated credentials are in the ignored .env file. Dedicated test services were stopped after verification. Docker Compose configuration is supplied; Docker was unavailable, so container startup was not exercised. Hosted Neon and Redis were not contacted. No paid services were enabled.
+
+**Next milestone.** Phase 3 is NOT_STARTED. It adds business onboarding, approval, resource management and operating-calendar workflows using the tenant-aware foundation.

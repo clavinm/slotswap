@@ -53,7 +53,7 @@ export function Frame({ children }: { children: ReactNode }) {
             </Link>
             <Link
               aria-current={workspace ? "page" : undefined}
-              href="/workspace/customer"
+              href="/workspace"
             >
               Workspaces
             </Link>
@@ -72,10 +72,7 @@ export function Frame({ children }: { children: ReactNode }) {
           <Compass />
           Explore
         </Link>
-        <Link
-          href="/workspace/customer"
-          aria-current={workspace ? "page" : undefined}
-        >
+        <Link href="/workspace" aria-current={workspace ? "page" : undefined}>
           <LayoutGrid />
           Workspaces
         </Link>
