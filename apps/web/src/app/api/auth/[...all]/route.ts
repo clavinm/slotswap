@@ -43,7 +43,8 @@ export async function POST(req: Request, { params }: Context) {
     const headers = new Headers({ "Cache-Control": "no-store" });
     for (const cookie of result.headers.getSetCookie())
       headers.append("Set-Cookie", cookie);
-    const retryAfter = result.headers.get("Retry-After");
+    const retryAfter =
+      result.headers.get("Retry-After") ?? result.headers.get("X-Retry-After");
     if (retryAfter) headers.set("Retry-After", retryAfter);
     return Response.json(
       result.ok ? { ok: true } : { error: "AUTH_REQUEST_FAILED" },

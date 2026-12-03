@@ -1,80 +1,52 @@
-import { database } from "@slotswap/database";
+import Link from "next/link";
 import { Card } from "@/components/ui/card";
+import {
+  appointment,
+  defaults,
+  detailHref,
+  money,
+} from "@/features/marketplace/query";
+import { search } from "@/server/marketplace/search";
 import { BookingAction } from "./action";
 export async function OpenSlots() {
-  const now = new Date();
-  const slots = await database().slot.findMany({
-    where: {
-      status: "AVAILABLE",
-      retiredAt: null,
-      startsAt: { gt: now },
-      service: { archivedAt: null },
-      resource: {
-        archivedAt: null,
-        branch: { business: { status: "APPROVED", archivedAt: null } },
-      },
-    },
-    orderBy: [{ startsAt: "asc" }, { id: "asc" }],
-    take: 5,
-    include: {
-      service: true,
-      resource: { include: { branch: { include: { business: true } } } },
-      deals: {
-        where: { status: "ACTIVE", cutoffAt: { gt: now } },
-        orderBy: [{ pricePaise: "asc" }, { id: "asc" }],
-        take: 1,
-      },
-    },
-  });
+  const { items } = await search(defaults, {}, 5);
   return (
     <Card className="my-5 gap-3 p-6">
       <h2>Available appointments</h2>
-      {slots.length === 0 ? (
-        <p>No upcoming slots available.</p>
-      ) : (
+      {items.length ? (
         <ul>
-          {slots.map((slot) => {
-            const deal = slot.deals[0],
-              branch = slot.resource.branch;
-            const price =
-              deal?.pricePaise ??
-              slot.resource.pricePaise ??
-              slot.service.pricePaise;
-            return (
-              <li key={slot.id} className="desk-row">
-                <div>
-                  <strong>{slot.service.name}</strong>
-                  <p>
-                    {branch.business.name} · {branch.name} ·{" "}
-                    {slot.resource.name}
-                  </p>
-                  <p>
-                    {slot.startsAt.toLocaleString("en-IN", {
-                      timeZone: branch.timezone,
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}{" "}
-                    · {branch.timezone} ·{" "}
-                    {new Intl.NumberFormat("en-IN", {
-                      style: "currency",
-                      currency: "INR",
-                    }).format(price / 100)}
-                  </p>
-                </div>
-                <BookingAction
-                  endpoint="/api/bookings/reserve"
-                  body={{
-                    slotId: slot.id,
-                    dealId: deal?.id,
-                    expectedPricePaise: price,
-                  }}
-                  label="Reserve slot"
-                />
-              </li>
-            );
-          })}
+          {items.map((o) => (
+            <li key={o.id} className="desk-row">
+              <div>
+                <strong>
+                  <Link href={detailHref(o)}>{o.service}</Link>
+                </strong>
+                <p>
+                  {o.business} · {o.branch} · {o.resource}
+                </p>
+                <p>
+                  {appointment(o.startsAt, o.timezone)} · {o.timezone} ·{" "}
+                  {money(o.price)}
+                </p>
+              </div>
+              <BookingAction
+                endpoint="/api/bookings/reserve"
+                body={{
+                  slotId: o.id,
+                  dealId: o.dealId ?? undefined,
+                  expectedPricePaise: o.price,
+                }}
+                label="Reserve slot"
+              />
+            </li>
+          ))}
         </ul>
+      ) : (
+        <p>No upcoming slots available.</p>
       )}
+      <Link className="underline" href="/marketplace">
+        Browse all appointments
+      </Link>
     </Card>
   );
 }

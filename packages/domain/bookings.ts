@@ -287,11 +287,11 @@ export async function reserve(
         .catch(() => {});
   }
 }
+export function cancellationLeadMinutes() {
+  return setting("BOOKING_CANCEL_LEAD_MINUTES", 0, 0, 525600);
+}
 export function eligibleConfirmedCancellation(startsAt: Date, now: Date) {
-  return (
-    +startsAt >
-    +now + 60000 * setting("BOOKING_CANCEL_LEAD_MINUTES", 0, 0, 525600)
-  );
+  return +startsAt > +now + 60000 * cancellationLeadMinutes();
 }
 export function cancel(customerId: string, key: string, id: string) {
   return once(customerId, "booking.cancel", key, { id }, async (tx) => {

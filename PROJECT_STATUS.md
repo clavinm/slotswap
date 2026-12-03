@@ -1,6 +1,6 @@
 # SlotSwap project status
 
-**Current milestone:** Phase 4 completed. Phase 5 is next.
+**Current milestone:** Phase 5 completed. Phase 6 is next.
 
 ## Phase 0 — Repository inspection and planning
 
@@ -176,3 +176,52 @@ Exported staged source files to an empty directory and ran the full suite on a n
 **Operating state.** The local development app and expiry runner are running. The isolated test services were stopped after verification. See the [setup and API guide](README.md) for the two local processes, optional booking settings and retry behavior. No paid services were activated. The UTC migration recognizes the seeded Phase 2/3 data used by this project. For an externally imported or unseeded legacy database, verify the original time-zone provenance before applying it.
 
 **Next milestone.** Phase 5, marketplace and customer experience, is NOT_STARTED. Simulated checkout and refund settlement remain later milestones. BullMQ scheduling is planned for Phase 8.
+
+## Phase 5 — Customer marketplace
+
+Status: COMPLETED · Verification date 2026-12-03 (Asia/Kolkata)
+
+### Prerequisite checks
+
+Started from clean Phase 4 checkpoint `3b70418`. Read the plan, status, architecture, decisions and the master specification. Verified the original specification against the repository copy, all 14 plan gates, Git integrity and the ignore rules for both local environment files. Reinstalled, migrated, seeded and rebuilt the checkpoint against isolated native PostgreSQL and Redis. All 19 integration/domain tests and all 16 browser/API tests passed, including the two-process contention and Redis interruption cases.
+
+### Customer experience
+
+The landing page features an actual available sports deal when one exists. Its database-backed category guide links to filtered results. The marketplace searches businesses, branches, categories, services and resources. Customers can filter by price, discount, date and distance, sort four ways, and move between pages without losing their filters. Branch-local dates and current deal cutoffs apply before pagination. Unapproved businesses, archived catalog entries and unavailable slots are excluded.
+
+An attributed Leaflet map uses the same result IDs as the list. Co-located offers share a marker with separate appointment links. A customer can choose a neighbourhood, enter coordinates or explicitly request approximate browser location. Business pages display the selected branch’s services, resource capacities, hours, closures, supplied photos, reviews, cancellation policy and available times. Guest sign-in resumes the selected appointment. Reservation uses the Phase 4 price and availability checks.
+
+The personal workspace provides upcoming, past and cancelled booking views, paginated history, saved businesses, existing waitlist entries and notifications, and display-name settings. Saved businesses survive reloads and are scoped to the authenticated customer.
+
+**Important files.** See the [search query](apps/web/src/server/marketplace/search.ts), [marketplace page](apps/web/src/app/marketplace/page.tsx), [listing page](apps/web/src/app/marketplace/[id]/page.tsx), [map](apps/web/src/features/marketplace/map.tsx), [customer account](apps/web/src/features/marketplace/account.tsx) and [acceptance tests](tests/marketplace.spec.ts). API and local setup details are in the [README](README.md).
+
+**Database changes.** Phase 5 reuses the existing schema, including the unique user/business favourite constraint, booking history, inventory and active deal records. No new migration was required.
+
+### Acceptance evidence
+
+| Check | Observed result |
+| --- | --- |
+| Discovery and pagination | A 13-slot fixture returned 9 then 4 distinct results. The combined search, category, exact price, discount, local-date and radius filters selected the expected slot. Changing the centre excluded it. The expired offer fell back to the resource price. |
+| Map parity and accessibility | Compared the full set of list IDs with marker IDs at a fixed 0.1 km radius. Checked attribution, popup links, manual coordinates, consented geolocation and the missing-tile fallback at a 360-pixel viewport. The development smoke test also rendered a live OpenStreetMap tile. |
+| Listings, favourites and booking | Selected a concrete slot, saved the business, reloaded, reserved at the displayed price, cancelled and verified the recorded price in personal history. Confirmed that another customer could neither see nor remove the first customer’s favourite. Verified the account-name update and removal after reload. |
+| Empty and failure states | Held inventory and suspended businesses were hidden. Invalid filter combinations returned HTTP 400. A separate web process with an unavailable database returned HTTP 503 with a sanitized message and showed a retry control. |
+| Development smoke | Observed 200 available seeded openings. Checked all four sort orders, named-neighbourhood search, the desktop marketplace, mobile listing layout and the accessible filter controls in Chrome. |
+
+**Corrections during verification.** Restored predictable keyboard focus when a category dialog gained a browse link. Scoped a test locator to the listing title where the fixture’s service and business had the same name. Normalized Better Auth’s throttling header to HTTP Retry-After so a guest returning to an appointment can retry once the shared test sign-in quota resets.
+
+### Final verification
+
+Ran the final staged sources from an empty temporary checkout against fresh local PostgreSQL and Redis instances.
+
+| Command | Actual result |
+| --- | --- |
+| npm ci --no-fund and npm audit --audit-level=high | Clean install generated Prisma Client. The audit reported 0 known vulnerabilities. |
+| npm run db:migrate twice and npm run db:seed twice | Applied all 5 migrations. The second migration run found none pending. Both seed runs succeeded. |
+| npm test | 19/19 database and booking-domain tests passed. |
+| npm run lint, npm run format:check, npm run typecheck and npm run build | All four commands exited 0. |
+| PLAYWRIGHT_CHANNEL=chrome npm run test:e2e | 22/22 browser/API tests passed in 18.0 seconds, including guest sign-in returning to the selected listing. |
+| npm run test:concurrency | Independently repeated all 3 contention and interruption cases in 3.4 seconds. Each 100-customer race produced one reservation and 99 conflicts. |
+
+**Operating state and limits.** The development marketplace is available at [localhost:3000/marketplace](http://localhost:3000/marketplace). Street tiles and owner-hosted photos depend on their respective hosts. The map’s degraded state was exercised with tile requests blocked. The clean verification run stopped its isolated test services. Existing local infrastructure and public map tiles required no paid service activation. The seeded checkout requires no additional manual setup for this phase.
+
+**Next milestone.** Phase 6, checkout and payment simulation, is NOT_STARTED.

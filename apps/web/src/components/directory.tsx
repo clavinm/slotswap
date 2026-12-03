@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -43,14 +44,25 @@ const categories = [
       "Find sessions on console and PC gaming stations. Each slot covers a specific station and play time.",
   },
 ];
-export function Directory() {
+export function Directory({ names }: { names: string[] }) {
   const [query, setQuery] = useState("");
-  const matches = categories.filter((c) =>
-    [c.name, c.summary, c.detail]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
+  const matches = names
+    .map(
+      (name) =>
+        categories.find((c) => c.name === name) ?? {
+          name,
+          summary: "Available appointments",
+          detail: "Browse available appointments in this category.",
+          icon: Search,
+          color: "court",
+        },
+    )
+    .filter((c) =>
+      [c.name, c.summary, c.detail]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+    );
   return (
     <section id="categories">
       <div className="directory-head">
@@ -83,9 +95,25 @@ export function Directory() {
                 </button>
               </DialogTrigger>
             </Card>
-            <DialogContent>
+            <DialogContent
+              onOpenAutoFocus={(event) => {
+                const browse =
+                  event.currentTarget instanceof HTMLElement &&
+                  event.currentTarget.querySelector("a");
+                if (browse) {
+                  event.preventDefault();
+                  browse.focus();
+                }
+              }}
+            >
               <DialogTitle>{c.name}</DialogTitle>
               <DialogDescription>{c.detail}</DialogDescription>
+              <Link
+                className="market-text"
+                href={"/marketplace?category=" + encodeURIComponent(c.name)}
+              >
+                Browse {c.name.toLowerCase()}
+              </Link>
             </DialogContent>
           </Dialog>
         ))}

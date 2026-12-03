@@ -28,7 +28,9 @@ function ThemeSwitch() {
   );
 }
 export function Frame({ children }: { children: ReactNode }) {
-  const workspace = usePathname().startsWith("/workspace/");
+  const path = usePathname();
+  const workspace = path.startsWith("/workspace");
+  const marketplace = path.startsWith("/marketplace");
   return (
     <ThemeProvider
       attribute="class"
@@ -48,8 +50,14 @@ export function Frame({ children }: { children: ReactNode }) {
             SlotSwap
           </Link>
           <nav className="main-nav" aria-label="Primary">
-            <Link aria-current={!workspace ? "page" : undefined} href="/">
+            <Link aria-current={path === "/" ? "page" : undefined} href="/">
               Explore
+            </Link>
+            <Link
+              href="/marketplace"
+              aria-current={marketplace ? "page" : undefined}
+            >
+              Marketplace
             </Link>
             <Link
               aria-current={workspace ? "page" : undefined}
@@ -68,9 +76,16 @@ export function Frame({ children }: { children: ReactNode }) {
       </header>
       {children}
       <nav className="mobile-nav" aria-label="Mobile">
-        <Link href="/" aria-current={!workspace ? "page" : undefined}>
+        <Link href="/" aria-current={path === "/" ? "page" : undefined}>
           <Compass />
           Explore
+        </Link>
+        <Link
+          href="/marketplace"
+          aria-current={marketplace ? "page" : undefined}
+        >
+          <MapPin />
+          Marketplace
         </Link>
         <Link href="/workspace" aria-current={workspace ? "page" : undefined}>
           <LayoutGrid />

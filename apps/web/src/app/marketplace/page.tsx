@@ -1,0 +1,84 @@
+import Link from "next/link";
+import { database } from "@slotswap/database";
+import { FilterForm } from "@/features/marketplace/filters";
+import {
+  centre,
+  marketHref,
+  parseFilters,
+  type Params,
+} from "@/features/marketplace/query";
+import { search } from "@/server/marketplace/search";
+import { OfferCard, Pager } from "@/features/marketplace/offers";
+import { ResultsMap } from "@/features/marketplace/map";
+export const metadata = { title: "Explore appointments" };
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<Params>;
+}) {
+  const input = parseFilters(await searchParams);
+  if (!input.success)
+    return (
+      <main id="main" className="wrap market">
+        <h1>Check your filters</h1>
+        <p role="alert">
+          Choose a valid date, price range and search location.
+        </p>
+        <Link href="/marketplace">Reset filters</Link>
+      </main>
+    );
+  const f = input.data;
+  const [results, categories] = await Promise.all([
+    search(f),
+    database().category.findMany({
+      select: { name: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+  return (
+    <main id="main" className="wrap market">
+      <div className="market-title">
+        <h1>Explore appointments</h1>
+        <Link href="/workspace/customer#saved">Saved businesses</Link>
+      </div>
+      <FilterForm
+        key={marketHref(f)}
+        f={f}
+        categories={categories.map((c) => c.name)}
+      />
+      <div className="market-resultbar">
+        <h2>
+          {results.total} {results.total === 1 ? "opening" : "openings"}
+        </h2>
+        <nav aria-label="Results view">
+          {(["list", "map"] as const).map((view) => (
+            <Link
+              key={view}
+              aria-current={f.view === view ? "page" : undefined}
+              href={marketHref(f, { view, page: results.page })}
+            >
+              {view === "map" ? "Map" : "List"}
+            </Link>
+          ))}
+        </nav>
+      </div>
+      {f.view === "map" && (
+        <ResultsMap items={results.items} centre={centre(f)} />
+      )}
+      {results.total ? (
+        <ul className="offer-grid">
+          {results.items.map((o) => (
+            <OfferCard key={o.id} o={o} />
+          ))}
+        </ul>
+      ) : (
+        <div className="empty-filter">
+          <h3>No openings match these filters</h3>
+          <p>Try another date or widen your search radius.</p>
+          <Link href="/marketplace">Show all appointments</Link>
+        </div>
+      )}
+      <Pager {...results} href={(page) => marketHref(f, { page })} />
+    </main>
+  );
+}

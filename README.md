@@ -1,6 +1,6 @@
 # SlotSwap
 
-SlotSwap helps customers find discounted appointments in Mangaluru. The current implementation includes the landing page, category guide, account registration, sign-in, and database-backed customer, business owner and admin workspaces. The featured court session is an illustration. Customers can reserve available appointments, see their hold expiry and cancel from their workspace.
+SlotSwap helps customers find discounted appointments in Mangaluru. The current implementation includes the landing page, category guide, account registration, sign-in, and database-backed customer, business owner and admin workspaces. The featured court offer and marketplace read current inventory from PostgreSQL. Customers can reserve available appointments, see their hold expiry and cancel from their workspace.
 
 ## Run locally
 
@@ -41,6 +41,14 @@ Use the generated **DEMO_PASSWORD** value from your private root .env file for t
 From the customer workspace, choose **Register a business** and submit its name. An administrator reviews the application in **Pending registrations**. Once approved, the owner opens the business from **Your businesses**, adds a branch, creates a service and a compatible resource, and sets the branch’s weekly opening hours. A resource can have a category, capacity, HTTPS image links and a price override. Owners can still open their personal bookings.
 
 In **Slot calendar**, choose a branch and day, then generate slots for the selected service and resource. Holidays close the whole branch. Generation includes only complete future sessions inside the opening hours. Repeating generation fills gaps and preserves existing slots and manual blocks. Changes that would invalidate held or booked appointments return a conflict. Schedule edits retire invalid available slots and withdraw their active deals.
+
+### Explore the customer marketplace
+
+Open [the marketplace](http://localhost:3000/marketplace). Search by business, service, resource or neighbourhood. Narrow results by category, price in rupees, minimum discount, branch-local date and radius. Choose a neighbourhood, enter coordinates manually or select **Use my location**. The browser asks permission on that action and rounds the coordinates to three decimals. Filter state travels in the URL.
+
+Switch to **Map** to view the current results on an attributed Leaflet map. Each marker lists the openings at that location. Public street tiles are requested on demand and depend on internet access. The results list remains usable offline from the tile provider. [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/)
+
+Select **View slot** to see the price, current deal, branch services, facilities, hours and customer reviews. Owners can add HTTPS facility images through the resource editor. Sign in to reserve or save the business. **My bookings** includes upcoming, past and cancelled bookings, saved businesses, existing waitlists, notifications and display-name settings.
 
 ### Reserve an appointment
 
@@ -105,6 +113,9 @@ With Google Chrome installed, use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` i
 | POST | /api/bookings/reserve | Reserve a future slot, optionally at the price of a specified active deal. |
 | GET | /api/bookings/{id} | Read the signed-in customer’s current booking status, frozen price and expiry. |
 | POST | /api/bookings/{id}/cancel | Cancel an eligible personal reservation. Send an empty JSON object. |
+| GET | /api/marketplace | Public, paginated appointment results with total, current page and page count. |
+| POST | /api/favourites | Set the signed-in customer’s saved state using businessId and saved. |
+| POST | /api/account | Update the current user’s display name. |
 | GET | /api/health | Return PostgreSQL and Redis availability. HTTP 503 indicates a degraded dependency. |
 
 Auth writes use JSON, same-origin cookies and an Origin header matching BETTER_AUTH_URL. Private workspaces validate the current session server-side.
@@ -124,6 +135,8 @@ Business writes require a current session, matching Origin and a UUID in the Ide
 The response includes the number of newly created slots. See the [validated command fields](apps/web/src/features/business/contracts.ts) for the other management operations.
 
 Booking writes use the same cookie, Origin and UUID header conventions. A reservation body accepts `slotId`, an optional `dealId` and an optional integer `expectedPricePaise`. Supplying the displayed price prevents a changed price from being accepted. The response includes the booking ID, status, price and commission in paise, commission rate in basis points and the UTC expiry. Replaying a successful request returns its original receipt. Use GET to check its current status. A competing or stale offer returns HTTP 409. A dependency interruption returns HTTP 503 and the same request can be retried.
+
+The marketplace accepts `q`, `category`, `min`, `max`, `discount`, `date`, `location`, `lat`, `lng`, `radius`, `sort` and `page`. Prices in the query string are rupees. Result prices are integer paise. Radius is in kilometres. Sort options are `soonest`, `price`, `discount` and `distance`. Invalid filters return HTTP 400. Favourites and account writes use the same session, origin and idempotency-key requirements as business writes.
 
 ## Design system
 

@@ -35,7 +35,11 @@ export default function SignIn() {
         );
         return;
       }
-      router.replace("/workspace");
+      const back = new URLSearchParams(window.location.search).get("returnTo");
+      // Only marketplace listing links may be resumed after authentication.
+      const listing =
+        /^\/marketplace\/[a-f0-9-]{36}(?:\?(?:branch|slot)=[a-f0-9-]{36}(?:&slot=[a-f0-9-]{36})?)?$/i;
+      router.replace(back && listing.test(back) ? back : "/workspace");
       router.refresh();
     } catch {
       setError("Could not reach SlotSwap. Try again.");

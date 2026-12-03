@@ -6,6 +6,8 @@ import { ownerScope } from "./businesses";
 export async function workspaceRows(
   user: NonNullable<Awaited<ReturnType<typeof viewer>>>,
   personal = false,
+  history: "recent" | "upcoming" | "past" | "cancelled" = "recent",
+  page = 1,
 ): Promise<{ id: string; text: string; canCancel?: boolean }[]> {
   const db = database();
   if (!personal && user.role !== "CUSTOMER") {
@@ -21,9 +23,33 @@ export async function workspaceRows(
     return businesses.map(({ id, name }) => ({ id, text: name }));
   }
   const bookings = await db.booking.findMany({
-    where: { customerId: user.id },
-    take: 20,
-    orderBy: { createdAt: "desc" },
+    where: {
+      customerId: user.id,
+      ...(history === "cancelled"
+        ? { status: { in: ["CANCELLED", "REFUND_PENDING", "REFUNDED"] } }
+        : {}),
+      ...(history === "upcoming"
+        ? {
+            slot: { startsAt: { gt: new Date() } },
+            OR: [
+              { status: "CONFIRMED" },
+              {
+                status: { in: ["RESERVED", "PAYMENT_PENDING"] },
+                expiresAt: { gt: new Date() },
+              },
+            ],
+          }
+        : {}),
+      ...(history === "past"
+        ? { slot: { startsAt: { lte: new Date() } } }
+        : {}),
+    },
+    skip: (page - 1) * 20,
+    take: 21,
+    orderBy:
+      history === "upcoming"
+        ? [{ slot: { startsAt: "asc" } }, { id: "asc" }]
+        : [{ createdAt: "desc" }, { id: "asc" }],
     select: {
       id: true,
       status: true,

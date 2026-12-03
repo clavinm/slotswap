@@ -37,3 +37,10 @@ Accepted for implementation planning on 2026-12-03. Implementation and verificat
 - Reconcile due holds on the selected slot during reservation, on a due booking read, and through an independent local expiry command. Continuous mode scans every 15 seconds and resumes after interruptions. Phase 8 will schedule the same expiry logic using BullMQ.
 - Permit cancellation of an unexpired temporary hold. A confirmed appointment follows the configured lead time. Cancelling a settled booking persists a refund-pending transition and outbox event for later settlement. Keep sold offers as historical records.
 - Use UTC on every PostgreSQL application connection. The adapter sends UTC wall times without an offset. The database connection must interpret writes and return reads in the same time zone. Render appointment dates using the branch time zone.
+
+## Phase 5 implementation decisions
+
+- Treat an available service/resource interval as a marketplace result. Each card carries its branch, slot and current offer. PostgreSQL filters approved, active inventory and chooses the lowest-priced eligible deal. The landing preview, marketplace, listing availability and account suggestions share this query.
+- Evaluate date filters in the branch time zone and price filters in integer paise. Compute straight-line distance from a manually selected centre or consented approximate coordinates using the Haversine formula. Stable ordering and a repeatable-read transaction keep each page consistent with its count.
+- Give the Leaflet map the same page of offers as the list. Group co-located offers under a keyboard-accessible marker with individual appointment links. Browser tile requests occur only when the map is open. The list, marker data and distance filters work without street tiles.
+- Store saved businesses under the existing user/business unique key. Scope reads and writes to the current session. Public results contain listing information only. The booking engine makes the final availability and price check when the customer reserves.

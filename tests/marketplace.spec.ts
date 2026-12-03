@@ -1,0 +1,424 @@
+import { test, expect, type BrowserContext } from "@playwright/test";
+import { database } from "@slotswap/database";
+import { randomUUID } from "node:crypto";
+import { auth } from "../apps/web/src/server/auth";
+import { inventory } from "../packages/domain/tests/fixture";
+import { requireTestServices } from "../packages/database/tests/local-target";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
+import { resolve } from "node:path";
+requireTestServices();
+const origin = "http://127.0.0.1:3478",
+  db = database();
+let fixture: Awaited<ReturnType<typeof inventory>>,
+  slotId: string,
+  category: string,
+  date: string;
+const gallery = "https://example.test/facilities/court.webp";
+async function signIn(ctx: BrowserContext) {
+  const email = randomUUID() + "@example.test";
+  const response = await auth().api.signUpEmail({
+    asResponse: true,
+    body: { email, name: "Market customer", password: randomUUID() },
+  });
+  expect(response.ok).toBe(true);
+  await ctx.addCookies(
+    response.headers.getSetCookie().map((header) => {
+      const pair = header.split(";")[0],
+        i = pair.indexOf("=");
+      return {
+        url: origin,
+        name: pair.slice(0, i),
+        value: pair.slice(i + 1),
+        httpOnly: true,
+      };
+    }),
+  );
+  return db.user.findUniqueOrThrow({ where: { email } });
+}
+test.beforeAll(async () => {
+  fixture = await inventory();
+  category = (
+    await db.category.findUniqueOrThrow({
+      where: { id: fixture.service.categoryId },
+    })
+  ).name;
+  await db.resource.update({
+    where: { id: fixture.resource.id },
+    data: { imageUrls: [gallery] },
+  });
+  const now = new Date();
+  now.setUTCDate(now.getUTCDate() + 10);
+  now.setUTCHours(19, 0, 0, 0);
+  date = new Date(+now + 19800000).toISOString().slice(0, 10);
+  for (let i = 0; i < 13; i++) {
+    const startsAt = new Date(+now + i * 3600000),
+      s = await db.slot.create({
+        data: {
+          resourceId: fixture.resource.id,
+          serviceId: fixture.service.id,
+          branchId: fixture.branch.id,
+          startsAt,
+          endsAt: new Date(+startsAt + 1800000),
+        },
+      });
+    if (i === 0) {
+      slotId = s.id;
+      await db.deal.create({
+        data: {
+          slotId,
+          cutoffAt: startsAt,
+          pricePaise: 12500,
+          originalPaise: 25000,
+          status: "ACTIVE",
+        },
+      });
+    }
+    if (i === 1)
+      await db.deal.create({
+        data: {
+          slotId: s.id,
+          cutoffAt: new Date(0),
+          pricePaise: 100,
+          originalPaise: 25000,
+          status: "ACTIVE",
+        },
+      });
+  }
+});
+test.afterAll(() => db.$disconnect());
+test("search combines public availability, price, discount, local date and radius with stable pagination", async ({
+  request,
+}) => {
+  const path = "/api/marketplace?",
+    q = new URLSearchParams({
+      q: fixture.business.name,
+      category,
+      date,
+      min: "125",
+      max: "125",
+      discount: "50",
+      location: "Custom",
+      lat: "12.87",
+      lng: "74.84",
+      radius: "0.01",
+      sort: "price",
+    });
+  const res = await request.get(path + q);
+  expect(res.status()).toBe(200);
+  const body = await res.json();
+  expect(body.total).toBe(1);
+  expect(body.items[0]).toMatchObject({
+    id: slotId,
+    business: fixture.business.name,
+    price: 12500,
+    discount: 50,
+  });
+  const publicKeys = Object.keys(body.items[0]);
+  expect(publicKeys).not.toContain("customerId");
+  expect(publicKeys).not.toContain("sourceBookingId");
+  q.set("lat", "13");
+  expect((await (await request.get(path + q)).json()).total).toBe(0);
+  const all = new URLSearchParams({ q: fixture.business.name, sort: "price" });
+  const first = await (await request.get(path + all)).json();
+  expect(first.total).toBe(13);
+  expect(first.items).toHaveLength(9);
+  expect(first.items[0].id).toBe(slotId);
+  expect(first.items[1].price).toBe(19995);
+  all.set("page", "2");
+  const next = await (await request.get(path + all)).json();
+  expect(next.items).toHaveLength(4);
+  expect(new Set([...first.items, ...next.items].map((s) => s.id)).size).toBe(
+    13,
+  );
+  for (const invalid of [
+    "min=50&max=1",
+    "location=Custom&lat=91",
+    "date=2027-02-30",
+    "sort=invalid",
+    "q=a&q=b",
+  ])
+    expect((await request.get(path + invalid)).status()).toBe(400);
+});
+test("map matches the filtered list, handles missing tiles and uses location only on request", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 360, height: 850 });
+  await page.route("https://tile.openstreetmap.org/**", (r) => r.abort());
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 12.87, longitude: 74.84 });
+  await page.goto(
+    "/marketplace?q=" + encodeURIComponent(fixture.business.name),
+  );
+  await page.getByText("Price, discount and location", { exact: true }).click();
+  await page.getByLabel("Search from").selectOption("Custom");
+  await page.getByLabel("Latitude", { exact: true }).fill("12.87");
+  await page.getByLabel("Longitude", { exact: true }).fill("74.84");
+  await page.getByLabel("Radius (km)").fill("0.1");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(
+    page.getByRole("heading", { name: "13 openings" }),
+  ).toBeVisible();
+  const ids = await page
+    .locator(".offer-card")
+    .evaluateAll((rows) =>
+      rows.map((r) => r.getAttribute("data-slot-id")).sort(),
+    );
+  await page
+    .getByRole("navigation", { name: "Results view" })
+    .getByRole("link", { name: "Map" })
+    .click();
+  const pins = page.locator("[data-slot-ids]");
+  await expect(pins.first()).toBeVisible();
+  expect(
+    await pins.evaluateAll((rows) =>
+      rows.flatMap((r) => r.getAttribute("data-slot-ids")!.split(" ")).sort(),
+    ),
+  ).toEqual(ids);
+  await expect(
+    page.getByRole("link", { name: "OpenStreetMap contributors" }),
+  ).toBeVisible();
+  await expect(page.getByText(/Some map tiles could not load/)).toBeVisible();
+  await pins.first().click();
+  await expect(
+    page.locator(".leaflet-popup-content a").first(),
+  ).toHaveAttribute("href", /\/marketplace\/.+slot=/);
+  await page.getByRole("button", { name: "Use my location" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Approximate location ready" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+test("listing selection, saved businesses, scoped history and cancellation persist across reloads", async ({
+  page,
+  browser,
+}) => {
+  const user = await signIn(page.context());
+  const path =
+    "/marketplace/" +
+    fixture.business.id +
+    "?branch=" +
+    fixture.branch.id +
+    "&slot=" +
+    slotId;
+  await page.route(gallery, (r) => r.abort());
+  await page.goto(path);
+  await expect(
+    page.getByRole("heading", { name: fixture.business.name, level: 1 }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Selected appointment" }),
+  ).toContainText("50% off");
+  await expect(page.getByAltText(/facility photo/)).toHaveAttribute(
+    "src",
+    gallery,
+  );
+  await page.getByRole("button", { name: "Save business" }).click();
+  await expect(
+    page.getByRole("button", { name: "Remove from saved" }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Remove from saved" }),
+  ).toBeVisible();
+  expect(
+    await db.favourite.count({
+      where: { userId: user.id, businessId: fixture.business.id },
+    }),
+  ).toBe(1);
+  const other = await browser.newContext({ baseURL: origin });
+  try {
+    expect(
+      (
+        await other.request.post("/api/favourites", {
+          headers: { origin },
+          data: { businessId: fixture.business.id, saved: false },
+        })
+      ).status(),
+    ).toBe(401);
+    await signIn(other);
+    const otherPage = await other.newPage();
+    await otherPage.goto("/workspace/customer");
+    await expect(otherPage.locator("#saved")).not.toContainText(
+      fixture.business.name,
+    );
+    const same = { businessId: fixture.business.id, saved: false };
+    expect(
+      (
+        await other.request.post("/api/favourites", {
+          headers: {
+            origin: "https://example.test",
+            "Idempotency-Key": randomUUID(),
+          },
+          data: same,
+        })
+      ).status(),
+    ).toBe(403);
+    expect(
+      (
+        await other.request.post("/api/favourites", {
+          headers: { origin, "Idempotency-Key": randomUUID() },
+          data: same,
+        })
+      ).ok(),
+    ).toBe(true);
+  } finally {
+    await other.close();
+  }
+  await page.getByRole("button", { name: "Reserve this appointment" }).click();
+  await expect(page).toHaveURL(/workspace\/customer$/);
+  await expect(page.locator("#saved")).toContainText(fixture.business.name);
+  await page
+    .getByRole("navigation", { name: "Booking history filters" })
+    .getByText("Upcoming")
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Cancel reservation" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Cancel reservation" }).click();
+  await expect(
+    page.getByRole("button", { name: "Cancel reservation" }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("navigation", { name: "Booking history filters" })
+    .getByText("Cancelled")
+    .click();
+  await expect(page.getByText(/ · cancelled · /)).toContainText("₹125");
+  await page
+    .locator("#saved")
+    .getByRole("button", { name: "Remove from saved" })
+    .click();
+  await page.reload();
+  await expect(page.locator("#saved")).not.toContainText(fixture.business.name);
+  await page.getByText("Account settings", { exact: true }).click();
+  await page.getByLabel("Display name").fill("Local visitor");
+  await page.getByRole("button", { name: "Save name" }).click();
+  await expect(page.getByText("Customer · Local visitor")).toBeVisible();
+});
+test("unpublished businesses, held inventory, empty matches and invalid links are handled", async ({
+  request,
+  page,
+}) => {
+  const isolated = await inventory(),
+    slot = await isolated.slot(),
+    q = "/api/marketplace?q=" + encodeURIComponent(isolated.business.name);
+  await db.slot.update({ where: { id: slot.id }, data: { status: "HELD" } });
+  expect((await (await request.get(q)).json()).total).toBe(0);
+  await db.business.update({
+    where: { id: isolated.business.id },
+    data: { status: "SUSPENDED" },
+  });
+  await db.slot.update({
+    where: { id: slot.id },
+    data: { status: "AVAILABLE" },
+  });
+  expect((await (await request.get(q)).json()).total).toBe(0);
+  await page.goto("/marketplace/" + isolated.business.id);
+  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await page.goto("/marketplace?q=" + randomUUID());
+  await expect(page.getByText("No openings match these filters")).toBeVisible();
+  await page.goto("/marketplace?radius=-1");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "valid date" }),
+  ).toBeVisible();
+});
+test("public discovery returns a sanitized retryable error when PostgreSQL is unavailable", async ({
+  request,
+  page,
+}) => {
+  const target = "http://127.0.0.1:3481";
+  const child = spawn(
+    process.execPath,
+    [
+      resolve("node_modules/next/dist/bin/next"),
+      "start",
+      "--hostname",
+      "127.0.0.1",
+      "--port",
+      "3481",
+    ],
+    {
+      cwd: resolve("apps/web"),
+      env: {
+        ...process.env,
+        DATABASE_URL: "postgresql://local@127.0.0.1:1/unavailable",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  try {
+    await expect
+      .poll(
+        async () => {
+          if (child.exitCode !== null) throw new Error("Test replica exited.");
+          return (
+            await request
+              .get(target + "/api/marketplace", { timeout: 1500 })
+              .catch(() => null)
+          )?.status();
+        },
+        { timeout: 15000 },
+      )
+      .toBe(503);
+    const error = await request.get(target + "/api/marketplace");
+    expect(await error.json()).toEqual({
+      error: "Marketplace temporarily unavailable.",
+    });
+    await page.goto(target + "/marketplace");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      const stopped = once(child, "exit");
+      child.kill();
+      await stopped;
+    }
+  }
+});
+
+test("guest sign-in returns to the selected appointment", async ({ page }) => {
+  const email = randomUUID() + "@example.test",
+    password = randomUUID();
+  await auth().api.signUpEmail({
+    body: { email, password, name: "Returning guest" },
+  });
+  const path =
+    "/marketplace/" +
+    fixture.business.id +
+    "?branch=" +
+    fixture.branch.id +
+    "&slot=" +
+    slotId;
+  await page.goto(path);
+  await page.getByRole("link", { name: "Sign in to reserve" }).click();
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  const submit = async () => {
+    const response = page.waitForResponse(
+      (r) =>
+        r.url() === origin + "/api/auth/sign-in/email" &&
+        r.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    return response;
+  };
+  let response = await submit();
+  if (response.status() === 429) {
+    // The production auth tests share the loopback sign-in quota. Respect the server's reset time.
+    const retryAfter = Number(await response.headerValue("Retry-After"));
+    expect(retryAfter).toBeGreaterThanOrEqual(0);
+    expect(retryAfter).toBeLessThanOrEqual(10);
+    await delay((retryAfter + 1) * 1000);
+    response = await submit();
+  }
+  expect(response.ok()).toBe(true);
+  await expect(page).toHaveURL(origin + path);
+  await expect(
+    page.getByRole("button", { name: "Reserve this appointment" }),
+  ).toBeVisible();
+});
