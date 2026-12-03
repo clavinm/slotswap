@@ -1,0 +1,75 @@
+# SlotSwap architecture
+
+Design baseline for Phase 0. The [roadmap](PROJECT_PLAN.md) identifies when each component becomes executable. Product rules and page inventories are in the [specification](docs/SLOTSWAP_SPEC.md).
+
+## Runtime and ownership
+
+```mermaid
+flowchart LR
+    Browser -->|HTTPS REST and SSE| Web[Next.js Node web process]
+    Web -->|domain transactions| PG[(PostgreSQL)]
+    Web -->|locks and rate limits| Redis[(Redis TCP)]
+    Worker[BullMQ worker and outbox dispatcher] -->|poll outbox and reconcile| PG
+    Worker <-->|jobs and event signals| Redis
+    Redis -->|scoped invalidations| Web
+```
+
+| Planned location | Responsibility |
+| --- | --- |
+| apps/web | App Router pages, accessible components, route handlers, session validation, REST and SSE. Server-render initial discovery, use TanStack Query for interactive reads and Zustand for transient UI state. |
+| apps/worker | Persistent Node process for outbox dispatch, reconciliation, reminders, waitlist matching, price updates and retries. |
+| packages/domain | Shared use cases, pricing, reservation transitions, tenant policy and simulated payment/notification adapter contracts used by both processes. |
+| packages/database | Prisma client, scoped repositories and transaction boundary. PostgreSQL migrations, custom constraints and development seeds live here. |
+| packages/shared | Zod request/response and event contracts, public DTOs and integer money types. Browser imports exclude private server modules. |
+| tests and scripts | Integration, end-to-end, multiprocess contention and demo tooling. |
+
+Use React, Tailwind, shadcn/ui and Lucide for presentation. Use React Hook Form with Zod for forms, Recharts for analytics, Leaflet for attributed maps and GSAP with reduced-motion support. Route handlers validate input, authenticate, authorize, invoke one use case and map results to HTTP. Business rules belong in the domain layer. Both runtimes use the same rules and repository transactions.
+
+## Data model
+
+```mermaid
+erDiagram
+    User ||--o{ BusinessMembership : holds
+    Business ||--o{ BusinessMembership : grants
+    Business ||--o{ BusinessBranch : operates
+    Category ||--o{ Service : classifies
+    BusinessBranch ||--o{ Service : offers
+    BusinessBranch ||--o{ Resource : contains
+    Service ||--o{ Slot : schedules
+    Resource ||--o{ Slot : hosts
+    Slot ||--o{ Booking : records
+    Slot ||--o{ Deal : offers
+    User ||--o{ Booking : makes
+    Deal o|--o{ Booking : prices
+    Booking ||--o{ BookingStatusHistory : tracks
+    Booking ||--o{ Payment : receives
+    Payment ||--o{ Refund : reverses
+    Booking ||--o| CheckIn : admits
+    Booking ||--o| Commission : earns
+```
+
+User owns Session and Account records. BusinessMembership binds user, business and workspace role. A branch exposes compatible services on resources and generates inventory from OperatingHour and BusinessHoliday. A slot occupies the entire resource for its half-open interval; resource capacity describes party size. Enforce same-branch service/resource references with composite keys. Use UUID primary keys, foreign keys, positive durations, unique membership and check-in constraints. Retire referenced resources and services by archival.
+
+PricingRule belongs to a business; Deal links to its slot and optionally its source cancellation through a unique source booking ID. Booking retains customer, tenant, slot, optional deal and immutable price/commission snapshots. Index slot time and resource, active deal cutoff and category, reservation expiry, and pending OutboxEvent delivery. Waitlist stores user criteria; Notification records recipient and deduplication key. Favourite links a user and business; Review references an eligible completed booking. AuditLog records actor, tenant, action and target. IdempotencyRecord binds actor, operation and key to a request hash and result. OutboxEvent records changes within the originating transaction.
+
+## Reservation and settlement
+
+1. Validate identity, input and idempotency key. Acquire a short Redis SET NX lock with expiry and random ownership token; release atomically only on token match. On Redis failure reject new holds with a retryable response.
+2. In a PostgreSQL transaction lock the slot row. Recheck availability, deal cutoff, effective price and request identity. Store a five-minute reservation, price/commission snapshot, UTC expiry, history, idempotency result and outbox event. Set slot to HELD. Release the Redis lock after the transaction.
+3. Enforce one active booking per slot with a partial unique index covering RESERVED, PAYMENT_PENDING and CONFIRMED. PENDING is a pre-hold state with no inventory claim. Completed inventory stays BOOKED. Use a PostgreSQL GiST exclusion constraint over resource equality and overlapping UTC timestamp ranges for generated slots; enforce end after start and allow adjacent intervals. Serialize changes to availability through the slot row.
+4. Simulated checkout verifies the server-issued payment ID, snapshot amount and expiry under the same slot-then-booking row lock order as the expiry path. Deduplicate callbacks. Atomically confirm booking, mark slot BOOKED and deal SOLD, write settlement history and queue the confirmation. An expired hold cannot be confirmed; record/reverse any late simulated success idempotently.
+5. A delayed job and periodic database scan both call the same expiry service. Release inventory only if the expiring booking still owns the hold. Reopen eligible unexpired deals. Cancellation checks configured policy, records any refund due, releases eligible future inventory and optionally creates one replacement deal. Refund completion operates on financial records without releasing inventory again.
+
+Use validated transitions from PENDING to RESERVED, then PAYMENT_PENDING to CONFIRMED, followed by COMPLETED or eligible CANCELLED. Holds can expire from RESERVED or PAYMENT_PENDING; cancellation may proceed from CANCELLED through REFUND_PENDING to REFUNDED. Write history on every transition. A slot may also be BLOCKED by its owner when available. Deals move from DRAFT to ACTIVE, then SOLD, EXPIRED or WITHDRAWN. A held slot gates availability even if its deal remains ACTIVE.
+
+Store money in integer paise and percentages in basis points. Apply documented integer rounding once per calculated amount. Use INR, store UTC instants, and generate local schedules in Asia/Kolkata. The booking snapshot freezes the accepted price. Compute analytics from booking, payment, refund and commission rows with explicit status and date filters.
+
+## Access, events and operations
+
+Validate an Auth.js server session on protected requests. Derive user and tenant membership on the server and scope every private query and mutation to the authorized business or customer. Require platform admin authorization for administration; require ownership and approval for business publication. Validate inputs, redirects and CSRF protections, expire sessions, hash passwords, rate-limit sensitive operations and use secure cookies in production. Generate opaque QR tokens, store a digest and redeem transactionally for one eligible booking.
+
+Use resource-oriented REST for discovery and explicit commands for reserve, confirm, cancel and check-in. Return stable error codes and request IDs, including 409 for contention and 503 for unavailable dependencies. Structured logs carry correlation IDs and redact tokens, credentials and personal details. Public discovery gets sanitized fields. Private streams authorize tenant/user scope before subscription.
+
+The worker dispatches committed outbox entries to BullMQ with stable IDs. Consumers persist deduplication alongside side effects before acknowledging work. Retry with backoff and expose failed jobs and worker heartbeat. SSE signals trigger an authoritative REST refresh, including on reconnect. Reconcile overdue reservations and deals directly from PostgreSQL after downtime.
+
+Run web and worker as local Node processes alongside Compose PostgreSQL and TCP Redis. Use a dedicated test database. Provide health checks for web, database, Redis and worker heartbeat. Demo payments, refunds, email and WhatsApp use local simulations; in-app notifications persist. Use fictional businesses near Mangaluru and manual location entry, with browser geolocation by consent. Optional hosting requires a compatible persistent worker and streaming runtime. All core flows must work locally without billing accounts.

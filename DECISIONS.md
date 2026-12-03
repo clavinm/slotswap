@@ -1,0 +1,13 @@
+# SlotSwap decision log
+
+Accepted for implementation planning on 2026-12-03. Implementation and verification milestones are in [PROJECT_PLAN.md](PROJECT_PLAN.md).
+
+| Decision | Rationale and consequence |
+| --- | --- |
+| Use npm workspaces, one Next.js Node application and one persistent BullMQ worker. | Both runtimes share pricing and booking transitions. Jobs survive browser requests and worker lifecycle is independent of the web process. Pin compatible package versions and create the lockfile during Phase 1 installation. |
+| Model a slot as exclusive use of one resource for a half-open interval. | Courts, chairs and gaming stations share one inventory model. Enforce non-overlapping resource intervals in PostgreSQL and permit sequential bookings with adjoining endpoints. |
+| Treat PostgreSQL as the authority; use local TCP Redis for short locks, queues and transient signals. | Token-checked lock release limits contention. Row locks, constraints, durable expiry and idempotency maintain correctness across retries and lock loss. See the [reservation design](ARCHITECTURE.md). |
+| Use transactional outbox delivery and SSE invalidations. | A committed booking survives queue outages. At-least-once consumers deduplicate by event ID. Reconnecting clients refetch durable state; the local web runtime supports long-lived streams. |
+| Enforce authorization per actor and tenant in server use cases. | Membership grants business access; customer records are owner-scoped and admin actions require a platform role. Repository predicates and composite foreign keys enforce the same boundaries on nested resources. |
+| Store INR in paise, rates in basis points and instants in UTC. | Compute nonnegative amounts with integer arithmetic and round half up to the nearest paise. Snapshot the accepted price and commission. Display dates and generate branch schedules using Asia/Kolkata for the Mangaluru demo. |
+| Use local infrastructure and simulated external integrations. | Compose Postgres and Redis form the local data plane. A local payment adapter and mock messaging adapters let tests cover retries and failures with fictional data and no billing account. Neon remains an optional future database configuration. |
