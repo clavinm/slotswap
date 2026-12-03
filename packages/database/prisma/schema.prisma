@@ -158,6 +158,7 @@ model BusinessBranch {
 }
 
 model Category {
+  resources Resource[]
   id        String     @id @default(uuid()) @db.Uuid
   name      String     @unique
   services  Service[]
@@ -180,6 +181,10 @@ model Service {
 }
 
 model Resource {
+  categoryId String?        @db.Uuid
+  category   Category?      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  imageUrls  String[]       @default([])
+  pricePaise Int?
   id         String         @id @default(uuid()) @db.Uuid
   name       String
   capacity   Int            @default(1)
@@ -213,6 +218,7 @@ model BusinessHoliday {
 }
 
 model Slot {
+  retiredAt  DateTime?  @db.Timestamptz(3)
   id         String     @id @default(uuid()) @db.Uuid
   branchId   String     @db.Uuid
   serviceId  String     @db.Uuid
@@ -225,7 +231,7 @@ model Slot {
   deals      Deal[]
   bookings   Booking[]
 
-  @@unique([resourceId, startsAt])
+  // Current start time uniqueness and exclusion are partial SQL constraints.
   @@index([status, startsAt])
 }
 

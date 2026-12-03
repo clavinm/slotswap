@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { workspaces, type Workspace } from "@/lib/workspaces";
+import { Register, Review } from "@/features/business/forms";
 import { SignOut } from "@/components/sign-out";
 import { viewer } from "@/server/auth";
 import { workspaceRows } from "@/server/workspace-rows";
@@ -10,9 +11,10 @@ import { workspaceRows } from "@/server/workspace-rows";
 export async function WorkspaceHome({ role }: { role: Workspace }) {
   const user = await viewer(await headers());
   if (!user) redirect("/sign-in");
-  if (user.role.toLowerCase() !== role) redirect("/workspace");
+  const personal = role === "customer" && user.role === "OWNER";
+  if (!personal && user.role.toLowerCase() !== role) redirect("/workspace");
   const current = workspaces[role];
-  const rows = await workspaceRows(user);
+  const rows = await workspaceRows(user, personal);
   return (
     <main id="main" className="wrap workspace">
       <Link href="/">Explore</Link>
@@ -20,6 +22,14 @@ export async function WorkspaceHome({ role }: { role: Workspace }) {
         {current.label} · {user.name}
       </p>
       <h1>{current.title}</h1>
+      {user.role === "OWNER" && (
+        <Link
+          className="underline"
+          href={personal ? "/workspace/owner" : "/workspace/customer"}
+        >
+          {personal ? "Your businesses" : "My personal bookings"}
+        </Link>
+      )}
       <Card className="my-5 gap-3 p-6">
         <h2>
           {role === "owner"
@@ -31,13 +41,26 @@ export async function WorkspaceHome({ role }: { role: Workspace }) {
         {rows.length ? (
           <ul>
             {rows.map((row) => (
-              <li key={row.id}>{row.text}</li>
+              <li key={row.id} className="desk-row">
+                {role === "owner" ? (
+                  <Link
+                    className="underline"
+                    href={"/workspace/owner/" + row.id}
+                  >
+                    {row.text}
+                  </Link>
+                ) : (
+                  row.text
+                )}
+                {role === "admin" && <Review id={row.id} />}
+              </li>
             ))}
           </ul>
         ) : (
           <p>{role === "owner" ? "No businesses assigned." : current.empty}</p>
         )}
       </Card>
+      {role !== "admin" && <Register />}
       <SignOut />
     </main>
   );

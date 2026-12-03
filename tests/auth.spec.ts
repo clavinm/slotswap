@@ -52,7 +52,11 @@ test("private business reads require a session, owner role and matching membersh
 }) => {
   const userEmail = randomUUID() + "@example.test",
     password = randomUUID();
-  const biz = await db.business.findMany({ take: 2, orderBy: { id: "asc" } });
+  const biz = await db.business.findMany({
+    where: { branches: { some: {} }, status: "APPROVED" },
+    take: 2,
+    orderBy: { id: "asc" },
+  });
   expect(biz).toHaveLength(2);
   const path = (id: string) => "/api/businesses/" + id + "/workspace";
   expect((await page.request.get(path(biz[0].id))).status()).toBe(401);

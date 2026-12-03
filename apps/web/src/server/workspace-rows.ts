@@ -4,9 +4,10 @@ import { ownerScope } from "./businesses";
 
 export async function workspaceRows(
   user: NonNullable<Awaited<ReturnType<typeof viewer>>>,
+  personal = false,
 ) {
   const db = database();
-  if (user.role !== "CUSTOMER") {
+  if (!personal && user.role !== "CUSTOMER") {
     const where =
       user.role === "OWNER"
         ? ownerScope(user.id)

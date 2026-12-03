@@ -1,6 +1,6 @@
 # SlotSwap project status
 
-**Current milestone:** Phase 2 completed. Phase 3 is next.
+**Current milestone:** Phase 3 completed. Phase 4 is next.
 
 ## Phase 0 — Repository inspection and planning
 
@@ -99,3 +99,39 @@ Ran the final suite from a clean export of the staged sources using Node 26.13.1
 **Operating state and limits.** Installed PostgreSQL and Redis through Homebrew for native local testing. The seeded local development services and web app are available at localhost:3000. Generated credentials are in the ignored .env file. Dedicated test services were stopped after verification. Docker Compose configuration is supplied; Docker was unavailable, so container startup was not exercised. Hosted Neon and Redis were not contacted. No paid services were enabled.
 
 **Next milestone.** Phase 3 is NOT_STARTED. It adds business onboarding, approval, resource management and operating-calendar workflows using the tenant-aware foundation.
+
+## Phase 3 — Business onboarding and resources
+
+Status: COMPLETED · Verified 2026-12-03 (Asia/Kolkata)
+
+### Prerequisite verification
+
+Compared the stored specification with the supplied original byte-for-byte, confirmed all 14 roadmap phases and checked Git integrity and environment-file ignore rules. Rebuilt the Phase 2 checkpoint at `0c18b6d` from a clean export. Migration, seed, lint, formatting, typecheck and production build succeeded. All 7 database tests and all 10 existing browser/API tests passed before implementation.
+
+### Business onboarding and owner controls
+
+Customers can register a business and retain access to their personal bookings. Administrators can approve or reject pending registrations. Approved owners can create and edit branches, services and resources, set weekly hours and holidays, generate a day’s slots and block or reopen an interval. The owner desk reads the selected branch and day from PostgreSQL. Resource settings include category, capacity, image URLs, active status and an optional price override in paise.
+
+Two migrations add resource catalog fields, supply the initial categories and support retiring superseded inventory. Retired rows preserve references from deals and bookings. Manual blocks still occupy the resource interval. A calendar change that conflicts with a held or booked slot rolls back. The [API guide](README.md), [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md) and [Phase 3 tests](tests/business.spec.ts) document the implementation.
+
+### Acceptance and test results
+
+The final run installed the staged sources into an empty directory and used dedicated native local PostgreSQL and Redis services.
+
+| Check | Actual result |
+| --- | --- |
+| Clean installation and dependency audit | `npm ci --no-fund` generated Prisma Client successfully. `npm audit --audit-level=high` reported 0 known vulnerabilities. |
+| Migrations and seed | Applied both new migrations to the existing development and test databases. Both final test migration checks found 3 migrations and none pending. Seed exited 0. |
+| Database integration suite | `npm test` passed 7/7. |
+| Static checks and production build | Lint, formatting, strict typecheck and production build each exited 0. |
+| Browser and API suite | `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` passed 12/12 in 5.8 seconds. |
+| Onboarding and calendar | Registered, approved, added two branches, configured a service and resource, added opening hours and a holiday, generated two slots, blocked one, and confirmed the block survived regeneration and reload. The owner desk fit a 360-pixel viewport. |
+| Generation and scheduling | Closed weekdays and holidays yielded zero slots. Concurrent generation requests inserted two and zero slots. Partial trailing intervals and overlapping intervals were skipped. The suite verified UTC conversion, rollback on held inventory, retirement after a duration change, regeneration and resource archival. |
+| Tenant isolation | Cross-tenant branch, resource and slot edits returned 404. Database checks confirmed the targeted records retained their values. Replay after membership removal returned 404. Rejected and pending businesses could not manage inventory. |
+| Development smoke test | Restarted the local web process to load the migrated Prisma client. The seeded owner signed in via Chrome, opened the slot calendar and service editor, and signed out. The health endpoint reported both local services healthy. |
+
+**Corrections during verification.** Gave the category selector an accessible name. Isolated test session setup from the public signup quota and scoped the Phase 2 test fixture to an approved business with branches. Added coverage for revoked memberships on command retries. Restarted the development server after its cached Prisma client rejected the new slot field.
+
+**Operating state.** The development app and seeded services are running at localhost:3000. Dedicated test services were stopped after verification. All application and data checks used local services. Hosted database credentials were not used and no paid services were activated.
+
+**Next milestone.** Phase 4, booking engine and concurrency, is NOT_STARTED.

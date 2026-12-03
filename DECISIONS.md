@@ -23,3 +23,9 @@ Accepted for implementation planning on 2026-12-03. Implementation and verificat
 - Use Better Auth with its Prisma adapter for password hashing, transactional account creation and revocable PostgreSQL sessions. Roles come from the user record and business membership is checked separately. Demo identities are reserved, seeded with a locally generated password and denied during production sign-in and private session reads.
 - Pin compatible stable Prisma 7.10.1 packages. Pin the CLI's transitive Effect dependency to the patched 3.22.6 release. The SQL migration includes PostgreSQL-specific integrity checks beyond the Prisma schema language.
 - Support separate local development and test databases, secrets, TCP ports and data volumes. Keep development settings and native database storage ignored by Git. Docker Compose and native PostgreSQL/Redis use the same generated settings. Migrations can use an optional direct connection. Demonstration seeding is limited to local development and test databases.
+
+## Phase 3 implementation decisions
+
+- Registration creates a pending business and its membership in one transaction. An applicant gains an owner workspace and retains access to personal bookings. Only an administrator can approve or reject a pending registration.
+- Serialize management writes per business in PostgreSQL. Validate the current membership before serving a retried command. Store the audit entry, result and domain changes in one transaction.
+- Generate slots from the branch’s local calendar date, time zone and weekly hours. A holiday closes the branch. Manual blocks reserve their intervals until released. Superseded unsold inventory is retired so revised schedules can reuse the time while preserving historical references.

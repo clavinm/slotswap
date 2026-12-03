@@ -36,6 +36,12 @@ Use `docker compose stop` to stop the containers. The database volume persists a
 
 Use the generated **DEMO_PASSWORD** value from your private root .env file for these accounts. Running the seed applies that password to the fictional accounts. Production mode rejects demo sessions. Registration always creates a customer. Slot times are stored in UTC and rendered in Asia/Kolkata.
 
+### Register and manage a business
+
+From the customer workspace, choose **Register a business** and submit its name. An administrator reviews the application in **Pending registrations**. Once approved, the owner opens the business from **Your businesses**, adds a branch, creates a service and a compatible resource, and sets the branch’s weekly opening hours. A resource can have a category, capacity, HTTPS image links and a price override. Owners can still open their personal bookings.
+
+In **Slot calendar**, choose a branch and day, then generate slots for the selected service and resource. Holidays close the whole branch. Generation includes only complete future sessions inside the opening hours. Repeating generation fills gaps and preserves existing slots and manual blocks. Changes that would invalidate held or booked appointments return a conflict. Schedule edits retire invalid available slots and withdraw their active deals.
+
 ### Configuration
 
 The local setup command creates .env with owner-only permissions on first use. [.env.example](.env.example) lists the keys. Runtime requires DATABASE_URL, REDIS_URL, BETTER_AUTH_URL (the exact web origin, without a trailing slash) and BETTER_AUTH_SECRET (at least 32 characters). Optional DIRECT_DATABASE_URL supplies the migration connection when the application uses a pooler. Hosted configuration requires a TLS-enabled database, TCP Redis with TLS and an HTTPS app origin. Keep all credentials server-side. Local seeding requires DEMO_PASSWORD. The other example keys configure Compose ports, credentials and project isolation.
@@ -79,9 +85,26 @@ With Google Chrome installed, use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` i
 | GET | /api/auth/get-session | Return the current user's public account fields, or null. |
 | POST | /api/auth/sign-out | Revoke the session and clear its cookie. |
 | GET | /api/businesses/{id}/workspace | Read a business and its branches as an owner with a matching membership. |
+| POST | /api/businesses | Submit a business name for admin review and create its owner membership. |
+| POST | /api/admin/businesses/{id}/review | Review a pending registration with status APPROVED or REJECTED. |
+| POST | /api/businesses/{id}/manage | Update the approved business’s branches, catalog, calendar or slots. |
 | GET | /api/health | Return PostgreSQL and Redis availability. HTTP 503 indicates a degraded dependency. |
 
 Auth writes use JSON, same-origin cookies and an Origin header matching BETTER_AUTH_URL. Private workspaces validate the current session server-side.
+
+Business writes require a current session, matching Origin and a UUID in the Idempotency-Key header. Reuse the same key and body when retrying. A changed body with the same key returns HTTP 409. For example, send the following body to the management endpoint, substituting the three IDs and the desired local date.
+
+```json
+{
+  "action": "slots.generate",
+  "branchId": "<branch UUID>",
+  "serviceId": "<service UUID>",
+  "resourceId": "<resource UUID>",
+  "date": "2027-01-15"
+}
+```
+
+The response includes the number of newly created slots. See the [validated command fields](apps/web/src/features/business/contracts.ts) for the other management operations.
 
 ## Design system
 
