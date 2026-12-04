@@ -5,7 +5,8 @@
 | M0 — Repository and API audit | COMPLETED |
 | M1 — Design system and native preview | COMPLETED |
 | M2 — Flutter architecture and navigation | COMPLETED |
-| M3–M11 | NOT_STARTED |
+| M3 — Authentication and onboarding | COMPLETED |
+| M4–M11 | NOT_STARTED |
 
 ## M0 audit revalidation · 4 December 2026
 
@@ -78,3 +79,20 @@ The client foundation includes an optional API origin, platform-scoped secure co
 | Backend regression suite | All 41 tests passed on the dedicated local PostgreSQL and Redis test services in local payment simulation mode. |
 
 Native device checks used simulators and the isolated local API. M3 starts with actual Better Auth session restoration and sign-in. [M2 screenshots](docs/mobile/m2/README.md)
+
+## M3 authentication and onboarding · 4 December 2026
+
+Implemented branded startup, first-run onboarding, guest entry, saved onboarding and neighbourhood choices, native email registration and sign-in, server-backed session restoration, sign-out and expiry handling. The existing Better Auth routes issue and revoke the cookies. Device preferences store onboarding completion and recent area names. The Home header displays the city and selected area with shortcuts to change location and open Account. The location action requests foreground permission on demand, maps one position to a supported Mangaluru neighbourhood and offers manual search when location cannot be used.
+
+Changed the Flutter screens, route setup, local preferences, cookie lifecycle, native location permission setup, tests and mobile documentation. Booking and inventory remain fixture-based in the app. [Mobile setup](apps/mobile/README.md#accounts-and-location) · [API audit](MOBILE_API_CONTRACT.md)
+
+| Check | Actual result |
+| --- | --- |
+| Flutter formatting and analysis | Checked 33 Dart files. `flutter analyze` reported no issues. |
+| Flutter unit and widget tests | All 23 passed. Coverage includes first-run and returning guest state, field validation and password visibility, session expiry, failed sign-out, neighbourhood search and the manual fallback when location permission is denied. The preview journey fits 320, 390 and 412 logical pixels. |
+| Android 15 emulator | Passed first-run onboarding, actual signup and account restoration, wrong-password rejection followed by successful sign-in, and sign-out against the isolated Better Auth server. Reviewed the captured screens. [Android captures](docs/mobile/m3/android-auth-flow.jpg) |
+| iPhone 17 Pro simulator running iOS 26.5 | Passed the same first-run and live authentication journey. With foreground permission and a simulated position, **Use my location** changed the selected area from Bejai to Kadri. Reviewed the captured screens. [iPhone captures](docs/mobile/m3/ios-auth-flow.jpg) |
+| Native preview regression | The iPhone booking preview passed through Home, Explore, time selection, demo checkout and ticket reopening. The local API health check and secure-storage round trip also passed. |
+| Backend regression suite | All 41 Vitest tests passed using dedicated local PostgreSQL and Redis services and local payment simulation. |
+
+[M3 simulator screenshot gallery](docs/mobile/m3/README.md)

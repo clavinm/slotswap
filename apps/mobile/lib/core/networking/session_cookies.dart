@@ -21,6 +21,14 @@ class SessionCookies extends Interceptor {
     return result;
   }
 
+  Future<void> clear() async {
+    try {
+      await _ordered(jar.deleteAll);
+    } catch (_) {
+      throw const ApiFailure(ApiFailureKind.storage);
+    }
+  }
+
   @override
   void onRequest(
     RequestOptions options,
@@ -93,7 +101,7 @@ class SessionCookies extends Interceptor {
   void onError(DioException err, ErrorInterceptorHandler handler) async {
     if (err.response?.statusCode == 401 &&
         err.requestOptions.extra[sessionRequired] == true) {
-      final clearing = _ordered(() => jar.deleteAll());
+      final clearing = clear();
       onExpired();
       try {
         await clearing;

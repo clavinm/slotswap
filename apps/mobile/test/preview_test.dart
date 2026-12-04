@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:slotswap_mobile/app/preview_app.dart';
 import 'package:slotswap_mobile/shared/design.dart';
+
+import 'support/preview.dart';
 
 void main() {
   test('formats whole rupees in Indian digit groups', () {
@@ -12,7 +13,8 @@ void main() {
   testWidgets('home search focuses Explore and can clear a search', (
     tester,
   ) async {
-    await tester.pumpWidget(const SlotSwapPreview());
+    await tester.pumpWidget(readyPreview());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Search courts, salons and more'));
     await tester.pumpAndSettle();
 
@@ -33,7 +35,8 @@ void main() {
       tester.view.physicalSize = const Size(390, 844);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const SlotSwapPreview());
+      await tester.pumpWidget(readyPreview());
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Mangaluru'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Kadri'));
@@ -82,7 +85,8 @@ void main() {
       tester.view.physicalSize = size;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const SlotSwapPreview());
+      await tester.pumpWidget(readyPreview());
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
       expect(find.text('Good things come\nlast minute.'), findsOneWidget);
       await tester.tap(find.text('Explore'));

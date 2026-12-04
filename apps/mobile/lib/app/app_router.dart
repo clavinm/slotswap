@@ -2,13 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/auth/auth_screen.dart';
 import '../features/checkout/checkout.dart';
+import '../features/location/location_picker.dart';
 import '../features/onboarding/onboarding.dart';
 import '../features/status/connection_status.dart';
 import '../features/venue/venue.dart';
 import '../preview/fixtures.dart';
 import '../preview/preview_state.dart';
 import '../shared/design.dart';
+import 'launch_screen.dart';
 import 'preview_shell.dart';
 
 String venueLocation(String branch, Venue venue, [int day = 0]) => Uri(
@@ -56,13 +59,25 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   final router = GoRouter(
     navigatorKey: root,
-    initialLocation: '/home',
+    initialLocation: '/launch',
     errorPageBuilder: (_, state) => MaterialPage<void>(
       key: state.pageKey,
       child: const _RouteUnavailable(),
     ),
     routes: [
-      GoRoute(path: '/', redirect: (_, _) => '/home'),
+      GoRoute(path: '/', redirect: (_, _) => '/launch'),
+      _materialRoute(path: '/launch', builder: (_, _) => const LaunchScreen()),
+      _materialRoute(
+        path: '/welcome',
+        builder: (context, _) =>
+            OnboardingPreview(onDone: () => context.push('/welcome/location')),
+        routes: [
+          _materialRoute(
+            path: 'location',
+            builder: (_, _) => const FirstLocationScreen(),
+          ),
+        ],
+      ),
       StatefulShellRoute.indexedStack(
         pageBuilder: (context, state, navigation) => NoTransitionPage<void>(
           key: state.pageKey,
@@ -129,6 +144,16 @@ final routerProvider = Provider<GoRouter>((ref) {
                     parentNavigatorKey: root,
                     builder: (context, _) =>
                         OnboardingPreview(onDone: () => context.pop()),
+                  ),
+                  _materialRoute(
+                    path: 'sign-in',
+                    parentNavigatorKey: root,
+                    builder: (_, _) => const AuthScreen(),
+                  ),
+                  _materialRoute(
+                    path: 'register',
+                    parentNavigatorKey: root,
+                    builder: (_, _) => const AuthScreen(registration: true),
                   ),
                   _materialRoute(
                     path: 'connection',

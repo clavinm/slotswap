@@ -24,15 +24,15 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   return client;
 });
 
-final sessionExpiredProvider = NotifierProvider<SessionExpiry, bool>(
+final sessionExpiredProvider = NotifierProvider<SessionExpiry, int>(
   SessionExpiry.new,
 );
 
-class SessionExpiry extends Notifier<bool> {
+class SessionExpiry extends Notifier<int> {
   @override
-  bool build() => false;
+  int build() => 0;
 
-  void markExpired() => state = true;
+  void markExpired() => state++;
 }
 
 class ApiClient {
@@ -52,11 +52,13 @@ class ApiClient {
          ),
        ) {
     if (adapter != null) _dio.httpClientAdapter = adapter;
-    _dio.interceptors.add(SessionCookies(_origin, cookies, onSessionExpired));
+    _session = SessionCookies(_origin, cookies, onSessionExpired);
+    _dio.interceptors.add(_session);
   }
 
   final Uri _origin;
   final Dio _dio;
+  late final SessionCookies _session;
 
   Future<T> get<T>(
     String path,
@@ -168,6 +170,8 @@ class ApiClient {
       _ => false,
     };
   }
+
+  Future<void> clearSession() => _session.clear();
 
   void close() => _dio.close(force: true);
 }

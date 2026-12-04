@@ -4,7 +4,9 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/config/api_config.dart';
+import '../features/auth/account_session_panel.dart';
 import '../features/discovery/discovery.dart';
+import '../features/location/location_picker.dart';
 import '../preview/fixtures.dart';
 import '../preview/preview_state.dart';
 import '../shared/design.dart';
@@ -123,7 +125,8 @@ class HomeBranch extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => HomeScreen(
     area: ref.watch(previewDiscoveryProvider).area,
-    onArea: () => _pickArea(context, ref),
+    onArea: () => showAreaPicker(context),
+    onAccount: () => context.go('/account'),
     onSearch: () {
       ref.read(previewDiscoveryProvider.notifier).search();
       context.go('/explore');
@@ -203,6 +206,7 @@ class AccountBranch extends ConsumerWidget {
         children: [
           const _BranchHeading('Account'),
           const SizedBox(height: 10),
+          const AccountSessionPanel(),
           ListTile(
             leading: const Icon(Icons.bolt_rounded),
             title: const Text('Preview onboarding'),
@@ -213,7 +217,7 @@ class AccountBranch extends ConsumerWidget {
             leading: const Icon(Icons.place_outlined),
             title: Text(area),
             subtitle: const Text('Neighbourhood'),
-            onTap: () => _pickArea(context, ref),
+            onTap: () => showAreaPicker(context),
           ),
           if (ref.watch(apiConfigProvider).configured)
             ListTile(
@@ -249,40 +253,6 @@ class _BranchHeading extends StatelessWidget {
       const PreviewTag(),
     ],
   );
-}
-
-Future<void> _pickArea(BuildContext context, WidgetRef ref) async {
-  final area = ref.read(previewDiscoveryProvider).area;
-  final selection = await showModalBottomSheet<String>(
-    context: context,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (context) => SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Choose a neighbourhood', style: type(24, weight: 800)),
-            for (final place in ['Mangaluru', 'Kadri', 'Bejai'])
-              ListTile(
-                leading: const Icon(Icons.place_outlined),
-                title: Text(place),
-                trailing: place == area
-                    ? const Icon(Icons.check_rounded)
-                    : null,
-                onTap: () => Navigator.pop(context, place),
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
-  if (selection != null && context.mounted) {
-    ref.read(previewDiscoveryProvider.notifier).chooseArea(selection);
-  }
 }
 
 class _SampleBooking extends StatelessWidget {

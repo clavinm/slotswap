@@ -4,11 +4,17 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:slotswap_mobile/main.dart' as app;
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('capture the SlotSwap preview journey', (tester) async {
+    await SharedPreferencesAsync().setBool(
+      'slotswap.onboarding.completed.v1',
+      true,
+    );
+    await SharedPreferencesAsync().remove('slotswap.neighbourhoods.v1');
     app.main();
     await tester.pumpAndSettle();
 

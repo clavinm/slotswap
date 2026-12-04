@@ -1,13 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:slotswap_mobile/app/preview_app.dart';
+
+import 'support/preview.dart';
 
 void main() {
   testWidgets('Explore keeps its search state after switching tabs', (
     tester,
   ) async {
-    await tester.pumpWidget(const SlotSwapPreview());
+    await tester.pumpWidget(readyPreview());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Explore'));
     await tester.pumpAndSettle();
@@ -24,7 +25,7 @@ void main() {
   });
 
   testWidgets('system Back restores Home from a secondary tab', (tester) async {
-    await tester.pumpWidget(const SlotSwapPreview());
+    await tester.pumpWidget(readyPreview());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
@@ -36,7 +37,8 @@ void main() {
   testWidgets(
     'valid venue links open and incomplete checkout links recover safely',
     (tester) async {
-      await tester.pumpWidget(const SlotSwapPreview());
+      await tester.pumpWidget(readyPreview());
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
       final router = GoRouter.of(tester.element(find.text('Explore')));
       router.go('/explore/venue/clayline-tennis/times?day=1');

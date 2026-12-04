@@ -8,6 +8,7 @@ class HomeScreen extends StatelessWidget {
     super.key,
     required this.area,
     required this.onArea,
+    required this.onAccount,
     required this.onSearch,
     required this.onExplore,
     required this.onVenue,
@@ -15,7 +16,7 @@ class HomeScreen extends StatelessWidget {
     required this.toggleSaved,
   });
   final String area;
-  final VoidCallback onArea, onSearch;
+  final VoidCallback onArea, onAccount, onSearch;
   final ValueChanged<Category?> onExplore;
   final ValueChanged<Venue> onVenue, toggleSaved;
   final Set<Venue> saved;
@@ -35,14 +36,53 @@ class HomeScreen extends StatelessWidget {
             children: [
               const Expanded(child: Wordmark()),
               const SizedBox(width: 8),
-              TextButton.icon(
-                onPressed: onArea,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: TextButton.icon(
+                  onPressed: onArea,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  icon: const Icon(Icons.place_outlined, size: 19),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (area != 'Mangaluru')
+                              Text(
+                                'Mangaluru',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type(
+                                  11,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                              ),
+                            Text(
+                              area,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type(14, weight: 800),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      const Icon(Icons.keyboard_arrow_down_rounded, size: 17),
+                    ],
+                  ),
                 ),
-                icon: const Icon(Icons.place_outlined, size: 19),
-                label: Text(area, style: type(14, weight: 800)),
+              ),
+              IconButton(
+                onPressed: onAccount,
+                tooltip: 'Open account',
+                icon: const Icon(Icons.person_outline_rounded),
               ),
             ],
           ),

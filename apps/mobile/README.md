@@ -15,7 +15,7 @@ flutter devices
 flutter run -d <device-id>
 ```
 
-Open Explore and choose **Clayline Tennis Club**. Choose a time, select **6:00 PM**, continue to checkout and select **Pay in demo**. Choose **View sample booking** to find and reopen the ticket during the current app session. For the three onboarding concepts, open Account and select **Preview onboarding**.
+On a fresh install, swipe through onboarding or choose **Skip**, then select a Mangaluru neighbourhood. Guests can go straight to Home and Explore. To try the fixture booking, choose **Mangaluru** or **Kadri**, open Explore, and select **Clayline Tennis Club**. Choose **6:00 PM**, continue to checkout and select **Pay in demo**. Choose **View sample booking** to reopen the ticket during the current app session. Replay the introduction from **Account → Preview onboarding**.
 
 See the [iPhone screenshots and booking walkthrough](../../docs/mobile/m1/README.md).
 
@@ -37,9 +37,15 @@ flutter run -d <device-id> \
   --dart-define=SLOTSWAP_ALLOW_LOCAL_HTTP=true
 ```
 
-Use an origin without a path, query, credentials or fragment. Enable `SLOTSWAP_ALLOW_LOCAL_HTTP` only for a debug build connected over loopback, Android's host bridge, a private IPv4 LAN or a `.local` name. Release and profile require HTTPS. For authenticated writes, the configured API origin must match the server's `BETTER_AUTH_URL`. Native sign-in and signed-out routing are M3 deliverables.
+Use an origin without a path, query, credentials or fragment. Enable `SLOTSWAP_ALLOW_LOCAL_HTTP` only for a debug build connected over loopback, Android's host bridge, a private IPv4 LAN or a `.local` name. Release and profile require HTTPS. For authenticated writes, the configured API origin must match the server's `BETTER_AUTH_URL` exactly. With the isolated test server at `http://127.0.0.1:3478`, use that origin on the Android emulator after running `adb -s <emulator-id> reverse tcp:3478 tcp:3478`. The host-bridge address works for health reads, while the reversed port lets auth writes use the server's canonical origin.
 
 The Dio client allows API paths on one configured origin, sets timeouts, maps failures to typed errors and cancels requests when their owner closes. It retries one transient GET and forwards the caller's idempotency key on writes. The session interceptor stores same-origin cookies in the platform's secure storage under an origin-specific namespace. An authenticated HTTP 401 signals expiration and clears that store. Error messages and diagnostics use controlled text without HTTP bodies or cookie values. The health parser treats the existing JSON shape as contract v1. [API contract](../../MOBILE_API_CONTRACT.md)
+
+## Accounts and location
+
+Open **Account** to register or sign in with email and password against the configured Better Auth server. The app checks the session on startup and when it returns to the foreground. Signing out calls the server's revocation route before clearing the device cookie jar. Passwords are submitted for the current request and cleared from the form after success. The app stores onboarding completion and recent neighbourhood names in device preferences. It requests approximate location only when **Use my location** is tapped, uses one position to choose a supported area, and keeps manual search available when permission or services are unavailable.
+
+Use `BYPASS_PERMISSION_LOCATION_ALWAYS=1` for iOS builds and simulator drives so the Swift Package Manager location plugin builds with foreground access only. Use a reachable HTTPS origin for a physical device when possible. [Geolocator platform setup](https://pub.dev/packages/geolocator)
 
 ## Verify and recapture
 
@@ -57,6 +63,8 @@ flutter build apk --debug
 The screenshot driver writes PNGs to `build/preview-screenshots` in this app. Set `SLOTSWAP_SCREENSHOTS` to choose another directory. Add `--dart-define=SLOTSWAP_RECORD_JOURNEY=true` to pace the first six screens when recording the simulator.
 
 To include the local diagnostics and native secure-storage smoke checks in the simulator drive, supply the API origin and debug HTTP defines above, plus `--dart-define=SLOTSWAP_VERIFY_CONNECTION=true`. Use the isolated test server described in the root README. [Local web verification](../../README.md#verification)
+
+For the native M3 authentication journey, use `--target=integration_test/auth_journey_test.dart` with the isolated server and matching API origin. The journey creates a fictional account, recreates the Flutter app with a fresh provider scope to check secure-cookie restoration, tests an incorrect password, and confirms sign-out. Use device-specific debug configuration from the table above. [M3 simulator screenshots](../../docs/mobile/m3/README.md)
 
 ## Source and assets
 

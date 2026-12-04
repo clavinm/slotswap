@@ -17,4 +17,6 @@ Home leads with search and a court photograph, followed by category photographs 
 
 The Home masthead pairs the SlotSwap wordmark with the neighbourhood control. Keep the find-and-book path compact. Explore uses a sticky search field, a scrollable category rail and a filter sheet with a pinned apply button. Active filters stay visible above the results. Use the same date across the card, venue and slot picker.
 
+Startup centres the wordmark on court green and transitions as soon as initialization finishes. Sign-in and registration use the paper surface, Manrope and the shared orange action. The forms keep validation close to each field and put guest browsing within reach. The neighbourhood picker uses searchable place rows, an optional current-location action and a recent section when the device has saved choices.
+
 Use Flutter's platform navigation, safe areas and system text scaling. Selection transitions are brief and stop when reduced motion is enabled. The prototype marks its fictional prices, availability and ticket states as preview data. See [photo credits](DESIGN_SYSTEM.md).

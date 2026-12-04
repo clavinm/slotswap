@@ -48,7 +48,7 @@ class ApiFailure implements Exception {
       _ when cause is FormatException => ApiFailureKind.invalidResponse,
       _ => ApiFailureKind.unexpected,
     };
-    final rawCode = data is Map ? data['code'] : null;
+    final rawCode = data is Map ? (data['code'] ?? data['error']) : null;
     final rawRequestId =
         response?.headers['x-request-id']?.firstOrNull ??
         (data is Map ? data['requestId'] : null);
