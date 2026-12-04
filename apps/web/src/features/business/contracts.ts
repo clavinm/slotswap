@@ -8,7 +8,43 @@ export const review = z.strictObject({
 const branch = { branchId: id };
 const record = { ...branch, id: id.optional(), name };
 const paise = z.int().min(0).max(2147483647);
+const minutes = z.int().min(0).max(525600),
+  bps = z.int().min(0).max(10000);
 export const command = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("policy.save"),
+    autoPublish: z.boolean(),
+    dynamicPricing: z.boolean(),
+    defaultDiscountBps: bps,
+    maxDiscountBps: bps,
+    minimumPaise: paise,
+    minLeadMinutes: minutes,
+    maxWindowMinutes: minutes,
+    cancelLeadMinutes: minutes.nullable(),
+    refundBps: bps,
+    rules: z
+      .array(
+        z.strictObject({
+          minutesBefore: minutes,
+          discountBps: bps,
+          floorPaise: paise,
+        }),
+      )
+      .max(32),
+  }),
+  z.strictObject({
+    action: z.literal("deal.publish"),
+    slotId: id,
+    fixed: paise.nullable(),
+    cutoffBefore: minutes,
+  }),
+  z.strictObject({ action: z.literal("deal.withdraw"), dealId: id }),
+  z.strictObject({
+    action: z.literal("price.preview"),
+    original: paise,
+    remaining: minutes,
+    fixed: paise.nullable(),
+  }),
   z.strictObject({
     action: z.literal("branch.save"),
     id: id.optional(),

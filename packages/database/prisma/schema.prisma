@@ -47,6 +47,7 @@ enum BusinessStatus {
 }
 
 enum PaymentStatus {
+  PARTIALLY_REFUNDED
   PENDING
   SUCCEEDED
   FAILED
@@ -119,16 +120,25 @@ model Verification {
 }
 
 model Business {
-  id           String               @id @default(uuid()) @db.Uuid
-  name         String
-  status       BusinessStatus       @default(PENDING)
-  archivedAt   DateTime?            @db.Timestamptz(3)
-  memberships  BusinessMembership[]
-  branches     BusinessBranch[]
-  pricingRules PricingRule[]
-  waitlists    Waitlist[]
-  favourites   Favourite[]
-  audits       AuditLog[]
+  autoPublish        Boolean              @default(false)
+  dynamicPricing     Boolean              @default(true)
+  defaultDiscountBps Int                  @default(0)
+  maxDiscountBps     Int                  @default(6000)
+  minimumPaise       Int                  @default(0)
+  minLeadMinutes     Int                  @default(0)
+  maxWindowMinutes   Int                  @default(10080)
+  cancelLeadMinutes  Int?
+  refundBps          Int                  @default(10000)
+  id                 String               @id @default(uuid()) @db.Uuid
+  name               String
+  status             BusinessStatus       @default(PENDING)
+  archivedAt         DateTime?            @db.Timestamptz(3)
+  memberships        BusinessMembership[]
+  branches           BusinessBranch[]
+  pricingRules       PricingRule[]
+  waitlists          Waitlist[]
+  favourites         Favourite[]
+  audits             AuditLog[]
 }
 
 model BusinessMembership {
@@ -236,6 +246,8 @@ model Slot {
 }
 
 model Deal {
+  managed         Boolean    @default(false)
+  fixedPricePaise Int?
   id              String     @id @default(uuid()) @db.Uuid
   originalPaise   Int
   pricePaise      Int
@@ -252,26 +264,28 @@ model Deal {
 }
 
 model Booking {
-  originalPaise   Int?
-  id              String                 @id @default(uuid()) @db.Uuid
-  status          BookingStatus
-  pricePaise      Int
-  commissionBps   Int
-  commissionPaise Int
-  expiresAt       DateTime?              @db.Timestamptz(3)
-  createdAt       DateTime               @default(now()) @db.Timestamptz(3)
-  dealId          String?                @db.Uuid
-  deal            Deal?                  @relation("Offer", fields: [slotId, dealId], references: [slotId, id], onDelete: Restrict)
-  replacementDeal Deal?                  @relation("Replacement")
-  slotId          String                 @db.Uuid
-  slot            Slot                   @relation(fields: [slotId], references: [id], onDelete: Restrict)
-  customerId      String                 @db.Uuid
-  customer        User                   @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  history         BookingStatusHistory[]
-  payments        Payment[]
-  review          Review?
-  checkIn         CheckIn?
-  commission      Commission?
+  cancelLeadMinutes Int?
+  refundBps         Int                    @default(10000)
+  originalPaise     Int?
+  id                String                 @id @default(uuid()) @db.Uuid
+  status            BookingStatus
+  pricePaise        Int
+  commissionBps     Int
+  commissionPaise   Int
+  expiresAt         DateTime?              @db.Timestamptz(3)
+  createdAt         DateTime               @default(now()) @db.Timestamptz(3)
+  dealId            String?                @db.Uuid
+  deal              Deal?                  @relation("Offer", fields: [slotId, dealId], references: [slotId, id], onDelete: Restrict)
+  replacementDeal   Deal?                  @relation("Replacement")
+  slotId            String                 @db.Uuid
+  slot              Slot                   @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  customerId        String                 @db.Uuid
+  customer          User                   @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  history           BookingStatusHistory[]
+  payments          Payment[]
+  review            Review?
+  checkIn           CheckIn?
+  commission        Commission?
 
   @@index([status, expiresAt])
 }

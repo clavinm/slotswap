@@ -145,3 +145,29 @@ test("sandbox refund reuses its request identifier and waits for the verified fu
   expect(await juspay(again).refund(order, ref)).toBe("SUCCEEDED");
   expect(again).toHaveBeenCalledTimes(1);
 });
+
+test("partial refunds verify the gross charge and submit only the policy amount", async () => {
+  const ref = "abcabc12345678901234";
+  const req = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(status))
+    .mockResolvedValueOnce(Response.json({}))
+    .mockResolvedValueOnce(
+      Response.json({
+        ...status,
+        refunds: [
+          { unique_request_id: ref, amount: "5.12", status: "SUCCESS" },
+        ],
+      }),
+    );
+  expect(await juspay(req).refund(order, ref, 512)).toBe("SUCCEEDED");
+  expect(String(req.mock.calls[1][1]?.body)).toContain("amount=5.12");
+  const wrong = vi.fn<typeof fetch>().mockResolvedValueOnce(
+    Response.json({
+      ...status,
+      refunds: [{ unique_request_id: ref, amount: "10.25", status: "SUCCESS" }],
+    }),
+  );
+  await expect(juspay(wrong).refund(order, ref, 512)).rejects.toThrow();
+  expect(wrong).toHaveBeenCalledTimes(1);
+});

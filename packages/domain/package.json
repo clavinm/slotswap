@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./bookings.ts",
+    "./recovery": "./recovery.ts",
     "./payments": "./payments.ts",
     "./gateway": "./gateway.ts",
     "./redis": "./redis.ts"

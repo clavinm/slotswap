@@ -174,6 +174,7 @@ export async function settle(provider: string, event: Evidence) {
     await expireLocked(tx, p.booking.slotId, business.id, now);
     if (
       p.status === "REFUNDED" ||
+      p.status === "PARTIALLY_REFUNDED" ||
       p.status === "SUCCEEDED" ||
       event.outcome === "pending"
     )
@@ -264,7 +265,11 @@ export async function reconcileRefund(reference: string) {
     );
   });
   if (intent.status !== "PENDING") return;
-  const result = await gateway(o.provider).refund(o, intent.reference);
+  const result = await gateway(o.provider).refund(
+    o,
+    intent.reference,
+    intent.amountPaise,
+  );
   if (result === "PENDING") return;
   await db.$transaction(async (tx) => {
     const b = await tx.booking.findUniqueOrThrow({
@@ -290,7 +295,13 @@ export async function reconcileRefund(reference: string) {
     }
     await tx.payment.update({
       where: { id: o.id },
-      data: { status: "REFUNDED", dueAt: null },
+      data: {
+        status:
+          intent.amountPaise === o.amountPaise
+            ? "REFUNDED"
+            : "PARTIALLY_REFUNDED",
+        dueAt: null,
+      },
     });
     const current = await tx.booking.findUniqueOrThrow({ where: { id: b.id } });
     if (current.status === "REFUND_PENDING")

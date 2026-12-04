@@ -44,6 +44,8 @@ export default async function Listing({
     where: { id, status: "APPROVED", archivedAt: null },
     select: {
       name: true,
+      cancelLeadMinutes: true,
+      refundBps: true,
       branches: {
         orderBy: [{ name: "asc" }, { id: "asc" }],
         select: { id: true, name: true },
@@ -109,7 +111,7 @@ export default async function Listing({
   const signIn =
     "/sign-in?returnTo=" +
     encodeURIComponent(local + (slot ? "&slot=" + slot : ""));
-  const lead = cancellationLeadMinutes();
+  const lead = business.cancelLeadMinutes ?? cancellationLeadMinutes();
   const pictures = Array.from(
     new Set(
       branch?.resources
@@ -171,13 +173,18 @@ export default async function Listing({
                   </p>
                   <p>
                     <strong>{money(selected.price)}</strong>{" "}
-                    {selected.discount > 0 && (
+                    {selected.price < selected.original && (
                       <>
-                        <s>{money(selected.original)}</s> · {selected.discount}%
-                        off
+                        <s>{money(selected.original)}</s> ·{" "}
+                        {selected.discount > 0 &&
+                          selected.discount + "% off · "}
+                        Save {money(selected.original - selected.price)}
                       </>
                     )}
                   </p>
+                  {selected.nextPriceAt && (
+                    <Countdown pricing cutoff={selected.nextPriceAt} />
+                  )}
                   {selected.cutoffAt && (
                     <Countdown cutoff={selected.cutoffAt} />
                   )}
@@ -304,6 +311,10 @@ export default async function Listing({
                 </p>
               )}
               <h3>Cancellation policy</h3>
+              <p>
+                Eligible cancellation refund · {business.refundBps / 100}% of
+                the paid amount.
+              </p>
               <p>
                 Release an active hold from My bookings.{" "}
                 {lead

@@ -55,13 +55,17 @@ export default async function Checkout({
     canCancel =
       held ||
       (b.status === "CONFIRMED" &&
-        eligibleConfirmedCancellation(b.slot.startsAt, new Date()));
+        eligibleConfirmedCancellation(
+          b.slot.startsAt,
+          new Date(),
+          b.cancelLeadMinutes,
+        ));
   const provider = p?.provider ?? configuredProvider(),
     local = provider !== JUSPAY;
   const ticket = await receiptTicket(b);
   const status = b.status.toLowerCase().replaceAll("_", " "),
     original = b.originalPaise ?? b.pricePaise;
-  const lead = cancellationLeadMinutes();
+  const lead = b.cancelLeadMinutes ?? cancellationLeadMinutes();
   return (
     <main className="wrap workspace" id="main">
       <Link href="/workspace/customer">← Booking history</Link>
@@ -122,6 +126,10 @@ export default async function Checkout({
                 " minutes before the appointment."
               : "You can cancel before the appointment starts."}
           </p>
+          <p>
+            Eligible cancellation refund · {b.refundBps / 100}% of the paid
+            amount.
+          </p>
           {canCancel && (
             <BookingAction
               endpoint={"/api/bookings/" + id + "/cancel"}
@@ -168,7 +176,8 @@ export default async function Checkout({
             <>
               <p>
                 {local ? "Simulated payment" : "Juspay sandbox"} ·{" "}
-                {p.method ?? "Test payment"} · {p.status.toLowerCase()}
+                {p.method ?? "Test payment"} ·{" "}
+                {p.status.toLowerCase().replaceAll("_", " ")}
               </p>
               <p className="break-all">Payment reference {p.reference}</p>
               {b.status === "PAYMENT_PENDING" && (

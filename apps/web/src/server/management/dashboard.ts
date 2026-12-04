@@ -13,7 +13,10 @@ export async function dashboard(
   const db = database();
   const business = await db.business.findFirst({
     where: { id, ...ownerScope(userId) },
-    include: { branches: { orderBy: [{ name: "asc" }, { id: "asc" }] } },
+    include: {
+      pricingRules: { orderBy: { minutesBefore: "desc" } },
+      branches: { orderBy: [{ name: "asc" }, { id: "asc" }] },
+    },
   });
   if (!business) return null;
   const branch = branchId
@@ -47,6 +50,10 @@ export async function dashboard(
           startsAt: { gte: bounds.start, lt: bounds.end },
         },
         include: {
+          deals: {
+            where: { status: "ACTIVE", cutoffAt: { gt: new Date() } },
+            select: { id: true, cutoffAt: true },
+          },
           service: { select: { name: true, pricePaise: true } },
           resource: { select: { name: true, pricePaise: true } },
         },

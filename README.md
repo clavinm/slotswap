@@ -64,7 +64,15 @@ npm run bookings:expire -- --watch
 
 The pooled database session uses UTC. The upgrade migration recognizes legacy local inventory from its deterministic demo identifiers and restores the intended UTC instants. Verify time-zone provenance separately before applying the upgrade to an imported or unseeded legacy installation.
 
-Optional server settings are `BOOKING_HOLD_MINUTES` (default 5, range 1–60), `BOOKING_COMMISSION_BPS` (default 1000, or 10%) and `BOOKING_CANCEL_LEAD_MINUTES` (default 0, allowing confirmed cancellations until the appointment starts). Cancelling a settled reservation queues a full test refund. The same worker also processes delayed local payments, sandbox status checks and pending refunds.
+Optional server settings are `BOOKING_HOLD_MINUTES` (default 5, range 1–60), `BOOKING_COMMISSION_BPS` (default 1000, or 10%) and `BOOKING_CANCEL_LEAD_MINUTES` (default 0, allowing confirmed cancellations until the appointment starts). Cancelling a settled reservation queues the refund due under its booking terms. The same worker also processes delayed local payments, sandbox status checks and pending refunds.
+
+### Recover cancelled appointments
+
+Open **Cancellation recovery** on an approved business’s dashboard. In **Recovery settings and pricing rules**, choose whether to publish replacement offers, set the lead time and maximum recovery window, and configure discounts, floors, cancellation deadlines and refunds. Automatic publishing starts disabled. The initial thresholds are 10% within 24 hours, 20% within 12 hours, 30% within 6 hours, 45% within 2 hours and 60% within 30 minutes.
+
+Use **Pricing simulator** with the regular price and minutes until start. To publish manually, select the branch and date in **Slot calendar**, then open **Manage offers for the selected calendar day**. Leave fixed price empty for the saved pricing rules. A published offer becomes visible in the marketplace until its cutoff or reservation. The customer’s accepted price stays frozen during the hold. The existing expiry worker processes stale offers and due refunds.
+
+Owner commands use `POST /api/businesses/{businessId}/manage` with the owner session, matching origin and a UUID `Idempotency-Key`. For example, `{"action":"price.preview","original":20000,"remaining":120,"fixed":null}` returns `{"message":"Estimated price ₹110 · Savings ₹90"}` under the initial rules. Monetary API fields use paise and discount rates use basis points.
 
 ### Test checkout and check-in
 

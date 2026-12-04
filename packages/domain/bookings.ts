@@ -1,4 +1,5 @@
-import { createHash, randomUUID } from "node:crypto";
+import { expireDeals, publish, quote } from "./recovery";
+import { randomBytes, createHash, randomUUID } from "node:crypto";
 import { database } from "@slotswap/database";
 import { type Booking, type BookingStatus, Prisma } from "@prisma/client";
 import { redis } from "./redis";
@@ -32,9 +33,15 @@ function missing(): never {
 export async function lockSlot(tx: Tx, slotId: string) {
   // Same order as owner calendar writes. Shared business locks allow independent slot transactions.
   const [business] = await tx.$queryRaw<
-    { id: string; status: string; archivedAt: Date | null }[]
+    {
+      id: string;
+      status: string;
+      archivedAt: Date | null;
+      cancelLeadMinutes: number | null;
+      refundBps: number;
+    }[]
   >`
-    SELECT b.id,b.status,b."archivedAt" FROM "Business" b
+    SELECT b.id,b.status,b."archivedAt",b."cancelLeadMinutes",b."refundBps" FROM "Business" b
     JOIN "BusinessBranch" br ON br."businessId"=b.id JOIN "Slot" s ON s."branchId"=br.id
     WHERE s.id=${slotId}::uuid FOR SHARE OF b`;
   if (!business) missing();
@@ -113,10 +120,7 @@ export async function release(
     data: { status: "AVAILABLE" },
   });
   if (changed.count !== 1) throw new Error("Inconsistent booking inventory.");
-  await tx.deal.updateMany({
-    where: { slotId: b.slotId, status: "ACTIVE", cutoffAt: { lte: now } },
-    data: { status: "EXPIRED" },
-  });
+  await expireDeals(tx, b.slotId);
   if (b.status === "PAYMENT_PENDING") {
     await tx.payment.updateMany({
       where: { bookingId: b.id, status: "PENDING" },
@@ -228,8 +232,21 @@ export async function reserve(
               "DEAL_UNAVAILABLE",
               "This offer is no longer available.",
             );
-          pricePaise = deal.pricePaise;
-          originalPaise = deal.originalPaise;
+          originalPaise = deal.managed
+            ? Math.min(originalPaise, deal.originalPaise)
+            : deal.originalPaise;
+          const offered = deal.managed
+            ? await quote(
+                tx,
+                business.id,
+                originalPaise,
+                deal.fixedPricePaise,
+                slot.startsAt,
+                now,
+              )
+            : deal.pricePaise;
+          if (offered === null) unavailable();
+          pricePaise = offered;
         }
         if (
           expectedPricePaise !== undefined &&
@@ -255,6 +272,8 @@ export async function reserve(
             status: "PENDING",
             pricePaise,
             originalPaise,
+            cancelLeadMinutes: business.cancelLeadMinutes,
+            refundBps: business.refundBps,
             commissionBps,
             commissionPaise: Math.round((pricePaise * commissionBps) / 10000),
             createdAt: now,
@@ -293,8 +312,12 @@ export async function reserve(
 export function cancellationLeadMinutes() {
   return setting("BOOKING_CANCEL_LEAD_MINUTES", 0, 0, 525600);
 }
-export function eligibleConfirmedCancellation(startsAt: Date, now: Date) {
-  return +startsAt > +now + 60000 * cancellationLeadMinutes();
+export function eligibleConfirmedCancellation(
+  startsAt: Date,
+  now: Date,
+  lead: number | null = null,
+) {
+  return +startsAt > +now + 60000 * (lead ?? cancellationLeadMinutes());
 }
 export function cancel(customerId: string, key: string, id: string) {
   return once(customerId, "booking.cancel", key, { id }, async (tx) => {
@@ -321,7 +344,7 @@ export function cancel(customerId: string, key: string, id: string) {
       return transition(tx, b, "CANCELLED", business.id, customerId, now);
     if (
       b.status === "CONFIRMED" &&
-      !eligibleConfirmedCancellation(b.slot.startsAt, now)
+      !eligibleConfirmedCancellation(b.slot.startsAt, now, b.cancelLeadMinutes)
     )
       throw new BookingError(
         409,
@@ -336,20 +359,45 @@ export function cancel(customerId: string, key: string, id: string) {
       customerId,
       now,
     );
-    if (
-      b.status === "CONFIRMED" &&
-      (await tx.payment.count({
-        where: { bookingId: id, status: "SUCCEEDED" },
-      }))
-    )
-      return transition(
+    if (b.status === "CONFIRMED") {
+      await publish(
         tx,
-        released,
-        "REFUND_PENDING",
         business.id,
-        customerId,
+        {
+          slotId: b.slotId,
+          sourceBookingId: b.id,
+          fixed: null,
+          cutoffBefore: 0,
+        },
         now,
       );
+      const payment = await tx.payment.findFirst({
+        where: { bookingId: id, status: "SUCCEEDED" },
+      });
+      if (payment) {
+        const amountPaise = Math.round(
+          (payment.amountPaise * b.refundBps) / 10000,
+        );
+        if (amountPaise > 0) {
+          await tx.refund.create({
+            data: {
+              paymentId: payment.id,
+              amountPaise,
+              reference: randomBytes(10).toString("hex"),
+              status: "PENDING",
+            },
+          });
+          return transition(
+            tx,
+            released,
+            "REFUND_PENDING",
+            business.id,
+            customerId,
+            now,
+          );
+        }
+      }
+    }
     return released;
   });
 }

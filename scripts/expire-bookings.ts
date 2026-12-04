@@ -1,3 +1,4 @@
+import { expireDeals } from "@slotswap/domain/recovery";
 import { reconcilePayments } from "@slotswap/domain/payments";
 import { database } from "@slotswap/database";
 import { reconcileExpired } from "@slotswap/domain";
@@ -17,6 +18,13 @@ async function main() {
   do {
     try {
       const expired = await sweep();
+      let deals = 0,
+        batch;
+      do {
+        batch = await expireDeals();
+        deals += batch;
+      } while (batch === 100);
+      if (deals || !watch) console.log("Expired deals:", deals);
       await reconcilePayments();
       if (expired || !watch) console.log("Expired reservations:", expired);
     } catch (error) {

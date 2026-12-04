@@ -28,7 +28,11 @@ export type RefundState = "SUCCEEDED" | "PENDING" | "FAILED";
 export interface PaymentGateway {
   session(order: Order): Promise<string | null>;
   status(order: Order): Promise<Evidence>;
-  refund(order: Order, reference: string): Promise<RefundState>;
+  refund(
+    order: Order,
+    reference: string,
+    amountPaise?: number,
+  ): Promise<RefundState>;
 }
 function invalid(): never {
   throw new BookingError(
@@ -212,19 +216,20 @@ export function juspay(request: typeof fetch = fetch): PaymentGateway {
             : "pending";
       return { reference: o.reference, amountPaise: o.amountPaise, outcome };
     },
-    async refund(o, reference) {
+    async refund(o, reference, amountPaise = o.amountPaise) {
       const matches = (data: {
         refunds?: {
           unique_request_id: string;
           status: string;
           amount: unknown;
         }[];
-      }) =>
-        data.refunds?.find(
-          (r) =>
-            r.unique_request_id === reference &&
-            paise(r.amount) === o.amountPaise,
+      }) => {
+        const refund = data.refunds?.find(
+          (r) => r.unique_request_id === reference,
         );
+        if (refund && paise(refund.amount) !== amountPaise) invalid();
+        return refund;
+      };
       const state = (status?: string): RefundState => {
         if (status === "SUCCESS") return "SUCCEEDED";
         if (status === "FAILURE" || status === "FAILED") return "FAILED";
@@ -237,7 +242,7 @@ export function juspay(request: typeof fetch = fetch): PaymentGateway {
         o.customerId,
         new URLSearchParams({
           unique_request_id: reference,
-          amount: (o.amountPaise / 100).toFixed(2),
+          amount: (amountPaise / 100).toFixed(2),
         }),
       );
       return state(matches(await read(o))?.status);

@@ -50,3 +50,10 @@ Accepted for implementation planning on 2026-12-03. Implementation and verificat
 Use local simulation by default and the Juspay HyperCheckout hosted sandbox for merchant testing. Pin outbound requests to the sandbox host. Keep keys on the server and use a stable customer routing ID. Verify order, merchant, currency and frozen amount with the Order Status API before settlement. Browser returns and authenticated webhooks can both trigger the same verification.
 
 Use one merchant order per reservation and one full-refund identifier per operation. A verified charge received after expiry is reversed while the original booking stays expired. Owner check-in opens 30 minutes before the appointment and closes at its end. QR codes contain only an opaque token, and the database stores its digest.
+
+## Phase 7 — Recovery and pricing
+
+- Automatic recovery is an owner opt-in. Every eligible confirmed cancellation releases inventory and applies the booking’s refund terms. Publication also requires an approved business, active inventory, sufficient lead time and a start inside the recovery window. Cancelling an unpaid hold only releases the hold.
+- Apply the nearest qualifying time threshold, inclusive at its upper boundary. Without a qualifying rule, use the default discount. A fixed price bypasses time thresholds. Both modes respect the maximum discount and minimum price. Hide an offer when its floor exceeds the genuine listing price, or when a fixed price would violate current limits.
+- Store integer paise. Round a calculated payable amount to the nearest paise, rounding halves up. Round the price required by a maximum-discount cap upward. For newly managed offers the original price is limited by both the publication-time regular price and the current catalogue price. Pre-existing deals keep their legacy prices.
+- Save the business refund percentage and any explicit business cancellation deadline when the reservation is created. A blank deadline uses the existing platform setting. Default refunds are 100 percent. A zero refund needs no financial operation.

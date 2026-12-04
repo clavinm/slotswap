@@ -1,3 +1,5 @@
+import { publish, quote } from "@slotswap/domain/recovery";
+import { money } from "@/features/marketplace/query";
 import type { Command } from "@/features/business/contracts";
 import { block, generate, reconcile } from "./calendar";
 import { ManagementError, requireMatch, type Actor, type Tx } from "./http";
@@ -22,6 +24,7 @@ export async function manage(
   input: Command,
 ) {
   const result = await apply(tx, businessId, input);
+  if (input.action === "price.preview") return result;
   await tx.auditLog.create({
     data: {
       actorId: actor.id,
@@ -37,6 +40,105 @@ async function apply(
   businessId: string,
   input: Command,
 ): Promise<{ message: string; id?: string; count?: number }> {
+  if (input.action === "policy.save") {
+    const {
+      rules,
+      autoPublish,
+      dynamicPricing,
+      defaultDiscountBps,
+      maxDiscountBps,
+      minimumPaise,
+      minLeadMinutes,
+      maxWindowMinutes,
+      cancelLeadMinutes,
+      refundBps,
+    } = input;
+    const policy = {
+      autoPublish,
+      dynamicPricing,
+      defaultDiscountBps,
+      maxDiscountBps,
+      minimumPaise,
+      minLeadMinutes,
+      maxWindowMinutes,
+      cancelLeadMinutes,
+      refundBps,
+    };
+    if (
+      policy.maxWindowMinutes <= policy.minLeadMinutes ||
+      new Set(rules.map((r) => r.minutesBefore)).size !== rules.length
+    )
+      throw new ManagementError(
+        400,
+        "Choose a booking window greater than the lead time and distinct thresholds.",
+      );
+    await tx.business.update({ where: { id: businessId }, data: policy });
+    await tx.pricingRule.deleteMany({ where: { businessId } });
+    await tx.pricingRule.createMany({
+      data: rules.map((r) => ({ ...r, businessId })),
+    });
+    return { id: businessId, message: "Recovery settings saved." };
+  }
+  if (input.action === "price.preview") {
+    const now = new Date(),
+      price = await quote(
+        tx,
+        businessId,
+        input.original,
+        input.fixed,
+        new Date(+now + 60000 * input.remaining),
+        now,
+      );
+    if (input.fixed !== null && price !== input.fixed)
+      return {
+        message: "This fixed price is outside the business price limits.",
+      };
+    return {
+      message:
+        price === null
+          ? "No offer is available below the minimum price."
+          : "Estimated price " +
+            money(price) +
+            " · Savings " +
+            money(input.original - price),
+    };
+  }
+  if (input.action === "deal.publish") {
+    const [{ now }] = await tx.$queryRaw<
+      { now: Date }[]
+    >`SELECT clock_timestamp() AS now`;
+    const deal = await publish(tx, businessId, input, now);
+    return { id: deal!.id, message: "Offer published." };
+  }
+  if (input.action === "deal.withdraw") {
+    const deal = await tx.deal.findFirst({
+      where: {
+        id: input.dealId,
+        slot: { resource: { branch: { businessId } } },
+      },
+      include: { slot: true },
+    });
+    requireMatch(deal);
+    if (deal.slot.status !== "AVAILABLE")
+      throw new ManagementError(
+        409,
+        "An active reservation protects this offer.",
+      );
+    const changed =
+      await tx.$executeRaw`UPDATE "Deal" SET status='WITHDRAWN' WHERE id=${deal.id}::uuid AND status='ACTIVE' AND "cutoffAt">clock_timestamp()`;
+    if (!changed)
+      throw new ManagementError(
+        409,
+        "Only a currently published offer can be withdrawn.",
+      );
+    await tx.outboxEvent.create({
+      data: {
+        kind: "deal.withdrawn",
+        payload: { dealId: deal.id, slotId: deal.slotId, businessId },
+      },
+    });
+    return { id: deal.id, message: "Offer withdrawn." };
+  }
   if (input.action === "branch.save") {
     const { id, name, locality, latitude, longitude } = input;
     const data = { name, locality, latitude, longitude };

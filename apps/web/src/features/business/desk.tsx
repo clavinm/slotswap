@@ -1,3 +1,4 @@
+import { Recovery } from "./recovery";
 import { RedeemTicket } from "@/features/payment/controls";
 import Link from "next/link";
 import type { Dashboard } from "@/server/management/dashboard";
@@ -44,6 +45,10 @@ export function BusinessDesk({ data }: { data: Dashboard }) {
               />
             )}
           </section>
+          <Recovery
+            key={business.id}
+            {...{ business, branch, slots, endpoint }}
+          />
           <RedeemTicket businessId={business.id} />
           {branch && (
             <div key={branch.id}>

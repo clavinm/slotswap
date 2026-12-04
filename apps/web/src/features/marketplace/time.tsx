@@ -1,7 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-export function Countdown({ cutoff }: { cutoff: string }) {
+export function Countdown({
+  cutoff,
+  pricing = false,
+}: {
+  cutoff: string;
+  pricing?: boolean;
+}) {
   const [minutes, setMinutes] = useState<number | null>(null);
   const router = useRouter();
   useEffect(() => {
@@ -10,23 +16,29 @@ export function Countdown({ cutoff }: { cutoff: string }) {
     const tick = () => setMinutes(remaining());
     const first = setTimeout(tick, 0),
       timer = setInterval(tick, 15000);
-    const expiry = setTimeout(
-      () => {
+    let expiry: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      const delay = Date.parse(cutoff) - Date.now() + 50;
+      if (delay <= 0) {
         tick();
         router.refresh();
-      },
-      Math.min(2147483647, Math.max(0, Date.parse(cutoff) - Date.now() + 50)),
-    );
+        return;
+      }
+      expiry = setTimeout(schedule, Math.min(2147483647, delay));
+    };
+    expiry = setTimeout(schedule, 0);
     return () => {
       clearTimeout(first);
       clearInterval(timer);
       clearTimeout(expiry);
     };
   }, [cutoff, router]);
+  const label = pricing ? "Price review" : "Offer closes";
   return (
     <small className="offer-expiry">
       {minutes === null
-        ? "Offer closes " +
+        ? label +
+          " " +
           new Date(cutoff).toLocaleString("en-IN", {
             timeZone: "Asia/Kolkata",
             day: "numeric",
@@ -35,10 +47,13 @@ export function Countdown({ cutoff }: { cutoff: string }) {
             minute: "2-digit",
           })
         : minutes === 0
-          ? "Offer closed"
+          ? pricing
+            ? "Updating price"
+            : "Offer closed"
           : minutes < 60
-            ? "Offer closes in " + minutes + " min"
-            : "Offer closes in " +
+            ? label + " in " + minutes + " min"
+            : label +
+              " in " +
               Math.floor(minutes / 60) +
               "h " +
               (minutes % 60) +

@@ -1,6 +1,6 @@
 # SlotSwap project status
 
-**Current milestone:** Phase 6 is IN_PROGRESS. Local checkout and the Juspay sandbox adapter are implemented. Merchant-hosted verification is pending.
+**Current milestone:** Phase 7 is COMPLETED. Phase 8 is next. Phase 6’s separate merchant-hosted Juspay verification remains pending.
 
 ## Phase 0 — Repository inspection and planning
 
@@ -277,3 +277,44 @@ The merchant has confirmed they do not yet have a Juspay sandbox account. A host
 The local customer checkout now opens a payment sheet with demo UPI and card options. Outcome selection is available through the test API. After this update, all 29 Vitest tests, both checkout browser tests, type checking, formatting, lint and the production build passed. The browser tests exercised a local test payment through check-in and a redirect to an intercepted hosted-session fixture. Merchant-hosted verification remains outstanding.
 
 The reference-based payment screen adds a booking thumbnail, applied savings, selectable demo UPI apps, card, wallet, net banking, online payment, bill details and a fixed payment button. It uses the stored reservation amount and discount. Verified a ₹519 test appointment with ₹120 savings through a ₹399 simulated PhonePe payment and matching receipt. The screen fit 360 px and 430 px phone viewports and a 1180 px desktop viewport. All 29 Vitest tests and 24 Playwright tests passed. After placing the terms beside the Pay button, rebuilt and reran both checkout browser tests and the three-width preview successfully.
+
+## Phase 7 — Cancellation recovery and dynamic pricing
+
+Status: COMPLETED · Verification recorded 2026-12-04 (Asia/Kolkata)
+
+### Prerequisites
+
+Read the plan, status, architecture, decisions and master specification. Compared the repository specification with the supplied original, verified all 14 roadmap phases, ran Git integrity checks and confirmed the local environment files are ignored. Preserved the existing checkout changes in checkpoint `537a94d`. A fresh copy of that starting tree passed 29/29 unit and integration tests and 24/24 browser tests, including booking contention and local checkout through check-in. The authenticated Juspay merchant test from Phase 6 still needs the merchant account. Phase 7 depends on the locally verified booking, payment and refund paths.
+
+### Delivered and verified
+
+| Acceptance criterion | Observed result |
+| --- | --- |
+| Confirmed cancellation and refund | Replayed and concurrent cancellations generated one refund and one replacement offer. A 75% policy refunded 14,996 paise on a 19,995-paise payment, and a late success replay preserved the financial result. A zero-refund policy produced no refund record. The sandbox adapter fixture verified a partial refund against the full order amount. |
+| Recovery eligibility | Automatic publication required owner opt-in, an available appointment in the configured booking window and enough time before cutoff. Unpaid holds, disabled recovery and out-of-window cancellations produced no replacement. A booking past its snapshotted cancellation deadline stayed confirmed. |
+| Owner and marketplace flow | An owner saved new thresholds, previewed a price, published and withdrew a fixed offer, and published a time-priced offer. Marketplace price filtering, reservation, checkout and the replacement offer all agreed on ₹149.96 for a ₹199.95 appointment. An attempted withdrawal during the hold returned HTTP 409. Guest, customer and cross-business access checks passed. |
+| Pricing limits and snapshots | Verified the millisecond before, exactly at and after all five default thresholds. Checks also covered paise rounding, an upward-rounded discount cap, global and tier floors, fixed prices, disabling automatic pricing, zero prices, a changed catalogue price and an impossible floor. A policy change after reservation preserved the customer’s price at checkout. |
+| Cutoff and expiry | The booking API rejected an overdue offer before the worker ran. Concurrent sweeps persisted one expiry and one event. The marketplace and individual listing use the next threshold and cutoff to refresh displayed prices. |
+| Local development smoke | The owner dashboard rendered with the new controls. Its simulator returned ₹110 with ₹90 savings for ₹200 at two hours. PostgreSQL and Redis reported healthy, the development migration was current, and the development reconciliation worker was restarted. |
+
+### Database and implementation
+
+The [Phase 7 migration](packages/database/prisma/migrations/202612030007_recovery/migration.sql) adds business policy fields, reservation refund terms, managed and fixed-price deals, partial-refund status, default threshold initialization and the shared SQL pricing calculation. Existing deals retain their stored prices. Auto-publication defaults to off. Owners can enable it under **Cancellation recovery** and use the existing calendar date selector to manage offers.
+
+See the [recovery domain](packages/domain/recovery.ts), [booking transactions](packages/domain/bookings.ts), [marketplace query](apps/web/src/server/marketplace/search.ts), [owner dashboard controls](apps/web/src/features/business/recovery.tsx) and [operating instructions](README.md#recover-cancelled-appointments). No new external service or credentials are required.
+
+### Final test results
+
+Ran from an empty temporary checkout with fresh local PostgreSQL and Redis.
+
+| Command | Actual result |
+| --- | --- |
+| `npm ci --no-fund` | Installed 684 packages and generated Prisma Client. npm reported zero known vulnerabilities. |
+| `npm run db:migrate` twice and `npm run db:seed` twice | Applied all seven migrations. No migration remained pending on the second run. Both seed commands succeeded. |
+| `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run build` | All passed after correcting formatting in a gateway test. |
+| `npm test` | 35/35 database, pricing, booking, payment and gateway tests passed. |
+| `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` | 25/25 browser and HTTP tests passed in 16.5 seconds. |
+| `PLAYWRIGHT_CHANNEL=chrome npm run test:concurrency` | Independent rerun passed 3/3 in 3.1 seconds. Each 100-customer race produced one persisted hold and 99 HTTP conflicts. |
+| `npm run bookings:expire` | Reconciled one expired deal and zero overdue reservations. The isolated test services were then stopped. |
+
+**Next phase.** Phase 8, waitlists, workers and notifications, is NOT_STARTED. The Phase 7 outbox records publication and expiry for later consumption.

@@ -1,3 +1,4 @@
+import { BookingError } from "@slotswap/domain";
 import { createHash } from "node:crypto";
 import { database } from "@slotswap/database";
 import type { Prisma } from "@prisma/client";
@@ -86,7 +87,8 @@ export async function mutation<S extends z.ZodType>(
       headers: { "Cache-Control": "no-store", "X-Request-Id": requestId },
     });
   } catch (error) {
-    const known = error instanceof ManagementError;
+    const known =
+      error instanceof ManagementError || error instanceof BookingError;
     const status = known ? error.status : 503;
     if (!known)
       console.error(JSON.stringify({ event: "management.failure", requestId }));

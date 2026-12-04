@@ -49,12 +49,17 @@ export function OfferCard({ o }: { o: Offer }) {
       <div className="offer-foot">
         <span>
           <strong>{money(o.price)}</strong>{" "}
-          {o.discount > 0 && <s>{money(o.original)}</s>}
+          {o.original > o.price && (
+            <>
+              <s>{money(o.original)}</s> · Save {money(o.original - o.price)}
+            </>
+          )}
         </span>
         <Link aria-label={"View slot at " + o.business} href={detailHref(o)}>
           View slot
         </Link>
       </div>
+      {o.nextPriceAt && <Countdown pricing cutoff={o.nextPriceAt} />}
       {o.cutoffAt && <Countdown cutoff={o.cutoffAt} />}
     </li>
   );
