@@ -1,3 +1,5 @@
+import { Picker } from "@/components/ui/picker";
+import { RowActions } from "@/components/ui/row-actions";
 import { BusinessStatus, BookingStatus } from "@prisma/client";
 import { PortalNav } from "@/components/portal-nav";
 import Link from "next/link";
@@ -401,14 +403,18 @@ export async function Administration({
                 {choices.length > 0 && (
                   <label>
                     Record status{" "}
-                    <select name="status" defaultValue={status ?? ""}>
-                      <option value="">All statuses</option>
-                      {choices.map((c) => (
-                        <option key={c} value={c}>
-                          {c.toLowerCase().replaceAll("_", " ")}
-                        </option>
-                      ))}
-                    </select>
+                    <Picker
+                      label="Record status"
+                      name="status"
+                      defaultValue={status ?? ""}
+                      options={[
+                        { value: "", label: "All statuses" },
+                        ...choices.map((c) => ({
+                          value: c,
+                          label: c.toLowerCase().replaceAll("_", " "),
+                        })),
+                      ]}
+                    />
                   </label>
                 )}
                 <button>Search</button>
@@ -423,10 +429,7 @@ export async function Administration({
                       </div>
                       {(tab === "users" || tab === "businesses") &&
                       r.control ? (
-                        <details className="row-menu">
-                          <summary>Manage</summary>
-                          {r.control}
-                        </details>
+                        <RowActions>{r.control}</RowActions>
                       ) : (
                         r.control
                       )}

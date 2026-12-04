@@ -1,4 +1,5 @@
 "use client";
+import { Picker } from "@/components/ui/picker";
 import { useState } from "react";
 import {
   ResponsiveContainer,
@@ -25,14 +26,16 @@ export function Trends({ days }: { days: Report["daily"] }) {
         <h3>Daily trend</h3>
         <label>
           Measure{" "}
-          <select
+          <Picker
+            label="Measure"
             value={metric}
-            onChange={(e) => setMetric(e.target.value as typeof metric)}
-          >
-            <option value="revenue">Net revenue (₹)</option>
-            <option value="occupancy">Occupancy (%)</option>
-            <option value="cancellations">Cancellations</option>
-          </select>
+            onValueChange={(next) => setMetric(next as typeof metric)}
+            options={[
+              { value: "revenue", label: "Net revenue (₹)" },
+              { value: "occupancy", label: "Occupancy (%)" },
+              { value: "cancellations", label: "Cancellations" },
+            ]}
+          />
         </label>
       </div>
       <div className="report-plot" key={metric}>

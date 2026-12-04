@@ -9,6 +9,7 @@ import {
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Picker, type PickerProps } from "@/components/ui/picker";
 import { Input } from "@/components/ui/input";
 import type { ComponentProps } from "react";
 
@@ -23,17 +24,11 @@ export function Field({
     </label>
   );
 }
-export function Select({
-  label,
-  children,
-  ...props
-}: ComponentProps<"select"> & { label: string }) {
+export function Select({ label, required = true, ...props }: PickerProps) {
   return (
     <label className="desk-field">
       {label}
-      <select aria-label={label} required {...props}>
-        {children}
-      </select>
+      <Picker {...props} label={label} required={required} />
     </label>
   );
 }

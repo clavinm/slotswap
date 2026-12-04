@@ -253,15 +253,19 @@ export function Recovery({
                 cutoffBefore: Number(v.cutoff),
               })}
             >
-              <Select label="Available appointment" name="slot">
-                {openings.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {appointment(s.startsAt.toISOString(), branch.timezone)} ·{" "}
-                    {s.service.name} · {s.resource.name} ·{" "}
-                    {money(s.resource.pricePaise ?? s.service.pricePaise)}
-                  </option>
-                ))}
-              </Select>
+              <Select
+                label="Available appointment"
+                name="slot"
+                options={openings.map((s) => ({
+                  value: s.id,
+                  label: [
+                    appointment(s.startsAt.toISOString(), branch.timezone),
+                    s.service.name,
+                    s.resource.name,
+                    money(s.resource.pricePaise ?? s.service.pricePaise),
+                  ].join(" · "),
+                }))}
+              />
               <Field
                 label="Fixed offer price (₹)"
                 name="fixed"

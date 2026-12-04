@@ -7,6 +7,7 @@ import {
   Zap,
   MapPin,
   ChevronDown,
+  Check,
   Compass,
   Search,
   Heart,
@@ -56,17 +57,32 @@ function Location() {
     return "/marketplace?" + next;
   }
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger className="location-trigger">
         <MapPin size={15} />
         {Object.hasOwn(places, current) ? current : "Custom location"}
         <ChevronDown size={13} />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="nav-menu" sideOffset={8}>
+        <DropdownMenu.Content
+          className="choice-panel header-menu"
+          align="start"
+          sideOffset={8}
+          collisionPadding={10}
+        >
+          <DropdownMenu.Label className="choice-heading">
+            Neighbourhood
+          </DropdownMenu.Label>
           {Object.keys(places).map((n) => (
             <DropdownMenu.Item asChild key={n}>
-              <Link href={locationHref(n)}>{n}</Link>
+              <Link
+                href={locationHref(n)}
+                aria-current={n === current ? "true" : undefined}
+              >
+                <MapPin size={16} aria-hidden />
+                <span>{n}</span>
+                {n === current && <Check size={16} aria-hidden />}
+              </Link>
             </DropdownMenu.Item>
           ))}
         </DropdownMenu.Content>
@@ -77,7 +93,7 @@ function Location() {
 function UserMenu() {
   const { resolvedTheme, setTheme } = useTheme();
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger
         className="account-trigger"
         aria-label="Account menu"
@@ -86,7 +102,15 @@ function UserMenu() {
         <UserRound size={19} />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="end" className="nav-menu" sideOffset={8}>
+        <DropdownMenu.Content
+          align="end"
+          className="choice-panel header-menu"
+          sideOffset={8}
+          collisionPadding={10}
+        >
+          <DropdownMenu.Label className="choice-heading">
+            Your account
+          </DropdownMenu.Label>
           <DropdownMenu.Item asChild>
             <Link href="/workspace">
               <LayoutDashboard size={16} />

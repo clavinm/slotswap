@@ -1,3 +1,4 @@
+import { chooseOption } from "./support/picker";
 import { test, expect, type Page } from "@playwright/test";
 import { database } from "@slotswap/database";
 import { inventory } from "../packages/domain/tests/fixture";
@@ -109,7 +110,7 @@ for (const width of [320, 768, 1440]) {
         .getByRole("link", { name: new RegExp(business.business.name) })
         .click();
       const report = page.locator("#revenue");
-      await report.getByLabel("Measure").selectOption("occupancy");
+      await chooseOption(page, report, "Measure", "Occupancy (%)");
       await expect(report.locator(".recharts-surface").first()).toBeVisible();
       const axisLabel = report
         .getByRole("application")
@@ -128,7 +129,7 @@ for (const width of [320, 768, 1440]) {
         day: "2-digit",
       }).format(slot.startsAt);
       await calendar.getByLabel("Calendar date").fill(day);
-      await calendar.getByLabel("Calendar view").selectOption("week");
+      await chooseOption(page, calendar, "Calendar view", "Seven days");
       await calendar.getByRole("button", { name: "View day" }).click();
       await calendar.getByText("Booking details").click();
       await expect(calendar).toContainText(user.name);

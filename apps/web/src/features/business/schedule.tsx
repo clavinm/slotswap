@@ -55,13 +55,11 @@ export function Schedule({ branch, endpoint }: Props) {
                 closeMinute: minutes(v.close),
               })}
             >
-              <Select label="Weekday" name="weekday">
-                {days.map((d, i) => (
-                  <option key={d} value={i}>
-                    {d}
-                  </option>
-                ))}
-              </Select>
+              <Select
+                label="Weekday"
+                name="weekday"
+                options={days.map((label, i) => ({ value: String(i), label }))}
+              />
               <Field
                 label="Opens at"
                 name="open"
@@ -195,34 +193,34 @@ export function Inventory({
             label="Calendar view"
             name="view"
             defaultValue={week ? "week" : "day"}
-          >
-            <option value="day">Day</option>
-            <option value="week">Seven days</option>
-          </Select>
+            options={[
+              { value: "day", label: "Day" },
+              { value: "week", label: "Seven days" },
+            ]}
+          />
           <Select
             label="Calendar resource"
             name="resource"
             required={false}
             defaultValue={resourceFilter}
-          >
-            <option value="">All resources</option>
-            {branch.resources.map((r) => (
-              <option value={r.id} key={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </Select>
+            options={[
+              { value: "", label: "All resources" },
+              ...branch.resources.map((r) => ({ value: r.id, label: r.name })),
+            ]}
+          />
           <Select
             label="Slot state"
             name="state"
             required={false}
             defaultValue={stateFilter}
-          >
-            <option value="">All states</option>
-            {["AVAILABLE", "HELD", "BOOKED", "BLOCKED"].map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </Select>
+            options={[
+              { value: "", label: "All states" },
+              { value: "AVAILABLE", label: "Available" },
+              { value: "HELD", label: "Held" },
+              { value: "BOOKED", label: "Booked" },
+              { value: "BLOCKED", label: "Blocked" },
+            ]}
+          />
           <Button type="submit" variant="outline">
             {week ? "View week" : "View day"}
           </Button>
@@ -244,24 +242,22 @@ export function Inventory({
             label="Bookable resource"
             name="resource"
             value={resource.id}
-            onChange={(e) => setSelection(e.target.value)}
-          >
-            {resources.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </Select>
-          <Select key={resource.id} label="Bookable service" name="service">
-            {!services.length && (
-              <option value="">Add a compatible service</option>
-            )}
-            {services.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} · {s.durationMinutes} min
-              </option>
-            ))}
-          </Select>
+            onValueChange={setSelection}
+            options={resources.map((r) => ({ value: r.id, label: r.name }))}
+          />
+          <Select
+            key={resource.id}
+            label="Bookable service"
+            name="service"
+            options={
+              services.length
+                ? services.map((s) => ({
+                    value: s.id,
+                    label: s.name + " · " + s.durationMinutes + " min",
+                  }))
+                : [{ value: "", label: "Add a compatible service" }]
+            }
+          />
         </ActionForm>
       ) : (
         <p>Add an active resource and service to generate slots.</p>

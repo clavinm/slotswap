@@ -17,3 +17,7 @@
 Use a skeleton with the same footprint as the loaded surface and one concise status announcement. Distinguish zero inventory from a failed query. Retain the user’s criteria on recoverable errors. Keep a visible text label alongside price changes, success, held and unavailable states.
 
 Use shared Radix dialog semantics, named controls and native form submission where possible. Closing a dialog returns focus to its trigger. Wide tables have their own keyboard-focusable scroll region. The payment sheet’s scroll area and bottom Pay action must fit inside the viewport together. Keep customer details, booking references and ticket credentials out of public cards and shared screenshots.
+
+## Menus and pickers
+
+Use [Picker](apps/web/src/components/ui/picker.tsx) for single-value form fields. Pass a visible label and exact option values, including an empty value for choices such as All categories. The interactive list supports selection, keyboard typeahead and Escape. The native form control preserves submission, reset and validation behavior. Use the shared choice surface for action menus and the disclosure row for inline expandable content.

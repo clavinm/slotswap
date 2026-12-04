@@ -110,3 +110,25 @@ test("an unknown workspace returns 404", async ({ request }) => {
   const response = await request.get("/workspace/unlisted");
   expect(response.status()).toBe(404);
 });
+
+test("the neighbourhood picker supports keyboard selection and submits its plain value", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const picker = page
+    .getByRole("combobox", { name: "Search neighbourhood" })
+    .and(page.locator("button"));
+  await picker.focus();
+  await picker.press("Enter");
+  await expect(page.getByRole("option", { name: "Mangaluru" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeFocused();
+  await picker.press("ArrowDown");
+  await page.getByRole("option", { name: "Kadri", exact: true }).click();
+  await expect(picker).toHaveText("Kadri");
+  await page.getByRole("button", { name: "Search deals" }).click();
+  await expect(page).toHaveURL(/location=Kadri/);
+});

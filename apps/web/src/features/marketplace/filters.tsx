@@ -1,4 +1,5 @@
 "use client";
+import { Picker } from "@/components/ui/picker";
 import { useState, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { LocateFixed, Search, SlidersHorizontal } from "lucide-react";
@@ -131,17 +132,16 @@ export function FilterForm({
       <input type="hidden" name="view" value={f.view} />
       <div className="market-controls">
         <label>
-          <span id="market-category-label">Category</span>
-          <select
-            aria-labelledby="market-category-label"
+          Category
+          <Picker
+            label="Category"
             name="category"
             defaultValue={f.category}
-          >
-            <option value="">All categories</option>
-            {categories.map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: "All categories" },
+              ...categories.map((name) => ({ value: name, label: name })),
+            ]}
+          />
         </label>
         <label>
           Appointment date
@@ -149,12 +149,17 @@ export function FilterForm({
         </label>
         <label>
           Sort by
-          <select name="sort" defaultValue={f.sort}>
-            <option value="soonest">Soonest first</option>
-            <option value="price">Lowest price</option>
-            <option value="discount">Biggest discount</option>
-            <option value="distance">Nearest first</option>
-          </select>
+          <Picker
+            label="Sort by"
+            name="sort"
+            defaultValue={f.sort}
+            options={[
+              { value: "soonest", label: "Soonest first" },
+              { value: "price", label: "Lowest price" },
+              { value: "discount", label: "Biggest discount" },
+              { value: "distance", label: "Nearest first" },
+            ]}
+          />
         </label>
       </div>
       <details
@@ -205,18 +210,19 @@ export function FilterForm({
           </label>
           <label>
             Search from
-            <select
+            <Picker
+              label="Search from"
               name="location"
               value={location}
-              onChange={(e) =>
-                setLocation(e.target.value as Filters["location"])
-              }
-            >
-              {Object.keys(places).map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-              <option value="Custom">Enter coordinates</option>
-            </select>
+              onValueChange={(next) => setLocation(next as Filters["location"])}
+              options={[
+                ...Object.keys(places).map((name) => ({
+                  value: name,
+                  label: name,
+                })),
+                { value: "Custom", label: "Enter coordinates" },
+              ]}
+            />
           </label>
           <label>
             Radius (km)

@@ -1,3 +1,4 @@
+import { chooseOption } from "./support/picker";
 import {
   test,
   expect,
@@ -137,7 +138,10 @@ test("admin directories, suspension, category changes, commission, disputes, aud
     await nav.getByRole("link", { name: "Businesses" }).click();
     await page.getByLabel("Search businesses").fill(f.business.name);
     await page.getByRole("button", { name: "Search", exact: true }).click();
-    await page.locator(".row-menu summary").first().click();
+    await page
+      .getByRole("button", { name: "Manage", exact: true })
+      .first()
+      .click();
     await page.getByRole("button", { name: "Suspend business" }).click();
     await page
       .getByRole("dialog")
@@ -157,7 +161,10 @@ test("admin directories, suspension, category changes, commission, disputes, aud
     await nav.getByRole("link", { name: "Users" }).click();
     await page.getByLabel("Search users").fill(u.email);
     await page.getByRole("button", { name: "Search", exact: true }).click();
-    await page.locator(".row-menu summary").first().click();
+    await page
+      .getByRole("button", { name: "Manage", exact: true })
+      .first()
+      .click();
     await page.getByRole("button", { name: "Suspend account" }).click();
     await page
       .getByRole("dialog")
@@ -285,11 +292,11 @@ test("owner day and week calendar, resource and status filters, report range and
     await page.goto("/workspace/owner/" + f.business.id + "?day=" + date);
     const calendar = page.locator("#inventory");
     await expect(calendar.locator("li.desk-row")).toHaveCount(1);
-    await calendar.getByLabel("Calendar view").selectOption("week");
+    await chooseOption(page, calendar, "Calendar view", "Seven days");
     await calendar.getByRole("button", { name: "View day" }).click();
     await expect(calendar.locator("li.desk-row")).toHaveCount(3);
-    await calendar.getByLabel("Calendar resource").selectOption(f.resource.id);
-    await calendar.getByLabel("Slot state").selectOption("HELD");
+    await chooseOption(page, calendar, "Calendar resource", f.resource.name);
+    await chooseOption(page, calendar, "Slot state", "Held");
     await calendar.getByRole("button", { name: "View week" }).click();
     await expect(calendar.locator("li.desk-row")).toHaveCount(1);
     await calendar.getByText("Booking details").click();
@@ -307,7 +314,7 @@ test("owner day and week calendar, resource and status filters, report range and
     await range.getByLabel("Through", { exact: true }).fill(date);
     await range.getByRole("button", { name: "Apply dates" }).click();
     await expect(page).toHaveURL(new RegExp("from=" + date));
-    await range.getByLabel("Measure").selectOption("occupancy");
+    await chooseOption(page, range, "Measure", "Occupancy (%)");
     await expect(range.locator(".recharts-surface").first()).toBeVisible();
     await range.getByText("Daily commission statement").click();
     await expect(range.getByRole("rowheader", { name: date })).toBeVisible();

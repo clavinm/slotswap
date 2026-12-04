@@ -127,18 +127,17 @@ function Editor({
           name="category"
           required={kind === "service"}
           defaultValue={item?.categoryId ?? ""}
-        >
-          {kind === "resource" ? (
-            <option value="">All branch categories</option>
-          ) : (
-            <option value="">Choose category</option>
-          )}
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
+          options={[
+            {
+              value: "",
+              label:
+                kind === "resource"
+                  ? "All branch categories"
+                  : "Choose category",
+            },
+            ...categories.map((c) => ({ value: c.id, label: c.name })),
+          ]}
+        />
         {kind === "resource" ? (
           <Field
             label="Capacity"

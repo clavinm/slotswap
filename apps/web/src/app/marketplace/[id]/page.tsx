@@ -1,3 +1,4 @@
+import { Picker } from "@/components/ui/picker";
 import { BranchMap } from "@/features/marketplace/map";
 import { Photo } from "@/features/marketplace/photos";
 import { ArrowLeft, Star, MapPin, Clock3 } from "lucide-react";
@@ -263,16 +264,20 @@ export default async function Listing({
                 {date && <input type="hidden" name="date" value={date} />}
                 <label>
                   Resource{" "}
-                  <select name="resource" defaultValue={resource ?? ""}>
-                    <option value="">All resources</option>
-                    {branch.resources.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
+                  <Picker
+                    label="Resource"
+                    name="resource"
+                    defaultValue={resource ?? ""}
+                    options={[
+                      { value: "", label: "All resources" },
+                      ...branch.resources.map((r) => ({
+                        value: r.id,
+                        label: r.name,
+                      })),
+                    ]}
+                  />
                 </label>
-                <button>Show times</button>
+                <button type="submit">Show times</button>
               </form>
               {periods.map((label) => {
                 const group =

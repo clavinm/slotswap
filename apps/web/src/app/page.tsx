@@ -1,3 +1,4 @@
+import { Picker } from "@/components/ui/picker";
 import { headers } from "next/headers";
 import { viewer } from "@/server/auth";
 import { database } from "@slotswap/database";
@@ -64,11 +65,14 @@ export default async function Home() {
               aria-label="Search local experiences"
               placeholder="Find a slot"
             />
-            <select aria-label="Search neighbourhood" name="location">
-              {Object.keys(places).map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </select>
+            <Picker
+              label="Search neighbourhood"
+              name="location"
+              options={Object.keys(places).map((name) => ({
+                value: name,
+                label: name,
+              }))}
+            />
             <button aria-label="Search deals">
               Search <ArrowRight size={16} aria-hidden />
             </button>

@@ -1,3 +1,4 @@
+import { chooseOption } from "./support/picker";
 import { test, expect, type BrowserContext } from "@playwright/test";
 import { processEvent } from "@slotswap/domain/notifications";
 import { database } from "@slotswap/database";
@@ -155,7 +156,7 @@ test("map matches the filtered list, handles missing tiles and uses location onl
   );
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByText("Price, discount and location", { exact: true }).click();
-  await page.getByLabel("Search from").selectOption("Custom");
+  await chooseOption(page, page, "Search from", "Enter coordinates");
   await page.getByLabel("Latitude", { exact: true }).fill("12.87");
   await page.getByLabel("Longitude", { exact: true }).fill("74.84");
   await page.getByLabel("Radius (km)").fill("0.1");
@@ -482,11 +483,16 @@ test("customers join and leave scoped waitlists, choose channels and keep read s
   await expect(page.getByText("Notification preferences saved.")).toBeVisible();
   await account.getByRole("link", { name: "Waitlists" }).click();
   await page.getByText("Create a waitlist", { exact: true }).click();
-  await page
-    .getByLabel("Category", { exact: true })
-    .selectOption(fixture.service.categoryId);
-  await page.getByLabel("Preferred business").selectOption(fixture.business.id);
-  await page.getByLabel("Preferred resource").selectOption(fixture.resource.id);
+  await chooseOption(page, page, "Category", category);
+  await chooseOption(page, page, "Preferred business", fixture.business.name);
+  await chooseOption(
+    page,
+    page,
+    "Preferred resource",
+    [fixture.business.name, fixture.branch.name, fixture.resource.name].join(
+      " · ",
+    ),
+  );
   await page
     .getByLabel("Locality", { exact: true })
     .fill(fixture.branch.locality);
@@ -595,7 +601,7 @@ test("mobile discovery sheet, removable filters and photo favourites use persist
   await page.keyboard.press("Escape");
   await expect(launch).toBeFocused();
   await launch.click();
-  await sheet.getByLabel("Category", { exact: true }).selectOption(category);
+  await chooseOption(page, sheet, "Category", category);
   await sheet.getByRole("button", { name: "Apply filters" }).click();
   const chips = page.getByRole("navigation", { name: "Applied filters" });
   await chips

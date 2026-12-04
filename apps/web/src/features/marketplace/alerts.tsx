@@ -153,42 +153,34 @@ function WaitlistForm({
         channels: selected(v),
       })}
     >
-      <Select name="category" label="Category">
-        {categories.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </Select>
+      <Select
+        name="category"
+        label="Category"
+        options={categories.map((o) => ({ value: o.id, label: o.name }))}
+      />
       <Select
         name="business"
         label="Preferred business"
         required={false}
         value={business}
-        onChange={(e) => setBusiness(e.target.value)}
-      >
-        <option value="">Any business</option>
-        {businesses.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </Select>
+        onValueChange={setBusiness}
+        options={[
+          { value: "", label: "Any business" },
+          ...businesses.map((o) => ({ value: o.id, label: o.name })),
+        ]}
+      />
       <Select
         key={business}
         name="resource"
         label="Preferred resource"
         required={false}
-      >
-        <option value="">Any resource</option>
-        {resources
-          .filter((o) => !business || business === o.businessId)
-          .map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-      </Select>
+        options={[
+          { value: "", label: "Any resource" },
+          ...resources
+            .filter((o) => !business || business === o.businessId)
+            .map((o) => ({ value: o.id, label: o.name })),
+        ]}
+      />
       <Field name="locality" label="Locality" maxLength={120} />
       <Field type="datetime-local" name="start" label="Earliest start (IST)" />
       <Field type="datetime-local" name="end" label="Latest finish (IST)" />

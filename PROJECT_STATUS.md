@@ -515,3 +515,11 @@ The three account panels now have distinct layouts. Waitlists have a prominent c
 Chrome checks covered 24 combinations across the three views at 320, 390, 768 and 1440 pixels in light and dark mode. All fit without page overflow. Both dialogs fit at 320 pixels and restored focus on Escape. Sixteen axe scans reported zero violations.
 
 Formatting, lint, TypeScript, the production build, all 41 Vitest tests, and all 41 Chrome Playwright tests passed. The test infrastructure stopped after verification.
+
+### Shared dropdown design
+
+Replaced interactive native select menus throughout the storefront, customer workspace, owner portal and admin views with a shared picker. It has checked selections, visible focus, scrollable options and viewport-aware positioning. Header menus and record actions share the same surface. Form values, required-field validation and reset behavior use the existing native control underneath.
+
+Chrome checks covered desktop and mobile placement at 320, 390, 768 and 1440 pixels in both themes, including the mobile filter sheet, Escape and focus restoration. A waitlist picker scrolled through 21 entries. Eight axe scans of open pickers and header menus reported zero violations.
+
+The clean run passed formatting, ESLint, TypeScript, the production build, all 41 Vitest cases and all 42 Playwright cases. Each 100-request contention test persisted one hold. Isolated test services stopped after verification.

@@ -1,3 +1,4 @@
+import { chooseOption } from "./support/picker";
 import {
   test,
   expect,
@@ -109,9 +110,7 @@ test("owner and admin complete the branch calendar workflow in the browser", asy
       .locator("details")
       .filter({ has: page.locator("summary", { hasText: /^Add service$/ }) });
     await service.getByLabel("Service name").fill("Court hour");
-    await service
-      .getByLabel("Category", { exact: true })
-      .selectOption({ label: "Sports courts" });
+    await chooseOption(page, service, "Category", "Sports courts");
     await service.getByLabel("Price (₹)", { exact: true }).fill("299.50");
     await service.getByRole("button", { name: "Save service" }).click();
     await expect(
@@ -125,7 +124,20 @@ test("owner and admin complete the branch calendar workflow in the browser", asy
     await resource.getByRole("button", { name: "Save resource" }).click();
     await expect(page.locator("summary", { hasText: "Court A" })).toBeVisible();
     await page.getByText("Add opening hours", { exact: true }).click();
-    await page.getByLabel("Weekday").selectOption(String(weekday));
+    await chooseOption(
+      page,
+      page,
+      "Weekday",
+      [
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+      ][weekday],
+    );
     await page.getByLabel("Opens at").fill("09:00");
     await page.getByLabel("Closes at").fill("11:00");
     await page.getByRole("button", { name: "Save hours" }).click();
