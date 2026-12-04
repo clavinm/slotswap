@@ -54,6 +54,12 @@ Switch to **Map** to view the current results on an attributed Leaflet map. Each
 
 Select **View slot** to see the price, current deal, branch services, facilities, hours and customer reviews. Owners can add HTTPS facility images through the resource editor. Sign in to reserve or save the business. **My bookings** includes upcoming, past and cancelled bookings, saved businesses, existing waitlists, notifications and display-name settings.
 
+### Live availability and calendars
+
+Keep a marketplace listing open in one browser and its business calendar open in another. Reserving, confirming, cancelling or expiring a slot updates both views automatically. Published offers, withdrawals and pricing changes update open search results. Customers see a link to their inbox when a new in-app notification arrives.
+
+The existing web server serves `/api/events` over Server-Sent Events. It opens a dedicated PostgreSQL session while browsers are connected. When using a transaction pooler for `DATABASE_URL`, set `DIRECT_DATABASE_URL` to a session-capable database endpoint. The local setup configures this automatically. A reverse proxy must allow streaming responses and idle connections between 15-second heartbeats. Reconnecting browsers fetch the current view, including changes made while they were offline.
+
 ### Reserve an appointment
 
 Sign in to the customer workspace and select **Reserve slot** under **Available appointments**. The receipt shows the price and the local time when the hold ends. A hold lasts five minutes or until the appointment starts, whichever comes first. Use **Cancel reservation** in recent bookings to release it early.
@@ -66,7 +72,7 @@ Open **My bookings → Create a waitlist**. Choose a category, locality, time wi
 
 **Notification preferences** controls the channels available to your account. Each waitlist can narrow these further. In-app delivery is enabled by default. Email and WhatsApp are local simulations with database delivery receipts. The inbox shows unread counts, creation times and read state across sessions.
 
-Keep `npm run worker` running alongside the web server. The admin workspace shows its heartbeat, queue counts and recent exhausted events. Each event has up to four attempts with 1, 2 and 4 second retry delays. Logs identify failed jobs by ID and attempt. A restarted worker reclaims stalled jobs and requeues overdue PostgreSQL events. Refresh the workspace to see new alerts.
+Keep `npm run worker` running alongside the web server. The admin workspace shows its heartbeat, queue counts and recent exhausted events. Each event has up to four attempts with 1, 2 and 4 second retry delays. Logs identify failed jobs by ID and attempt. A restarted worker reclaims stalled jobs and requeues overdue PostgreSQL events. New in-app alerts appear automatically. Marking an alert read updates other open inbox tabs.
 
 The pooled database session uses UTC. The upgrade migration recognizes legacy local inventory from its deterministic demo identifiers and restores the intended UTC instants. Verify time-zone provenance separately before applying the upgrade to an imported or unseeded legacy installation.
 
@@ -97,7 +103,7 @@ The adapter sends API calls exclusively to the Juspay sandbox. Switching to real
 
 ### Configuration
 
-The local setup command creates .env with owner-only permissions on first use. [.env.example](.env.example) lists the keys. Runtime requires DATABASE_URL, REDIS_URL, BETTER_AUTH_URL (the exact web origin, without a trailing slash) and BETTER_AUTH_SECRET (at least 32 characters). Optional DIRECT_DATABASE_URL supplies the migration connection when the application uses a pooler. Hosted configuration requires a TLS-enabled database, TCP Redis with TLS and an HTTPS app origin. Keep all credentials server-side. Local seeding requires DEMO_PASSWORD. The other example keys configure Compose ports, credentials and project isolation.
+The local setup command creates .env with owner-only permissions on first use. [.env.example](.env.example) lists the keys. Runtime requires DATABASE_URL, REDIS_URL, BETTER_AUTH_URL (the exact web origin, without a trailing slash) and BETTER_AUTH_SECRET (at least 32 characters). DIRECT_DATABASE_URL supplies the migration and live-listener connection when the application uses a transaction pooler. Hosted configuration requires a TLS-enabled database, TCP Redis with TLS and an HTTPS app origin. Keep all credentials server-side. Local seeding requires DEMO_PASSWORD. The other example keys configure Compose ports, credentials and project isolation.
 
 ### Verification
 
@@ -149,6 +155,7 @@ With Google Chrome installed, use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` i
 | POST | /api/account | Update the current user’s display name. |
 | POST | /api/waitlists | Join or leave a personal waitlist. |
 | POST | /api/notifications | Update personal delivery preferences or mark an inbox item as read. |
+| GET | /api/events | Stream marketplace, signed-in feed, personal or business updates. Only the business scope takes a businessId. |
 | GET | /api/health | Return PostgreSQL and Redis availability. HTTP 503 indicates a degraded dependency. |
 
 Auth writes use JSON, same-origin cookies and an Origin header matching BETTER_AUTH_URL. Private workspaces validate the current session server-side.

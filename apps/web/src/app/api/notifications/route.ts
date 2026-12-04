@@ -23,10 +23,14 @@ export function POST(req: Request) {
       requireMatch(
         await tx.notification.findFirst({ where, select: { id: true } }),
       );
-      await tx.notification.updateMany({
+      const changed = await tx.notification.updateMany({
         where: { ...where, readAt: null },
         data: { readAt: new Date() },
       });
+      if (changed.count)
+        await tx.outboxEvent.create({
+          data: { kind: "notification.read", payload: { userId: actor.id } },
+        });
       return { message: "Marked as read." };
     },
   );

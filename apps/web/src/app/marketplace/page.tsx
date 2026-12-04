@@ -1,3 +1,6 @@
+import { headers } from "next/headers";
+import { viewer } from "@/server/auth";
+import { LiveUpdates } from "@/components/live-updates";
 import Link from "next/link";
 import { database } from "@slotswap/database";
 import { FilterForm } from "@/features/marketplace/filters";
@@ -28,7 +31,8 @@ export default async function Page({
       </main>
     );
   const f = input.data;
-  const [results, categories] = await Promise.all([
+  const [user, results, categories] = await Promise.all([
+    viewer(await headers()),
     search(f),
     database().category.findMany({
       select: { name: true },
@@ -37,6 +41,7 @@ export default async function Page({
   ]);
   return (
     <main id="main" className="wrap market">
+      <LiveUpdates scope={user ? "feed" : "marketplace"} />
       <div className="market-title">
         <h1>Explore appointments</h1>
         <Link href="/workspace/customer#saved">Saved businesses</Link>

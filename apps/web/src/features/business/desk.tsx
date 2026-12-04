@@ -1,3 +1,4 @@
+import { LiveUpdates } from "@/components/live-updates";
 import { Recovery } from "./recovery";
 import { RedeemTicket } from "@/features/payment/controls";
 import Link from "next/link";
@@ -9,6 +10,7 @@ export function BusinessDesk({ data }: { data: Dashboard }) {
   const endpoint = "/api/businesses/" + business.id + "/manage";
   return (
     <main id="main" className="wrap workspace business-desk">
+      <LiveUpdates scope="business" businessId={business.id} />
       <Link className="back" href="/workspace/owner">
         ← Your businesses
       </Link>

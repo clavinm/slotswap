@@ -1,6 +1,6 @@
 # SlotSwap project status
 
-**Current milestone:** Phase 8 is COMPLETED. Phase 9 is next. Phase 6’s separate merchant-hosted Juspay verification remains pending.
+**Current milestone:** Phase 9 is COMPLETED. Phase 10 is next. Phase 6’s separate merchant-hosted Juspay verification remains pending.
 
 ## Phase 0 — Repository inspection and planning
 
@@ -354,3 +354,39 @@ Ran from a fresh copy using generated test credentials, an empty local PostgreSQ
 Fixed a local Redis startup race observed during verification. The native launcher now waits for Redis to accept connections before declaring readiness. The isolated test services shut down after the clean run.
 
 **Next milestone.** Phase 9 covers live delivery to open browser sessions and reconnection. Phase 8 persists the recipient-scoped events and inbox state it will use.
+
+## Phase 9 — Real-time communication
+
+**COMPLETED** · 2026-12-04 (Asia/Kolkata)
+
+### Prerequisite verification
+
+Reviewed the project plan, phase status, architecture and decisions. The repository specification matched the supplied master file byte for byte. Rebuilt clean Phase 8 checkpoint `bacd0e3` against isolated local PostgreSQL and Redis. All 39 integration tests and 26 browser tests passed. Phase 6's independent hosted Juspay check still requires a merchant sandbox account.
+
+### Acceptance results
+
+| Check | Observed result |
+| --- | --- |
+| Multiple customers and owner calendar | Two authenticated customer sessions competed for one slot. One received HTTP 200 and the other HTTP 409. The open marketplace and listing removed the held slot, the owner calendar moved through held and booked, and cancellation restored availability. Expiring a second hold also restored availability without a manual reload. |
+| Offers and prices | Publication and withdrawal updated the open listing and search result. A separate worker-pricing test changed a ₹199.95 offer to ₹139.97, then ₹179.96. Deal expiry restored the ₹199.95 regular price. |
+| Recipient delivery | Confirmation generated a notification for the successful customer. The other customer received no notification signal. Marking an alert read in one tab updated the unread count in a second tab. A rolled-back notification event produced no signal. |
+| Stream access | Public booking and deal updates carried the marketplace view name. Private record IDs and notification content stayed out of those frames. Guests, customer-role callers and non-member owners were denied private business subscriptions. Revoking an active owner membership prevented calendar delivery, and revoking a customer session returned the open private workspace to sign-in. |
+| Reconnection | Interrupted the dedicated database listener of a second web process while keeping its HTTP server available. An open browser showed the previous price while disconnected. After a deal was published during the outage, the same document received a second stream handshake and reread the ₹110 offer. |
+| Development smoke | The local development database applied the live-event migration. The web health endpoint returned HTTP 200 with both dependencies available, the live endpoint completed an SSE handshake, and the restarted worker reported a recent heartbeat with zero failed jobs. |
+
+The browser preserves the URL and refetches on every handshake. In a separate full web-process restart experiment, the browser recovered the updated price with an automatic document reload. The isolated listener interruption check above verified recovery within the existing document.
+
+### Clean verification run
+
+Ran in a fresh source copy with generated local test credentials and empty test services. The final run used separate ports for the listener-interruption and database-outage replicas after the first combined run exposed a test port collision.
+
+| Command | Actual result |
+| --- | --- |
+| `npm ci`, two `npm run db:migrate` and two `npm run db:seed` runs | Installation and Prisma generation succeeded. Nine migrations applied, the second deployment reported no pending migrations, and both seeds completed. |
+| `npm run format:check`, `npm run lint`, `npm run typecheck` | All passed. |
+| `npm test` | 39/39 passed across seven files in 12.59 seconds. |
+| `npm run build` | Production build passed with the Node SSE route. |
+| `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` | 31/31 passed in 19.0 seconds. Both two-process 100-request booking races yielded one hold and 99 conflicts. |
+| Repository and environment checks | `git fsck --full --no-dangling` and whitespace checks passed. Local environment files remain ignored. The isolated test services shut down after verification. |
+
+**Next milestone.** Phase 10 covers business analytics and platform administration.

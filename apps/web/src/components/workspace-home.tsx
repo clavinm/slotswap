@@ -1,3 +1,4 @@
+import { LiveUpdates } from "@/components/live-updates";
 import { WorkerMonitor } from "@/features/business/worker-monitor";
 import { CustomerAccount } from "@/features/marketplace/account";
 import { OpenSlots } from "@/features/booking/open-slots";
@@ -31,6 +32,9 @@ export async function WorkspaceHome({
   const rows = await workspaceRows(user, personal, history, page);
   return (
     <main id="main" className="wrap workspace">
+      {role !== "admin" && (
+        <LiveUpdates scope={role === "customer" ? "feed" : "personal"} />
+      )}
       <Link href="/marketplace">Explore appointments</Link>
       <p className="context">
         {current.label} · {user.name}

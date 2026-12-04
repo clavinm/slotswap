@@ -10,8 +10,8 @@ flowchart LR
     Web -->|domain transactions| PG[(PostgreSQL)]
     Web -->|locks and rate limits| Redis[(Redis TCP)]
     Worker[BullMQ worker and outbox dispatcher] -->|poll outbox and reconcile| PG
-    Worker <-->|jobs and event signals| Redis
-    Redis -->|scoped invalidations| Web
+    Worker <-->|background jobs| Redis
+    PG -->|committed invalidations via LISTEN| Web
 ```
 
 | Planned location | Responsibility |
@@ -116,4 +116,12 @@ The web process commits domain events in PostgreSQL alongside their originating 
 
 Waitlists use an indexed category and date lookup, case-insensitive locality, full slot containment within the requested time window, optional business/resource IDs and the effective price in paise. Deal publication, falling prices, released inventory and new waitlists can trigger matching. One database key identifies each deal and waitlist pair. Opening an alert enters the regular reservation flow. A future radius search could narrow candidates by branch coordinates. Recommendation scores could rank eligible candidates after enforcing the customer's explicit time, price and channel constraints.
 
-PostgreSQL retains in-app read state and mock adapter receipts. Only an enabled in-app alert creates a recipient-scoped notification event. Phase 9 can stream those committed records using its own cursor. Queue failures remain in Redis and exhausted event IDs remain available in the admin workspace. Heartbeat age above one minute flags an overdue worker.
+PostgreSQL retains in-app read state and mock adapter receipts. Only an enabled in-app alert creates a recipient-scoped notification event. The live listener uses these committed records to refresh the recipient’s inbox. Queue failures remain in Redis and exhausted event IDs remain available in the admin workspace. Heartbeat age above one minute flags an overdue worker.
+
+### Phase 9 live communication
+
+An insert trigger on the transactional outbox uses PostgreSQL `NOTIFY` to signal committed changes to each web process. Each process shares one dedicated `LISTEN` connection among its browsers and releases it when its last subscriber leaves. The worker still owns notification creation, expiry and price reconciliation. The live signal is available as soon as the transaction commits, independently of queue dispatch. [PostgreSQL notification semantics](https://www.postgresql.org/docs/17/sql-notify.html)
+
+The Node route at `/api/events` serves named SSE events with a typed view to refresh. Public marketplace frames contain only the view name. The signed-in feed adds the current user's booking and inbox events. The personal stream omits public traffic. A business subscription includes that tenant's calendar and the viewer's own personal events. The server checks the session and owner membership when opening a private stream, before each outgoing batch and at idle heartbeats. The transport has no customer ID parameter.
+
+The browser establishes its listener before refreshing the current server-rendered route. It also refreshes after each reconnect, covering the initial render gap, missed commits and connection loss without replaying obsolete transitions. Nearby signals coalesce. Filters, branch, calendar date and pagination come from the current URL. A database listener failure closes its SSE streams so browsers can reconnect.

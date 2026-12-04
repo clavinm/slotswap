@@ -63,3 +63,9 @@ Use one merchant order per reservation and one full-refund identifier per operat
 - Use the PostgreSQL outbox as the durable source for event delivery and scheduled work. Use BullMQ for execution, stalled-job recovery and exponential retries. A dispatch lease covers the interval between committing a database claim and enqueuing a job.
 - Intersect account preferences with the channels enabled on each waitlist at delivery time. Keep simulated email and WhatsApp receipts in PostgreSQL. Give legacy inbox items in-app visibility and default existing accounts to in-app delivery.
 - Match the complete appointment window and the authoritative current price. Re-evaluate active deals when a waitlist is created or a held slot reopens. Apply one alert per deal and waitlist across price changes and replay.
+
+### Phase 9 — Real-time views
+
+- Deliver invalidations over the existing Node web server and the local PostgreSQL notification channel. Pin the PostgreSQL driver for the dedicated listener. All web processes receive committed outbox signals, including writes originating in the worker.
+- Use database-backed rereads for initial connection and recovery. A missed signal requires only the latest authorized view. Live delivery has no independent durable cursor or replay queue.
+- Separate public, recipient and owner subscriptions. Derive the recipient from the authenticated session, revalidate access during delivery and keep booking IDs, user IDs, dates, prices and notification contents out of browser event frames.

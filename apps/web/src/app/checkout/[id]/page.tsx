@@ -1,3 +1,4 @@
+import { LiveUpdates } from "@/components/live-updates";
 import Link from "next/link";
 import Image from "next/image";
 import { headers } from "next/headers";
@@ -68,6 +69,7 @@ export default async function Checkout({
   const lead = b.cancelLeadMinutes ?? cancellationLeadMinutes();
   return (
     <main className="wrap workspace" id="main">
+      <LiveUpdates scope="personal" />
       <Link href="/workspace/customer">← Booking history</Link>
       <h1>
         {held

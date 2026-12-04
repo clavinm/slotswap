@@ -25,6 +25,10 @@ export async function manage(
 ) {
   const result = await apply(tx, businessId, input);
   if (input.action === "price.preview") return result;
+  if (input.action !== "deal.publish" && input.action !== "deal.withdraw")
+    await tx.outboxEvent.create({
+      data: { kind: "catalog.updated", payload: { businessId } },
+    });
   await tx.auditLog.create({
     data: {
       actorId: actor.id,

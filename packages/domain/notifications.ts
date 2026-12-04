@@ -321,7 +321,7 @@ export async function processEvent(id: string) {
 // Price cache drives notifications only. Discovery and reservation still quote independently.
 export async function refreshDealPrices() {
   return database().$executeRaw`WITH candidates AS (
-    SELECT d.id,d."pricePaise" AS old,q.price FROM "Deal" d
+    SELECT d.id,b.id AS business_id,d."pricePaise" AS old,q.price FROM "Deal" d
     JOIN "Slot" s ON s.id=d."slotId" JOIN "Service" v ON v.id=s."serviceId"
     JOIN "Resource" r ON r.id=s."resourceId" JOIN "BusinessBranch" br ON br.id=s."branchId"
     JOIN "Business" b ON b.id=br."businessId" CROSS JOIN LATERAL (
@@ -329,6 +329,6 @@ export async function refreshDealPrices() {
     WHERE d.managed AND d.status='ACTIVE' AND d."fixedPricePaise" IS NULL AND d."cutoffAt">statement_timestamp()
     AND s."startsAt">statement_timestamp() AND s.status='AVAILABLE' AND s."retiredAt" IS NULL AND v."archivedAt" IS NULL AND r."archivedAt" IS NULL
     AND b.status='APPROVED' AND b."archivedAt" IS NULL AND q.price<>d."pricePaise" ORDER BY d.id LIMIT 100 FOR UPDATE OF d SKIP LOCKED
-  ), changed AS (UPDATE "Deal" d SET "pricePaise"=c.price FROM candidates c WHERE d.id=c.id RETURNING d.id,c.old,c.price)
-  INSERT INTO "OutboxEvent"(id,kind,payload) SELECT gen_random_uuid(),'deal.price_reduced',jsonb_build_object('dealId',id) FROM changed WHERE price<old`;
+  ), changed AS (UPDATE "Deal" d SET "pricePaise"=c.price FROM candidates c WHERE d.id=c.id RETURNING d.id,c.business_id,c.old,c.price)
+  INSERT INTO "OutboxEvent"(id,kind,payload) SELECT gen_random_uuid(),CASE WHEN price<old THEN 'deal.price_reduced' ELSE 'deal.price_changed' END,jsonb_build_object('dealId',id,'businessId',business_id) FROM changed`;
 }

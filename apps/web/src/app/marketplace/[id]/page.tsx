@@ -1,3 +1,4 @@
+import { LiveUpdates } from "@/components/live-updates";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -121,6 +122,7 @@ export default async function Listing({
   );
   return (
     <main id="main" className="wrap market listing">
+      <LiveUpdates scope={user ? "feed" : "marketplace"} />
       <Link className="market-text" href="/marketplace">
         ← All appointments
       </Link>

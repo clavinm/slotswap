@@ -1,3 +1,6 @@
+import { headers } from "next/headers";
+import { viewer } from "@/server/auth";
+import { LiveUpdates } from "@/components/live-updates";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, Clock3, MapPin } from "lucide-react";
@@ -13,7 +16,8 @@ import {
 export const dynamic = "force-dynamic";
 export default async function Home() {
   const db = database();
-  const [featured, categories, review] = await Promise.all([
+  const [user, featured, categories, review] = await Promise.all([
+    viewer(await headers()),
     search({ ...defaults, category: "Sports courts", discount: 1 }, {}, 1),
     db.category.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
     db.review.findFirst({
@@ -35,6 +39,7 @@ export default async function Home() {
   const o = featured.items[0];
   return (
     <main id="main" className="wrap" tabIndex={-1}>
+      <LiveUpdates scope={user ? "feed" : "marketplace"} />
       <section className="hero">
         <div className="intro">
           <h1>

@@ -309,7 +309,11 @@ export async function reconcileRefund(reference: string) {
     await tx.outboxEvent.create({
       data: {
         kind: "payment.refunded",
-        payload: { bookingId: b.id, refundId: intent.id },
+        payload: {
+          bookingId: b.id,
+          customerId: b.customerId,
+          refundId: intent.id,
+        },
       },
     });
     await tx.auditLog.create({
