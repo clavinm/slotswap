@@ -47,6 +47,7 @@ export function ActionForm({
   reset = false,
   confirmation,
   variant,
+  onSuccess,
 }: {
   endpoint: string;
   build: (values: Values) => object;
@@ -56,6 +57,7 @@ export function ActionForm({
   reset?: boolean;
   confirmation?: string;
   variant?: ComponentProps<typeof Button>["variant"];
+  onSuccess?: (message: string) => void;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false),
@@ -97,6 +99,7 @@ export function ActionForm({
       retry.current = { body: "", key: "" };
       if (reset) form.reset();
       setFeedback(result.message);
+      onSuccess?.(result.message ?? "");
       if (go && result.id) router.push(go(result.id));
       router.refresh();
     } catch (error) {

@@ -507,3 +507,11 @@ Upcoming appointments open first, ordered by start time, including confirmed app
 Checked a confirmed appointment and an unpaid reservation at 320, 390, 768 and 1440 pixels in light and dark Chrome. All eight layouts fit the viewport, and the first booking action ended within 420 pixels of the top. Four axe scans reported zero violations. Tests cover first-page ordering, pagination, in-viewport ticket access, and navigation from older account links.
 
 The clean run passed formatting, lint, TypeScript and production build. All 41 Vitest cases passed in 13.88 seconds and all 41 Chrome Playwright cases passed in 50.0 seconds. Both contention runs persisted one hold per 100 requests. The isolated PostgreSQL and Redis services stopped after verification.
+
+### Waitlists, Alerts and Profile refresh
+
+The three account panels now have distinct layouts. Waitlists have a prominent creation action and compact entries. Alerts use dated inbox groups with notification preferences above the feed. Profile separates the account identity, name editing, partner registration and sign-out. The waitlist and preferences dialogs close after a successful save and return focus to their triggers.
+
+Chrome checks covered 24 combinations across the three views at 320, 390, 768 and 1440 pixels in light and dark mode. All fit without page overflow. Both dialogs fit at 320 pixels and restored focus on Escape. Sixteen axe scans reported zero violations.
+
+Formatting, lint, TypeScript, the production build, all 41 Vitest tests, and all 41 Chrome Playwright tests passed. The test infrastructure stopped after verification.

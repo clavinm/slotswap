@@ -2086,3 +2086,414 @@ body[data-scroll-locked] .site-header {
     font-size: 12px;
   }
 }
+
+/* Waitlist, inbox and profile views */
+.waitlist-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(20px, 4vw, 42px);
+  border-radius: 20px;
+  background: #112c25;
+  color: #fffaf2;
+}
+.waitlist-banner-copy {
+  max-width: min(410px, 75%);
+}
+.waitlist-banner h2 {
+  max-width: 15ch;
+  font-size: clamp(25px, 3.2vw, 43px);
+  line-height: 1.08;
+}
+.waitlist-banner p {
+  margin: 10px 0 16px;
+  color: #dae8df;
+  font-size: 14px;
+}
+.waitlist-signal {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: clamp(24px, 7vw, 108px);
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid #dca184;
+  border-radius: 50%;
+  background: #1b3a30;
+  color: #ffbb9f;
+  box-shadow:
+    0 0 0 1px #c9e2cf38,
+    0 0 0 21px #1f4336,
+    0 0 0 22px #c9e2cf38,
+    0 0 0 45px #18382e,
+    0 0 0 46px #c9e2cf38,
+    0 0 0 72px #153229,
+    0 0 0 73px #c9e2cf38;
+}
+.waitlist-banner button.waitlist-create {
+  background: #ff906e;
+  color: #251910;
+  font-weight: 800;
+}
+.waitlist-banner button.waitlist-create:hover {
+  background: #ffac90;
+}
+.waitlist-banner button:focus-visible {
+  outline-color: #ffbb9f;
+}
+.waitlist-entries {
+  margin-top: 24px;
+}
+.waitlist-entries h2,
+.profile-edit h2 {
+  margin-bottom: 12px;
+  font-size: 20px;
+}
+.waitlist-entries h2 span {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  padding-inline-start: 5px;
+}
+.waitlist-list,
+.profile-shortcuts {
+  display: grid;
+  gap: 8px;
+}
+.waitlist-row,
+.account-empty-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--card);
+  padding: 12px;
+}
+.waitlist-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.account-symbol {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.waitlist-row h3 {
+  font-size: 16px;
+}
+.waitlist-row p,
+.profile-identity p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.waitlist-row p svg,
+.profile-identity p svg {
+  flex: none;
+}
+.waitlist-row-actions {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  font-size: 13px;
+}
+.waitlist-row-actions .desk-form,
+.inbox-row .desk-form {
+  margin: 0;
+}
+.waitlist-row-actions button,
+.inbox-row button {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 700;
+}
+.account-empty-row p {
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.inbox-toolbar {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.inbox-unread {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  font-weight: 750;
+  font-size: 13px;
+}
+.inbox-unread > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.inbox-feed {
+  display: grid;
+  gap: 18px;
+}
+.inbox-day h2 {
+  margin-bottom: 7px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 0;
+}
+.inbox-day ul {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.inbox-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.inbox-row + .inbox-row {
+  border-top: 1px solid var(--line);
+}
+.inbox-row[data-unread="true"] .account-symbol {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.alert-copy {
+  min-width: 0;
+}
+.alert-title {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.35;
+}
+a.alert-title svg {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-inline-start: 5px;
+  color: var(--muted-foreground);
+}
+a.alert-title:hover {
+  color: var(--primary);
+}
+.inbox-row[data-unread="true"] .alert-title {
+  font-weight: 800;
+}
+.alert-copy time {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.inbox-pages {
+  display: flex;
+  justify-content: end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.profile-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(12px, 2vw, 22px);
+  padding: clamp(16px, 3vw, 32px);
+  border-radius: 18px;
+  background: var(--accent);
+}
+.profile-initials {
+  display: grid;
+  place-items: center;
+  width: clamp(46px, 7vw, 72px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 800;
+  font-size: clamp(16px, 2vw, 25px);
+}
+.profile-identity h2 {
+  font-size: clamp(22px, 3vw, 34px);
+  overflow-wrap: anywhere;
+}
+.profile-identity p {
+  margin-top: 5px;
+}
+.profile-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(225px, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+.profile-edit {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.profile-edit .desk-form {
+  margin: 0;
+  gap: 8px;
+}
+.profile-edit .desk-field {
+  flex: 1 1 150px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.profile-shortcuts {
+  align-content: start;
+}
+.profile-partner,
+.profile-session {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  font-size: 13px;
+}
+.profile-partner:hover {
+  background: var(--accent);
+}
+.profile-partner > svg {
+  margin-inline-start: auto;
+  flex: none;
+}
+.profile-partner small {
+  display: block;
+  color: var(--muted-foreground);
+}
+.profile-session {
+  flex-wrap: wrap;
+}
+.profile-session button {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.account-dialog {
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.account-dialog [data-slot="dialog-title"] {
+  padding-inline-end: 30px;
+  font-size: 22px;
+}
+.account-dialog [data-slot="dialog-close"] {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  top: 10px;
+  right: 10px;
+}
+.account-dialog .desk-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.account-dialog .desk-field {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.account-dialog .desk-field :is(input, select) {
+  padding-inline: 8px;
+  font-size: 14px;
+}
+.account-channels,
+.account-dialog .desk-form > :is(button, p, [role]) {
+  grid-column: 1 / -1;
+}
+.account-dialog .desk-form > p,
+.account-dialog-action .account-action-feedback {
+  margin: 3px 0 0;
+  font-size: 13px;
+}
+.account-channels legend {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 750;
+}
+.account-channel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 6px 10px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 13px;
+}
+.account-channel + .account-channel {
+  margin-top: 5px;
+}
+.account-channel input {
+  accent-color: var(--primary);
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 620px) {
+  .profile-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .waitlist-banner-copy {
+    max-width: 100%;
+  }
+  .waitlist-banner h2 {
+    max-width: 16ch;
+  }
+  .waitlist-signal {
+    opacity: 0.3;
+    right: -38px;
+  }
+  .waitlist-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .waitlist-row-actions {
+    grid-column: 2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .inbox-row {
+    gap: 7px;
+    padding: 7px;
+  }
+  .inbox-row .account-symbol {
+    width: 32px;
+    height: 32px;
+  }
+  .inbox-row button {
+    padding-inline: 5px;
+  }
+}
+
+@media (max-width: 375px) {
+  .account-dialog .desk-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
