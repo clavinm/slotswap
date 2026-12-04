@@ -1,0 +1,10 @@
+{
+  "name": "@slotswap/worker",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@slotswap/database": "*",
+    "@slotswap/domain": "*",
+    "bullmq": "6.7.12"
+  }
+}

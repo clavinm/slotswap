@@ -16,5 +16,18 @@ export default async function Page({
     .max(1000000)
     .catch(1)
     .parse(q.page);
-  return <WorkspaceHome role="customer" history={history} page={page} />;
+  return (
+    <WorkspaceHome
+      role="customer"
+      history={history}
+      page={page}
+      inboxPage={z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(1000000)
+        .catch(1)
+        .parse(q.inbox)}
+    />
+  );
 }

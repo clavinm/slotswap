@@ -1,4 +1,5 @@
 // Start the same local databases as Compose on machines with PostgreSQL and Redis binaries.
+import { setTimeout as delay } from "node:timers/promises";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -100,10 +101,16 @@ if (stop) {
     );
     checked("redis-server", [config]);
   }
-  if (
-    checked("redis-cli", [...cacheArgs, "PING"], { env: cacheEnv }).trim() !==
-    "PONG"
-  )
-    throw new Error("Redis health check failed.");
+  // A daemonized Redis process can return before its listener has opened.
+  let ready = false;
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const ping = run("redis-cli", [...cacheArgs, "PING"], { env: cacheEnv });
+    if (ping.status === 0 && ping.stdout.trim() === "PONG") {
+      ready = true;
+      break;
+    }
+    await delay(100);
+  }
+  if (!ready) throw new Error("Redis health check failed.");
 }
 console.log(db + " local services " + (stop ? "stopped" : "ready"));

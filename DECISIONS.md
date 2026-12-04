@@ -57,3 +57,9 @@ Use one merchant order per reservation and one full-refund identifier per operat
 - Apply the nearest qualifying time threshold, inclusive at its upper boundary. Without a qualifying rule, use the default discount. A fixed price bypasses time thresholds. Both modes respect the maximum discount and minimum price. Hide an offer when its floor exceeds the genuine listing price, or when a fixed price would violate current limits.
 - Store integer paise. Round a calculated payable amount to the nearest paise, rounding halves up. Round the price required by a maximum-discount cap upward. For newly managed offers the original price is limited by both the publication-time regular price and the current catalogue price. Pre-existing deals keep their legacy prices.
 - Save the business refund percentage and any explicit business cancellation deadline when the reservation is created. A blank deadline uses the existing platform setting. Default refunds are 100 percent. A zero refund needs no financial operation.
+
+### Phase 8 — Durable notification delivery
+
+- Use the PostgreSQL outbox as the durable source for event delivery and scheduled work. Use BullMQ for execution, stalled-job recovery and exponential retries. A dispatch lease covers the interval between committing a database claim and enqueuing a job.
+- Intersect account preferences with the channels enabled on each waitlist at delivery time. Keep simulated email and WhatsApp receipts in PostgreSQL. Give legacy inbox items in-app visibility and default existing accounts to in-app delivery.
+- Match the complete appointment window and the authoritative current price. Re-evaluate active deals when a waitlist is created or a held slot reopens. Apply one alert per deal and waitlist across price changes and replay.

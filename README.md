@@ -14,6 +14,8 @@ npm run db:seed
 npm run dev
 ```
 
+In a second terminal, run `npm run worker` for waitlist alerts and background processing.
+
 Open [SlotSwap](http://localhost:3000) and select **Workspaces**. Use **Create a customer account** to register. Existing users are directed to their own workspace. Stop the web server with Ctrl+C. Run `npm run local:stop` to stop native data services while retaining their data in the ignored .slotswap-local directory.
 
 After an update changes the Prisma schema, run `npm run db:generate` and `npm run db:migrate`, then restart any running web server and reservation worker. Long-running processes keep their previously loaded Prisma client.
@@ -56,11 +58,15 @@ Select **View slot** to see the price, current deal, branch services, facilities
 
 Sign in to the customer workspace and select **Reserve slot** under **Available appointments**. The receipt shows the price and the local time when the hold ends. A hold lasts five minutes or until the appointment starts, whichever comes first. Use **Cancel reservation** in recent bookings to release it early.
 
-For automatic expiry while the app is idle, run the following in a second terminal alongside the web app. The process sweeps on startup and every 15 seconds. To sweep once, omit `-- --watch`. Restarting the process recovers abandoned holds from PostgreSQL. A reservation attempt on an overdue slot also reclaims it immediately.
+The background worker reconciles holds, deals and payments on startup and every 15 seconds. A new reservation attempt also reclaims an overdue hold. Run `npm run bookings:expire` for a one-time maintenance pass.
 
-```sh
-npm run bookings:expire -- --watch
-```
+### Waitlists and notification delivery
+
+Open **My bookings → Create a waitlist**. Choose a category, locality, time window in IST and maximum price. You can limit a request to a business or resource. A matching alert links directly to the appointment and its current availability. Use **Leave waitlist** to end a request.
+
+**Notification preferences** controls the channels available to your account. Each waitlist can narrow these further. In-app delivery is enabled by default. Email and WhatsApp are local simulations with database delivery receipts. The inbox shows unread counts, creation times and read state across sessions.
+
+Keep `npm run worker` running alongside the web server. The admin workspace shows its heartbeat, queue counts and recent exhausted events. Each event has up to four attempts with 1, 2 and 4 second retry delays. Logs identify failed jobs by ID and attempt. A restarted worker reclaims stalled jobs and requeues overdue PostgreSQL events. Refresh the workspace to see new alerts.
 
 The pooled database session uses UTC. The upgrade migration recognizes legacy local inventory from its deterministic demo identifiers and restores the intended UTC instants. Verify time-zone provenance separately before applying the upgrade to an imported or unseeded legacy installation.
 
@@ -141,6 +147,8 @@ With Google Chrome installed, use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` i
 | GET | /api/marketplace | Public, paginated appointment results with total, current page and page count. |
 | POST | /api/favourites | Set the signed-in customer’s saved state using businessId and saved. |
 | POST | /api/account | Update the current user’s display name. |
+| POST | /api/waitlists | Join or leave a personal waitlist. |
+| POST | /api/notifications | Update personal delivery preferences or mark an inbox item as read. |
 | GET | /api/health | Return PostgreSQL and Redis availability. HTTP 503 indicates a degraded dependency. |
 
 Auth writes use JSON, same-origin cookies and an Origin header matching BETTER_AUTH_URL. Private workspaces validate the current session server-side.

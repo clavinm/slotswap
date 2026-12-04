@@ -51,6 +51,10 @@ export async function reviewBusiness(
       "This registration has already been reviewed.",
     );
   }
+  if (status === "APPROVED")
+    await tx.outboxEvent.create({
+      data: { kind: "business.approved", payload: { businessId: id } },
+    });
   await tx.auditLog.create({
     data: {
       actorId: actor.id,

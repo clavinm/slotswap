@@ -61,7 +61,14 @@ export async function dashboard(
       })
     : [];
   const categories = await db.category.findMany({ orderBy: { name: "asc" } });
+  const interested = await db.waitlist.count({
+    where: {
+      endsAt: { gt: new Date() },
+      OR: [{ businessId: id }, { resource: { branch: { businessId: id } } }],
+    },
+  });
   return {
+    interested,
     business,
     branch: inventory,
     date,

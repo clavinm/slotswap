@@ -306,6 +306,12 @@ export async function reconcileRefund(reference: string) {
     const current = await tx.booking.findUniqueOrThrow({ where: { id: b.id } });
     if (current.status === "REFUND_PENDING")
       await transition(tx, current, "REFUNDED", business.id, null, now);
+    await tx.outboxEvent.create({
+      data: {
+        kind: "payment.refunded",
+        payload: { bookingId: b.id, refundId: intent.id },
+      },
+    });
     await tx.auditLog.create({
       data: {
         action: "payment.refunded",

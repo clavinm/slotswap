@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./bookings.ts",
+    "./notifications": "./notifications.ts",
     "./recovery": "./recovery.ts",
     "./payments": "./payments.ts",
     "./gateway": "./gateway.ts",

@@ -1,6 +1,6 @@
 # SlotSwap project status
 
-**Current milestone:** Phase 7 is COMPLETED. Phase 8 is next. Phase 6’s separate merchant-hosted Juspay verification remains pending.
+**Current milestone:** Phase 8 is COMPLETED. Phase 9 is next. Phase 6’s separate merchant-hosted Juspay verification remains pending.
 
 ## Phase 0 — Repository inspection and planning
 
@@ -317,4 +317,40 @@ Ran from an empty temporary checkout with fresh local PostgreSQL and Redis.
 | `PLAYWRIGHT_CHANNEL=chrome npm run test:concurrency` | Independent rerun passed 3/3 in 3.1 seconds. Each 100-customer race produced one persisted hold and 99 HTTP conflicts. |
 | `npm run bookings:expire` | Reconciled one expired deal and zero overdue reservations. The isolated test services were then stopped. |
 
-**Next phase.** Phase 8, waitlists, workers and notifications, is NOT_STARTED. The Phase 7 outbox records publication and expiry for later consumption.
+**Phase 7 handoff.** Publication and expiry events are available for the Phase 8 worker.
+
+## Phase 8 — Waitlists and background workers
+
+**COMPLETED** · 2026-12-04 (Asia/Kolkata)
+
+### Prerequisite verification
+
+Reviewed the plan, status, architecture and decision log. The repository specification matched the supplied original byte for byte. Rebuilt Phase 7 checkpoint `b052b86` in an isolated directory against local PostgreSQL and Redis. All 35 prerequisite integration tests and 25 browser tests passed, including booking contention, checkout and cancellation recovery. The independent live merchant sandbox check recorded in Phase 6 still requires a Juspay sandbox account.
+
+### Acceptance results
+
+| Check | Observed result |
+| --- | --- |
+| Matching and duplicate delivery | A fixed-price deal matched at the exact price and time boundaries. Each individual mismatch in category, business, resource, locality, start, finish or price excluded its waitlist. Concurrent publication, repeat publication and joining the waitlist produced one notification for the pair. A lower effective quote subsequently matched a previously over-budget slot. |
+| Preferences and access | Account and waitlist choices restricted delivery to the selected channels. The tests verified in-app delivery, mock email and WhatsApp receipts, and opt-out. In the browser a customer joined, opened the inbox, marked the alert read, reloaded and left the waitlist. A second customer received HTTP 404 for both private record IDs. |
+| Lifecycle | Reservation warnings and appointment reminders had durable scheduled times. Cancellation suppressed the stale reminder. Confirmations, a due appointment reminder, cancellation, refund, business approval and check-in produced their respective notices. |
+| Interruption recovery | The test observed a PostgreSQL notification write waiting on a real lock and killed the worker. After restart, the interrupted event completed with one notification and one simulated receipt. An abandoned hold released its slot, and an overdue deal expired. |
+| Retry and monitoring | Correcting a transiently invalid event allowed it to complete on retry. A persistently invalid event exhausted four attempts over the exponential backoff interval and remained in the failed queue and database. The admin workspace exposed worker monitoring. |
+| Local development | Applied the migration to the local development database, replaced the previous expiry loop with the BullMQ worker and verified a fresh heartbeat with zero failed jobs. The web health endpoint reported both PostgreSQL and Redis available. |
+
+### Clean verification run
+
+Ran from a fresh copy using generated test credentials, an empty local PostgreSQL database and isolated Redis. Email and WhatsApp deliveries were simulated locally.
+
+| Command | Result |
+| --- | --- |
+| `npm ci` | Installed successfully and generated the Prisma client. npm reported zero known vulnerabilities. |
+| `npm run db:migrate` twice, then `npm run db:seed` twice | Eight migrations applied. Second deployment reported no pending migrations. Both seeds completed. |
+| `npm run format:check`, `npm run lint`, `npm run typecheck` | All passed. |
+| `npm test` | 39/39 tests passed across seven files in 12.66 seconds. |
+| `npm run build` | Production build passed. |
+| `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` | 26/26 passed in 18.4 seconds. Both 100-request contention runs produced one successful hold and 99 conflicts. |
+
+Fixed a local Redis startup race observed during verification. The native launcher now waits for Redis to accept connections before declaring readiness. The isolated test services shut down after the clean run.
+
+**Next milestone.** Phase 9 covers live delivery to open browser sessions and reconnection. Phase 8 persists the recipient-scoped events and inbox state it will use.

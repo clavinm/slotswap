@@ -49,6 +49,13 @@ export function BusinessDesk({ data }: { data: Dashboard }) {
             key={business.id}
             {...{ business, branch, slots, endpoint }}
           />
+          <section className="desk-panel">
+            <h2>Waitlist demand</h2>
+            <p>
+              {data.interested} active waitlists requesting this business or one
+              of its resources.
+            </p>
+          </section>
           <RedeemTicket businessId={business.id} />
           {branch && (
             <div key={branch.id}>

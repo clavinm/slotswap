@@ -1,3 +1,4 @@
+import { WorkerMonitor } from "@/features/business/worker-monitor";
 import { CustomerAccount } from "@/features/marketplace/account";
 import { OpenSlots } from "@/features/booking/open-slots";
 import { BookingAction } from "@/features/booking/action";
@@ -15,10 +16,12 @@ export async function WorkspaceHome({
   role,
   history = "recent",
   page = 1,
+  inboxPage = 1,
 }: {
   role: Workspace;
   history?: "recent" | "upcoming" | "past" | "cancelled";
   page?: number;
+  inboxPage?: number;
 }) {
   const user = await viewer(await headers());
   if (!user) redirect("/sign-in");
@@ -132,9 +135,10 @@ export async function WorkspaceHome({
       {role === "customer" && (
         <>
           <OpenSlots />
-          <CustomerAccount user={user} />
+          <CustomerAccount inboxPage={inboxPage} user={user} />
         </>
       )}
+      {role === "admin" && <WorkerMonitor />}
       {role !== "admin" && <Register />}
       <SignOut />
     </main>

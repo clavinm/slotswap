@@ -55,6 +55,7 @@ enum PaymentStatus {
 }
 
 model User {
+  alertChannels String[]             @default(["in_app"])
   id            String               @id @default(uuid()) @db.Uuid
   name          String
   email         String               @unique
@@ -336,6 +337,7 @@ model PricingRule {
 }
 
 model Waitlist {
+  channels      String[]  @default(["in_app", "email", "whatsapp"])
   id            String    @id @default(uuid()) @db.Uuid
   maxPricePaise Int
   startsAt      DateTime  @db.Timestamptz(3)
@@ -349,17 +351,25 @@ model Waitlist {
   business      Business? @relation(fields: [businessId], references: [id], onDelete: Restrict)
   resourceId    String?   @db.Uuid
   resource      Resource? @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+
+  @@index([categoryId, endsAt])
+  @@index([userId, endsAt])
 }
 
 model Notification {
-  id        String    @id @default(uuid()) @db.Uuid
-  kind      String
-  message   String
-  dedupeKey String    @unique
-  createdAt DateTime  @default(now()) @db.Timestamptz(3)
-  readAt    DateTime? @db.Timestamptz(3)
-  userId    String    @db.Uuid
-  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  inApp      Boolean                @default(true)
+  href       String?
+  deliveries NotificationDelivery[]
+  id         String                 @id @default(uuid()) @db.Uuid
+  kind       String
+  message    String
+  dedupeKey  String                 @unique
+  createdAt  DateTime               @default(now()) @db.Timestamptz(3)
+  readAt     DateTime?              @db.Timestamptz(3)
+  userId     String                 @db.Uuid
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, inApp, readAt, createdAt])
 }
 
 model Favourite {
@@ -419,12 +429,35 @@ model IdempotencyRecord {
   @@unique([actorId, operation, key])
 }
 
+model NotificationDelivery {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  notificationId String       @db.Uuid
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  channel        String
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@unique([notificationId, channel])
+}
+
+model WorkerStatus {
+  id      String   @id
+  seenAt  DateTime @db.Timestamptz(3)
+  waiting Int
+  active  Int
+  delayed Int
+  failed  Int
+}
+
 model OutboxEvent {
-  id          String    @id @default(uuid()) @db.Uuid
-  kind        String
-  payload     Json
-  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
-  deliveredAt DateTime? @db.Timestamptz(3)
+  dispatchAfter DateTime  @default(now()) @db.Timestamptz(3)
+  failedAt      DateTime? @db.Timestamptz(3)
+  attempts      Int       @default(0)
+  scheduleKey   String?   @unique
+  id            String    @id @default(uuid()) @db.Uuid
+  kind          String
+  payload       Json
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  deliveredAt   DateTime? @db.Timestamptz(3)
 
   @@index([deliveredAt, createdAt])
 }

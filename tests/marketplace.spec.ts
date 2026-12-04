@@ -1,4 +1,5 @@
 import { test, expect, type BrowserContext } from "@playwright/test";
+import { processEvent } from "@slotswap/domain/notifications";
 import { database } from "@slotswap/database";
 import { randomUUID } from "node:crypto";
 import { auth } from "../apps/web/src/server/auth";
@@ -421,4 +422,95 @@ test("guest sign-in returns to the selected appointment", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Reserve this appointment" }),
   ).toBeVisible();
+});
+
+test("customers join and leave scoped waitlists, choose channels and keep read status across reloads", async ({
+  page,
+  context,
+  browser,
+}) => {
+  const user = await signIn(context);
+  await page.goto("/workspace/customer");
+  await page.getByText("Notification preferences", { exact: true }).click();
+  await page.getByLabel("Email (simulated)", { exact: true }).last().check();
+  await page
+    .getByRole("button", { name: "Save notification preferences" })
+    .click();
+  await expect(page.getByText("Notification preferences saved.")).toBeVisible();
+  await page.getByText("Create a waitlist", { exact: true }).click();
+  await page
+    .getByLabel("Category", { exact: true })
+    .selectOption(fixture.service.categoryId);
+  await page.getByLabel("Preferred business").selectOption(fixture.business.id);
+  await page.getByLabel("Preferred resource").selectOption(fixture.resource.id);
+  await page
+    .getByLabel("Locality", { exact: true })
+    .fill(fixture.branch.locality);
+  await page.getByLabel("Earliest start (IST)").fill(date + "T00:00");
+  await page.getByLabel("Latest finish (IST)").fill(date + "T23:59");
+  await page.getByLabel("Maximum price (₹)").fill("125");
+  await page.getByRole("button", { name: "Join waitlist" }).click();
+  await expect(page.getByText("Waitlist created.")).toBeVisible();
+  const waitlist = await db.waitlist.findFirstOrThrow({
+    where: { userId: user.id },
+  });
+  const joined = await db.outboxEvent.findFirstOrThrow({
+    where: {
+      kind: "waitlist.joined",
+      payload: { path: ["waitlistId"], equals: waitlist.id },
+    },
+  });
+  await processEvent(joined.id);
+  const n = await db.notification.findFirstOrThrow({
+    where: { userId: user.id },
+    include: { deliveries: true },
+  });
+  expect(n.deliveries.map((d) => d.channel)).toEqual(["email"]);
+  await page.reload();
+  await expect(page.getByText("1 unread", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: n.message })).toHaveAttribute(
+    "href",
+    new RegExp(slotId),
+  );
+  const other = await browser.newContext({ baseURL: origin });
+  try {
+    const stranger = await signIn(other);
+    for (const [path, data] of [
+      ["/api/notifications", { action: "read", id: n.id }],
+      ["/api/waitlists", { action: "leave", id: waitlist.id }],
+    ] as const) {
+      const res = await other.request.post(path, {
+        headers: { Origin: origin, "Idempotency-Key": randomUUID() },
+        data,
+      });
+      expect(res.status()).toBe(404);
+    }
+    await db.user.update({
+      where: { id: stranger.id },
+      data: { role: "ADMIN" },
+    });
+    const admin = await other.newPage();
+    await admin.goto("/workspace/admin");
+    await expect(
+      admin.getByRole("heading", { name: "Background worker" }),
+    ).toBeVisible();
+    expect(
+      (
+        await other.request.post("/api/notifications", {
+          headers: { Origin: origin, "Idempotency-Key": randomUUID() },
+          data: { action: "preferences", channels: [] },
+        })
+      ).status(),
+    ).toBe(403);
+  } finally {
+    await other.close();
+  }
+  await page.getByRole("button", { name: "Mark as read" }).click();
+  await expect(page.getByText("0 unread", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Mark as read" })).toHaveCount(
+    0,
+  );
+  await page.getByRole("button", { name: "Leave waitlist" }).click();
+  await expect(page.getByText("No active waitlists.")).toBeVisible();
 });
