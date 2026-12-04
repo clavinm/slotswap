@@ -10,12 +10,13 @@ class VenueScreen extends StatefulWidget {
     super.key,
     required this.saved,
     required this.onSave,
+    required this.onChooseTime,
     this.day = 0,
   });
   final Venue venue;
   final bool saved;
   final int day;
-  final VoidCallback onSave;
+  final VoidCallback onSave, onChooseTime;
 
   @override
   State<VenueScreen> createState() => _VenueState();
@@ -33,14 +34,7 @@ class _VenueState extends State<VenueScreen> {
       bottomNavigationBar: BookingDock(
         caption: 'Openings from',
         amount: money(venue.price),
-        action: PrimaryAction(
-          'Choose a time',
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => SlotScreen(venue, day: widget.day),
-            ),
-          ),
-        ),
+        action: PrimaryAction('Choose a time', onPressed: widget.onChooseTime),
       ),
       body: CustomScrollView(
         slivers: [
@@ -234,9 +228,15 @@ class _VenueState extends State<VenueScreen> {
 }
 
 class SlotScreen extends StatefulWidget {
-  const SlotScreen(this.venue, {super.key, this.day = 0});
+  const SlotScreen(
+    this.venue, {
+    super.key,
+    this.day = 0,
+    required this.onContinue,
+  });
   final Venue venue;
   final int day;
+  final ValueChanged<PreviewBooking> onContinue;
 
   @override
   State<SlotScreen> createState() => _SlotState();
@@ -274,8 +274,7 @@ class _SlotState extends State<SlotScreen> {
                     venue.resources[resource],
                     selection,
                   );
-                  Navigator.of(context)
-                      .pushNamed('/checkout', arguments: result);
+                  widget.onContinue(result);
                 },
         ),
       ),

@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:slotswap_mobile/main.dart' as app;
@@ -82,5 +83,27 @@ void main() {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await capture('15-explore-dark');
+
+    if (const bool.fromEnvironment('SLOTSWAP_VERIFY_CONNECTION')) {
+      tester.platformDispatcher.clearPlatformBrightnessTestValue();
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Connection diagnostics'));
+      await tester.pumpAndSettle();
+      expect(find.text('Database connected'), findsOneWidget);
+      expect(find.text('Redis connected'), findsOneWidget);
+      await capture('16-connection');
+
+      await tester.runAsync(() async {
+        const storage = FlutterSecureStorage();
+        const key = 'slotswap.m2-verification.fixture';
+        try {
+          await storage.write(key: key, value: 'simulator-fixture');
+          expect(await storage.read(key: key), 'simulator-fixture');
+        } finally {
+          await storage.delete(key: key);
+        }
+      });
+    }
   });
 }

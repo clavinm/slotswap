@@ -4,7 +4,8 @@ import 'package:flutter/services.dart';
 import '../../shared/design.dart';
 
 class OnboardingPreview extends StatefulWidget {
-  const OnboardingPreview({super.key});
+  const OnboardingPreview({super.key, required this.onDone});
+  final VoidCallback onDone;
 
   @override
   State<OnboardingPreview> createState() => _OnboardingState();
@@ -53,7 +54,7 @@ class _OnboardingState extends State<OnboardingPreview> {
                   const Wordmark(light: true),
                   const Spacer(),
                   TextButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: widget.onDone,
                     child: Text('Skip', style: type(14, color: cream)),
                   ),
                 ],
@@ -132,7 +133,7 @@ class _OnboardingState extends State<OnboardingPreview> {
                     page == slides.length - 1 ? 'Get started' : 'Continue',
                     onPressed: () {
                       if (page == slides.length - 1) {
-                        Navigator.pop(context);
+                        widget.onDone();
                       } else if (MediaQuery.disableAnimationsOf(context)) {
                         controller.jumpToPage(page + 1);
                       } else {

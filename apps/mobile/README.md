@@ -1,6 +1,6 @@
 # SlotSwap mobile
 
-This is the native M1 visual preview for Android and iOS. It runs against fictional, in-memory fixtures. A demo payment displays a sample ticket with a non-redeemable scan placeholder. Use the existing SlotSwap web app for live reservations during this phase.
+This is the native SlotSwap preview for Android and iOS. Its discovery and booking screens use fictional, in-memory fixtures. A demo payment displays a sample ticket with a labelled scan placeholder. Live reservations are available in the existing SlotSwap web app.
 
 ## Run the preview
 
@@ -19,6 +19,28 @@ Open Explore and choose **Clayline Tennis Club**. Choose a time, select **6:00 P
 
 See the [iPhone screenshots and booking walkthrough](../../docs/mobile/m1/README.md).
 
+## Architecture and API configuration
+
+GoRouter owns four independent tab navigators. The venue, slot, checkout, ticket and onboarding routes retain the full-screen preview layout. Riverpod owns the shared neighbourhood, saved venues and latest sample receipt. Discovery filters and scroll state stay with the Explore branch. In-app venue URLs use fixture IDs and optional day offsets. Transient checkout and confirmation routes recover safely when opened without their in-memory inputs. [GoRouter stateful shell](https://pub.dev/documentation/go_router/latest/go_router/StatefulShellRoute-class.html)
+
+With no defines, the preview starts in fixture mode. Give the debug app an API origin to enable **Account → Connection diagnostics**, which reads the existing `/api/health` endpoint.
+
+| Environment | Example `SLOTSWAP_API_ORIGIN` |
+| --- | --- |
+| iOS simulator | `http://127.0.0.1:3478` when the isolated test web server runs on the same Mac |
+| Android emulator | `http://10.0.2.2:3478` for the emulator's host bridge |
+| Physical device | A reachable development HTTPS origin, or a trusted private LAN address for a debug build |
+
+```sh
+flutter run -d <device-id> \
+  --dart-define=SLOTSWAP_API_ORIGIN=http://127.0.0.1:3478 \
+  --dart-define=SLOTSWAP_ALLOW_LOCAL_HTTP=true
+```
+
+Use an origin without a path, query, credentials or fragment. Enable `SLOTSWAP_ALLOW_LOCAL_HTTP` only for a debug build connected over loopback, Android's host bridge, a private IPv4 LAN or a `.local` name. Release and profile require HTTPS. For authenticated writes, the configured API origin must match the server's `BETTER_AUTH_URL`. Native sign-in and signed-out routing are M3 deliverables.
+
+The Dio client allows API paths on one configured origin, sets timeouts, maps failures to typed errors and cancels requests when their owner closes. It retries one transient GET and forwards the caller's idempotency key on writes. The session interceptor stores same-origin cookies in the platform's secure storage under an origin-specific namespace. An authenticated HTTP 401 signals expiration and clears that store. Error messages and diagnostics use controlled text without HTTP bodies or cookie values. The health parser treats the existing JSON shape as contract v1. [API contract](../../MOBILE_API_CONTRACT.md)
+
 ## Verify and recapture
 
 ```sh
@@ -33,6 +55,8 @@ flutter build apk --debug
 ```
 
 The screenshot driver writes PNGs to `build/preview-screenshots` in this app. Set `SLOTSWAP_SCREENSHOTS` to choose another directory. Add `--dart-define=SLOTSWAP_RECORD_JOURNEY=true` to pace the first six screens when recording the simulator.
+
+To include the local diagnostics and native secure-storage smoke checks in the simulator drive, supply the API origin and debug HTTP defines above, plus `--dart-define=SLOTSWAP_VERIFY_CONNECTION=true`. Use the isolated test server described in the root README. [Local web verification](../../README.md#verification)
 
 ## Source and assets
 

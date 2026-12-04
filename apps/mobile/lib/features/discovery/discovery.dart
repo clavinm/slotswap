@@ -502,6 +502,7 @@ class _ExploreState extends State<ExploreScreen> {
                   child: TextField(
                     controller: searchField,
                     focusNode: searchFocus,
+                    autofocus: widget.searchRequests != 0,
                     onChanged: (_) => setState(() {}),
                     textInputAction: TextInputAction.search,
                     style: type(14),

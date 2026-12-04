@@ -12,6 +12,7 @@ enum Category {
 
 class Venue {
   const Venue({
+    required this.id,
     required this.name,
     required this.area,
     required this.category,
@@ -25,7 +26,7 @@ class Venue {
     required this.resources,
   });
 
-  final String name, area, service, description;
+  final String id, name, area, service, description;
   final Category category;
   final List<String> photos, facilities, resources;
   final int original, price;
@@ -34,6 +35,7 @@ class Venue {
 
 const venues = [
   Venue(
+    id: 'clayline-tennis',
     name: 'Clayline Tennis Club',
     area: 'Kadri',
     category: Category.courts,
@@ -47,6 +49,7 @@ const venues = [
     resources: ['Court 1', 'Court 2'],
   ),
   Venue(
+    id: 'studio-fern',
     name: 'Studio Fern',
     area: 'Bejai',
     category: Category.salons,
@@ -60,6 +63,7 @@ const venues = [
     resources: ['Stylist 1', 'Stylist 2'],
   ),
   Venue(
+    id: 'after-hours-gaming',
     name: 'After Hours Gaming',
     area: 'Kadri',
     category: Category.gaming,
@@ -73,6 +77,7 @@ const venues = [
     resources: ['Station 1', 'Station 2'],
   ),
   Venue(
+    id: 'extra-time-turf',
     name: 'Extra Time Turf',
     area: 'Bejai',
     category: Category.courts,

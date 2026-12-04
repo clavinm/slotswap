@@ -45,9 +45,6 @@ class _CheckoutState extends State<CheckoutScreen> {
                   setState(() => submitted = true);
                   final receipt = PreviewReceipt(b, methods[method].$1);
                   widget.onPaid(receipt);
-                  Navigator.of(
-                    context,
-                  ).pushReplacementNamed('/confirmation', arguments: receipt);
                 },
         ),
       ),

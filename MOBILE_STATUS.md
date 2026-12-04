@@ -3,8 +3,9 @@
 | Phase | Status |
 | --- | --- |
 | M0 — Repository and API audit | COMPLETED |
-| M1 — Design system and native preview | AWAITING_DESIGN_APPROVAL |
-| M2–M11 | NOT_STARTED |
+| M1 — Design system and native preview | COMPLETED |
+| M2 — Flutter architecture and navigation | COMPLETED |
+| M3–M11 | NOT_STARTED |
 
 ## M0 audit revalidation · 4 December 2026
 
@@ -25,7 +26,7 @@ Expanded the [API contract](MOBILE_API_CONTRACT.md) with actual payloads, respon
 
 An initial browser run used an older local production build and was stopped. The audit uses a fresh production build from `bd9224b` for browser verification.
 
-M1 still awaits visual approval. M2 is the next implementation phase after approval.
+At the time of this audit, M1 was awaiting visual review.
 
 ## M1 design pass · 4 December 2026
 
@@ -62,4 +63,18 @@ The preview uses fictional local fixtures, simulated payment actions and a clear
 
 The original simulator run reviewed the six priority screens after correcting header overflows surfaced by the responsive tests.
 
-The next phase is M2 after visual approval. Live data, account sessions and redeemable tickets are later milestones. Approved layouts can then be used as the basis for golden tests.
+## M2 architecture and navigation · 4 December 2026
+
+The user requested M2 after the M1 design review, authorizing progression from the delivered preview. M2 keeps the six priority screens and separates presentation, navigation, fixture state and transport. GoRouter provides four independent tab stacks and full-screen venue, slot, checkout, confirmation, ticket and onboarding routes. Riverpod owns shared preview state. Route recovery handles unknown venues and missing transient checkout or ticket inputs.
+
+The client foundation includes an optional API origin, platform-scoped secure cookie storage, HTTP timeouts, cancellation, typed errors, a single retry for eligible GET failures, 401 session-expiry signaling and explicit idempotency keys on writes. Account diagnostics exercises the versioned health parser through the existing Next.js endpoint. Changes are limited to mobile code, platform settings, dependencies, tests, documentation and simulator evidence. Native sign-in and live marketplace integration are later phases. [Mobile setup](apps/mobile/README.md#architecture-and-api-configuration)
+
+| Check | Actual result |
+| --- | --- |
+| Flutter setup and analysis | Resolved dependencies with Flutter 3.50.1 and Dart 3.14.0. Formatting checked 22 Dart files. `flutter analyze` passed without issues. |
+| Flutter tests | All 16 passed. Coverage includes search focus, independent tab state, system Back, deep-route recovery, the sample booking flow at three sizes, cookie isolation and expiry, cancellation, retry limits and payload validation. The initial search-focus regression on a lazily opened Explore tab was corrected and retested. |
+| iPhone 17 Pro simulator | The preview journey passed on iOS 26.5, including sample-ticket reopening, a real `/api/health` request and a native secure-storage fixture write/read/delete round trip. Reviewed 16 captures. |
+| Android 15 emulator | Built and installed the arm64 debug APK. Connection diagnostics showed live PostgreSQL and Redis connectivity from the emulator. System Back returned from diagnostics to Account and then to Home. |
+| Backend regression suite | All 41 tests passed on the dedicated local PostgreSQL and Redis test services in local payment simulation mode. |
+
+Native device checks used simulators and the isolated local API. M3 starts with actual Better Auth session restoration and sign-in. [M2 screenshots](docs/mobile/m2/README.md)

@@ -1,5 +1,5 @@
 name: slotswap_mobile
-description: SlotSwap customer application and M1 design preview.
+description: SlotSwap customer application and native design preview.
 publish_to: none
 version: 0.1.0+1
 
@@ -8,8 +8,13 @@ environment:
   flutter: ">=3.50.1"
 
 dependencies:
+  cookie_jar: ^4.0.9
+  dio: ^5.11.1
   flutter:
     sdk: flutter
+  flutter_riverpod: ^3.5.0
+  flutter_secure_storage: ^11.2.0
+  go_router: ^18.1.5
   intl: ^0.20.2
   material_ui: ^1.11.1
 
