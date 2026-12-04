@@ -202,7 +202,10 @@ export function Frame({ children }: { children: ReactNode }) {
               Explore
             </Link>
             <Link href="/#categories">Categories</Link>
-            <Link href="/workspace/customer?section=partner#partner">
+            <Link
+              className="partner-nav-link"
+              href="/workspace/customer?section=partner#partner"
+            >
               Become a partner
             </Link>
           </nav>

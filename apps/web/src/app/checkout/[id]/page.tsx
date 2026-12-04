@@ -133,7 +133,7 @@ export default async function Checkout({
             {b.slot.resource.name}
           </p>
           <a
-            className="underline"
+            className="action-link"
             href={
               "https://www.google.com/maps/dir/?api=1&destination=" +
               branch.latitude +
@@ -238,7 +238,7 @@ export default async function Checkout({
               {p.status === "FAILED" && (
                 <p>
                   Your reservation was released.{" "}
-                  <Link href="/marketplace" className="underline">
+                  <Link href="/marketplace" className="action-link">
                     Find another appointment
                   </Link>
                 </p>

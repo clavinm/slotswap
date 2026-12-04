@@ -47,14 +47,16 @@ export async function WorkspaceHome({
       }
     >
       <LiveUpdates scope={role === "customer" ? "feed" : "personal"} />
-      <Link href="/marketplace">Explore appointments</Link>
+      <Link href="/marketplace" className="back-to-market">
+        Explore appointments
+      </Link>
       <p className="context">
         {current.label} · {user.name}
       </p>
       <h1>{current.title}</h1>
       {user.role === "OWNER" && (
         <Link
-          className="underline"
+          className="action-link"
           href={personal ? "/workspace/owner" : "/workspace/customer"}
         >
           {personal ? "Your businesses" : "My personal bookings"}
@@ -108,7 +110,7 @@ export async function WorkspaceHome({
               <li key={row.id} className="desk-row account-row">
                 {role === "owner" ? (
                   <Link
-                    className="underline"
+                    className="action-link"
                     href={"/workspace/owner/" + row.id}
                   >
                     {row.text}
@@ -133,7 +135,7 @@ export async function WorkspaceHome({
                   </>
                 )}
                 {role === "customer" && (
-                  <Link className="underline" href={"/checkout/" + row.id}>
+                  <Link className="action-link" href={"/checkout/" + row.id}>
                     Checkout and ticket
                   </Link>
                 )}
@@ -153,7 +155,9 @@ export async function WorkspaceHome({
             {role === "customer" && (
               <>
                 {" "}
-                <Link href="/marketplace">Explore appointments</Link>
+                <Link href="/marketplace" className="back-to-market">
+                  Explore appointments
+                </Link>
               </>
             )}
           </p>

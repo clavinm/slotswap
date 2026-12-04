@@ -250,7 +250,7 @@ h2,
   overflow-wrap: anywhere;
 }
 .feature strong a:hover {
-  text-decoration: underline;
+  color: var(--primary);
 }
 .pricing {
   padding: 0.55rem 1rem;

@@ -1,6 +1,6 @@
 import { BranchMap } from "@/features/marketplace/map";
 import { Photo } from "@/features/marketplace/photos";
-import { Star, MapPin, Clock3 } from "lucide-react";
+import { ArrowLeft, Star, MapPin, Clock3 } from "lucide-react";
 import { Prisma } from "@prisma/client";
 import { LiveUpdates } from "@/components/live-updates";
 import Link from "next/link";
@@ -165,8 +165,8 @@ export default async function Listing({
   return (
     <main id="main" tabIndex={-1} className="wrap market listing">
       <LiveUpdates scope={user ? "feed" : "marketplace"} />
-      <Link className="market-text" href="/marketplace">
-        ← All appointments
+      <Link className="back-to-market" href="/marketplace">
+        <ArrowLeft size={16} aria-hidden />← All appointments
       </Link>
       <div className="market-title">
         <h1>{business.name}</h1>
@@ -210,11 +210,13 @@ export default async function Listing({
               </h2>
               <p>{branch.services.map((s) => s.name).join(" · ")}</p>
               {reviews.length > 0 && (
-                <a href="#reviews">
+                <a className="action-link muted-action" href="#reviews">
                   <Star size={16} /> Read customer reviews
                 </a>
               )}
-              <a href="#slots">Choose a time ↓</a>
+              <a href="#slots" className="action-link">
+                Choose a time <span aria-hidden>↓</span>
+              </a>
             </div>
           </div>
           <div className="listing-columns">

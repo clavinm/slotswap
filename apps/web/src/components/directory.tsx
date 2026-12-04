@@ -74,7 +74,7 @@ export function Directory({ names }: { names: string[] }) {
           <Input
             type="search"
             value={query}
-            placeholder="Find a category"
+            placeholder="Search"
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>

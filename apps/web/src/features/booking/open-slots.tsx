@@ -44,7 +44,7 @@ export async function OpenSlots() {
       ) : (
         <p>No upcoming slots available.</p>
       )}
-      <Link className="underline" href="/marketplace">
+      <Link className="action-link" href="/marketplace">
         Browse all appointments
       </Link>
     </Card>

@@ -91,7 +91,9 @@ export function DealCard({
           </strong>{" "}
           {o.original > o.price && <s>{money(o.original)}</s>}
         </span>
-        <ArrowUpRight aria-hidden size={17} />
+        <span className="offer-open" aria-hidden>
+          <ArrowUpRight size={17} />
+        </span>
       </div>
       {o.nextPriceAt && <Countdown pricing cutoff={o.nextPriceAt} />}
       {o.cutoffAt && <Countdown cutoff={o.cutoffAt} />}

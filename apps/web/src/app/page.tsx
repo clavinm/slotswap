@@ -52,32 +52,17 @@ export default async function Home() {
             <MapPin size={14} />
             Mangaluru, Karnataka
           </span>
-          <h1>
-            Last-minute plans.
-            <br />
-            <em>First-class deals.</em>
-          </h1>
+          <h1>Make the most of an open slot.</h1>
           <p>
             Courts, salon appointments and gaming sessions that just opened up
             near you.
           </p>
-          <div className="hero-links">
-            <Link className="hero-action" href="/marketplace">
-              Explore deals <ArrowRight size={17} />
-            </Link>
-            <Link
-              className="partner-link"
-              href="/workspace/customer?section=partner#partner"
-            >
-              Become a partner <ArrowUpRight size={15} />
-            </Link>
-          </div>
           <form className="hero-search" action="/marketplace">
             <Search size={17} />
             <input
               name="q"
               aria-label="Search local experiences"
-              placeholder="Search experiences"
+              placeholder="Find a slot"
             />
             <select aria-label="Search neighbourhood" name="location">
               {Object.keys(places).map((n) => (
@@ -85,16 +70,19 @@ export default async function Home() {
               ))}
             </select>
             <button aria-label="Search deals">
-              <ArrowRight size={16} />
+              Search <ArrowRight size={16} aria-hidden />
             </button>
           </form>
+          <Link className="hero-browse" href="/marketplace">
+            Browse all openings <ArrowRight size={16} aria-hidden />
+          </Link>
         </div>
         <figure className="feature">
           <Image
             src="/images/tennis.webp"
             fill
             priority
-            sizes="(max-width:700px) 95vw, 50vw"
+            sizes="(max-width:1440px) 94vw, 1440px"
             alt="A player serving on a sunlit clay tennis court"
           />
           {featured && (
@@ -154,16 +142,6 @@ export default async function Home() {
             List your business <ArrowUpRight size={16} />
           </Link>
         </div>
-        <ol>
-          {[
-            "Empty appointment",
-            "Deal published",
-            "Customer books",
-            "Revenue recovered",
-          ].map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-        </ol>
       </section>
       <footer className="product-footer">
         <div>

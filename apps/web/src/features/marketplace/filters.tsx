@@ -108,11 +108,13 @@ export function FilterForm({
             setMatches([]);
             setFocused(true);
           }}
-          placeholder="Search a business, service or neighbourhood"
+          placeholder="Find a venue"
           maxLength={100}
         />
       </label>
-      <Button type="submit">Search</Button>
+      <Button type="submit" className="search-submit" aria-label="Search">
+        <Search size={17} aria-hidden /> <span>Search</span>
+      </Button>
       {focused && matches.length > 0 && (
         <ul className="suggestions" aria-label="Matching appointments">
           {matches.map((m) => (
@@ -156,6 +158,7 @@ export function FilterForm({
         </label>
       </div>
       <details
+        className="advanced-filters"
         open={
           Boolean(
             f.min !== undefined ||
@@ -268,7 +271,9 @@ export function FilterForm({
         <Button type="submit" variant="outline">
           Apply filters
         </Button>
-        <Link href="/marketplace">Reset filters</Link>
+        <Link className="action-link muted-action" href="/marketplace">
+          Reset filters
+        </Link>
       </div>
     </>
   );

@@ -3,7 +3,7 @@ import {
   CategoryRail,
   FilterChips,
 } from "@/features/marketplace/category-rail";
-import { CalendarSearch } from "lucide-react";
+import { CalendarSearch, Heart, List, MapPin } from "lucide-react";
 import { headers } from "next/headers";
 import { viewer } from "@/server/auth";
 import { LiveUpdates } from "@/components/live-updates";
@@ -33,7 +33,9 @@ export default async function Page({
         <p role="alert">
           Choose a valid date, price range and search location.
         </p>
-        <Link href="/marketplace">Reset filters</Link>
+        <Link href="/marketplace" className="action-link">
+          Reset filters
+        </Link>
       </main>
     );
   const f = input.data;
@@ -51,7 +53,11 @@ export default async function Page({
       <LiveUpdates scope={user ? "feed" : "marketplace"} />
       <div className="market-title">
         <h1>Explore appointments</h1>
-        <Link href="/workspace/customer?section=saved#saved">
+        <Link
+          href="/workspace/customer?section=saved#saved"
+          className="action-link"
+        >
+          <Heart size={17} aria-hidden />
           Saved businesses
         </Link>
       </div>
@@ -73,6 +79,11 @@ export default async function Page({
               aria-current={f.view === view ? "page" : undefined}
               href={marketHref(f, { view, page: results.page })}
             >
+              {view === "map" ? (
+                <MapPin size={16} aria-hidden />
+              ) : (
+                <List size={16} aria-hidden />
+              )}
               {view === "map" ? "Map" : "List"}
             </Link>
           ))}
@@ -97,7 +108,9 @@ export default async function Page({
           <CalendarSearch aria-hidden />
           <h3>No openings match these filters</h3>
           <p>Try another date or widen your search radius.</p>
-          <Link href="/marketplace">Show all appointments</Link>
+          <Link href="/marketplace" className="action-link">
+            Show all appointments
+          </Link>
         </div>
       )}
       <Pager {...results} href={(page) => marketHref(f, { page })} />

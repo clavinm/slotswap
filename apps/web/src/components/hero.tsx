@@ -9,7 +9,7 @@ export function Hero({ children }: { children: ReactNode }) {
     const motion = gsap.matchMedia();
     motion.add("(prefers-reduced-motion: no-preference)", () => {
       const elements = section.current?.querySelectorAll(
-        ".intro h1, .intro p, .hero-links, .feature img, figcaption",
+        ".intro h1, .intro p, .hero-search, .hero-browse, figcaption",
       );
       if (elements?.length)
         gsap.from(elements, {

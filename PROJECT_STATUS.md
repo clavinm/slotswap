@@ -491,3 +491,11 @@ Early verification found mobile header overflow, a filter form layout shift and 
 | Two separate 100-request reservation races | Each returned one success and 99 HTTP 409 conflicts. Each left one persisted hold. |
 
 The isolated verification services were stopped after the run. Phase 12 is next.
+
+### Follow-up visual refresh
+
+Replaced inherited underlines on standalone controls across discovery, listings, checkout and account pages. Rebuilt the home search around the court photograph, compacted marketplace filters, and gave active navigation and deal actions visible states. Tablet navigation keeps the partner entry on the landing page so the header fits.
+
+Chrome passed all 16 layout and link checks across the home and marketplace at 320, 390, 768 and 1440 pixels in both themes. Eight axe scans reported zero violations. At 320 pixels, the home search submitted both the keyword and neighbourhood, and Escape returned focus to the marketplace filter trigger.
+
+The production build, formatting, lint and TypeScript checks passed. Vitest passed all 41 tests in 15.85 seconds. Playwright passed all 40 tests in Chrome in 1.3 minutes. Each 100-request booking race persisted exactly one hold. The isolated test services stopped after the run.

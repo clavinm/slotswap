@@ -9,7 +9,7 @@ async function fits(page: Page) {
   );
 }
 
-for (const width of [360, 768, 1440]) {
+for (const width of [320, 768, 1440]) {
   for (const theme of ["light", "dark"] as const) {
     test(`discovery, payment and owner operations at ${width}px in ${theme} mode`, async ({
       page,
@@ -35,7 +35,7 @@ for (const width of [360, 768, 1440]) {
       await expect(page.locator("html")).toHaveClass(new RegExp(theme));
       await fits(page);
       const nav = page.getByRole("navigation", {
-        name: width === 360 ? "Mobile" : "Primary",
+        name: width < 701 ? "Mobile" : "Primary",
         exact: true,
       });
       await nav.getByRole("link", { name: "Explore" }).click();
@@ -53,13 +53,19 @@ for (const width of [360, 768, 1440]) {
       await search.press("Enter");
       const card = page.locator('[data-slot-id="' + slot.id + '"]');
       await expect(card).toBeVisible();
+      const viewSlot = card.getByRole("link", { name: /View slot/ });
+      await expect(viewSlot).toHaveCSS("text-decoration-line", "none");
+      await viewSlot.focus();
+      await expect(viewSlot).toHaveCSS("outline-style", "solid");
       await fits(page);
-      await card.getByRole("link", { name: /View slot/ }).click();
+      await viewSlot.click();
       await fits(page);
       await page
         .getByRole("button", { name: "Reserve this appointment" })
         .click();
-      await page.getByRole("link", { name: "Checkout and ticket" }).click();
+      const ticket = page.getByRole("link", { name: "Checkout and ticket" });
+      await expect(ticket).toHaveCSS("text-decoration-line", "none");
+      await ticket.click();
       const steps = page.getByRole("list", { name: "Booking progress" });
       await expect(steps.locator('[aria-current="step"]')).toContainText(
         "Payment",

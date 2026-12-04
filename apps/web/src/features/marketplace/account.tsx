@@ -102,7 +102,7 @@ export async function CustomerAccount({
           <ul>
             {saved.map(({ business: b }) => (
               <li className="desk-row" key={b.id}>
-                <Link className="underline" href={"/marketplace/" + b.id}>
+                <Link className="action-link" href={"/marketplace/" + b.id}>
                   {b.name}
                 </Link>
                 <SaveBusiness id={b.id} saved />
@@ -112,7 +112,7 @@ export async function CustomerAccount({
         ) : (
           <p>
             No saved businesses yet.{" "}
-            <Link className="underline" href="/marketplace">
+            <Link className="action-link" href="/marketplace">
               Explore appointments
             </Link>
           </p>
@@ -154,7 +154,7 @@ export async function CustomerAccount({
               <li className="desk-row" key={n.id}>
                 <div>
                   {n.href ? (
-                    <Link className="underline" href={n.href}>
+                    <Link className="action-link" href={n.href}>
                       {n.message}
                     </Link>
                   ) : (

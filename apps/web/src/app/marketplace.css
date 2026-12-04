@@ -36,14 +36,6 @@
   font-size: 1.1rem;
   font-weight: 700;
 }
-.market a:not(.market-cta),
-.branch-tabs a,
-.home-guide a,
-.market-pager a {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  text-decoration-thickness: 1px;
-}
 .market a:hover,
 .market-text:hover,
 .home-guide a:hover {
@@ -108,7 +100,6 @@
 .market-text {
   display: inline-flex;
   gap: 0.4rem;
-  text-decoration: underline;
 }
 .market-resultbar {
   margin: 1.6rem 0 1rem;
@@ -123,7 +114,6 @@
 .market-resultbar nav a {
   padding: 0.3rem 0.9rem;
   border-radius: 1rem;
-  text-decoration: none !important;
 }
 .market-resultbar nav a[aria-current="page"] {
   background: var(--card);
@@ -169,9 +159,6 @@
   font-size: 1.85rem;
   margin: 0.65rem 0 0.15rem;
   line-height: 1.1;
-}
-.offer-card h3 a {
-  text-decoration: none !important;
 }
 .offer-card p,
 .offer-expiry,
@@ -304,7 +291,6 @@
 .hero-secondary {
   display: inline-flex;
   color: white;
-  text-decoration: underline;
   font-size: 0.9rem;
   margin: 0;
   gap: 0.3rem;
@@ -379,9 +365,6 @@
   border-radius: 0.75rem;
   box-shadow: 0 4px 16px #0002;
 }
-.live-notice a {
-  text-decoration: underline;
-}
 .live-notice button {
   padding: 0.25rem;
 }
@@ -396,8 +379,6 @@
 }
 .report-nav a {
   color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .report-nav [aria-current="page"] {
   font-weight: 700;
