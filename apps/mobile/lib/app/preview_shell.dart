@@ -273,10 +273,17 @@ class AccountBranch extends ConsumerWidget {
             const SizedBox(height: 12),
             Text('Saved this session', style: type(19, weight: 800)),
             const SizedBox(height: 8),
-            for (final offer in marketSaved.values)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: MarketOfferCard(offer, size: MarketCardSize.compact),
+            for (final venue in marketSaved.values)
+              ListTile(
+                title: Text(venue.name),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push(
+                  liveVenueLocation(
+                    venue.id,
+                    branch: venue.branch,
+                    slot: venue.slot,
+                  ),
+                ),
               ),
           ],
           if (!live && saved.isNotEmpty) ...[

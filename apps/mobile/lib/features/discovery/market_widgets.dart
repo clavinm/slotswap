@@ -1,11 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/config/api_config.dart';
 import '../../core/networking/api_failure.dart';
 import '../../shared/design.dart';
 import 'marketplace.dart';
+
+List<String> marketCategoryPhotos(String category, [String? identity]) {
+  final photos = switch (category) {
+    'Sports courts' => ['football', 'tennis', 'clay-court'],
+    'Salons' => ['salon-cut', 'salon-wash'],
+    'Gaming centres' => ['gaming-desk', 'gaming-keys'],
+    _ => const <String>[],
+  };
+  if (identity == null || photos.isEmpty) return photos;
+  final start =
+      identity.codeUnits.fold(0, (sum, unit) => sum + unit) % photos.length;
+  return [...photos.skip(start), ...photos.take(start)];
+}
 
 class MarketImage extends StatelessWidget {
   const MarketImage(this.category, {super.key, this.uri, this.identity});
@@ -15,16 +28,7 @@ class MarketImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final alternatives = switch (category) {
-      'Sports courts' => ['football', 'tennis', 'clay-court'],
-      'Salons' => ['salon-cut', 'salon-wash'],
-      'Gaming centres' => ['gaming-desk', 'gaming-keys'],
-      _ => const <String>[],
-    };
-    final asset = identity != null && alternatives.isNotEmpty
-        ? alternatives[identity!.codeUnits.fold(0, (sum, unit) => sum + unit) %
-              alternatives.length]
-        : alternatives.firstOrNull;
+    final asset = marketCategoryPhotos(category, identity).firstOrNull;
     final fallback = asset == null
         ? ColoredBox(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -49,7 +53,7 @@ class MarketImage extends StatelessWidget {
 
 enum MarketCardSize { standard, grid, compact }
 
-class MarketOfferCard extends ConsumerWidget {
+class MarketOfferCard extends ConsumerStatefulWidget {
   const MarketOfferCard(
     this.offer, {
     super.key,
@@ -59,7 +63,32 @@ class MarketOfferCard extends ConsumerWidget {
   final MarketCardSize size;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MarketOfferCard> createState() => _MarketOfferCardState();
+}
+
+typedef MarketVenueEntry = ({MarketOffer offer, Object heroTag});
+
+String liveVenueLocation(
+  String id, {
+  String? branch,
+  String? slot,
+  String? date,
+}) => Uri(
+  pathSegments: ['', 'venues', id],
+  queryParameters: {
+    if (branch != null) 'branch': branch,
+    if (slot != null) 'slot': slot,
+    if (date != null) 'date': date,
+  },
+).toString();
+
+class _MarketOfferCardState extends ConsumerState<MarketOfferCard> {
+  final Object _heroTag = Object();
+  MarketOffer get offer => widget.offer;
+  MarketCardSize get size => widget.size;
+
+  @override
+  Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final saved = ref.watch(
       marketSavedProvider.select(
@@ -73,10 +102,13 @@ class MarketOfferCard extends ConsumerWidget {
     final artwork = Stack(
       fit: StackFit.expand,
       children: [
-        MarketImage(
-          offer.category,
-          uri: offer.image,
-          identity: offer.businessId,
+        Hero(
+          tag: _heroTag,
+          child: MarketImage(
+            offer.category,
+            uri: offer.image,
+            identity: offer.businessId,
+          ),
         ),
         if (!compact && offer.discount > 0)
           Positioned(
@@ -155,7 +187,14 @@ class MarketOfferCard extends ConsumerWidget {
       child: Stack(
         children: [
           InkWell(
-            onTap: () => showMarketOffer(context, ref, offer),
+            onTap: () => context.push(
+              liveVenueLocation(
+                offer.businessId,
+                branch: offer.branchId,
+                slot: offer.id,
+              ),
+              extra: (offer: offer, heroTag: _heroTag),
+            ),
             child: compact
                 ? Row(
                     children: [
@@ -186,8 +225,12 @@ class MarketOfferCard extends ConsumerWidget {
                 backgroundColor: colors.surface,
                 foregroundColor: colors.primary,
               ),
-              onPressed: () =>
-                  ref.read(marketSavedProvider.notifier).toggle(offer),
+              onPressed: () => ref.read(marketSavedProvider.notifier).toggle((
+                id: offer.businessId,
+                name: offer.business,
+                branch: offer.branchId,
+                slot: offer.id,
+              )),
             ),
           ),
         ],
@@ -237,60 +280,6 @@ Future<void> openMarketLink(
       const SnackBar(content: Text('Could not open SlotSwap in your browser.')),
     );
   }
-}
-
-void showMarketOffer(BuildContext context, WidgetRef ref, MarketOffer offer) {
-  final origin = ref.read(apiConfigProvider).origin;
-  if (origin == null) return;
-  showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    useSafeArea: true,
-    isScrollControlled: true,
-    builder: (sheetContext) => SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: SizedBox(
-                height: 140,
-                child: MarketImage(
-                  offer.category,
-                  uri: offer.image,
-                  identity: offer.businessId,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(offer.business, style: type(25, weight: 800)),
-            const SizedBox(height: 6),
-            Text('${offer.service} · ${offer.resource}'),
-            Text(marketAppointment(offer.startsAt, offer.timezone)),
-            if (offer.rating case final rating?)
-              Text('Rated ${rating.toStringAsFixed(1)} out of 5'),
-            const SizedBox(height: 12),
-            MarketPrice(offer),
-            if (offer.cutoffAt case final cutoff?)
-              Text('Book by ${marketAppointment(cutoff, offer.timezone)}'),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: PrimaryAction(
-                'View on SlotSwap web',
-                icon: Icons.open_in_new_rounded,
-                onPressed: () =>
-                    openMarketLink(sheetContext, ref, offer.detailUri(origin)),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class MarketStatus extends StatelessWidget {

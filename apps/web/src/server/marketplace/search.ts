@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { database } from "@slotswap/database";
 import { centre, type Filters } from "@/features/marketplace/query";
+import { eligibleDeal, publicSlot, quoteColumns } from "./public-inventory";
 type Row = {
   id: string;
   branchId: string;
@@ -43,10 +44,7 @@ export async function search(
   size = 9,
 ) {
   const [lat, lng] = centre(f);
-  const where = [
-    Prisma.sql`s.status='AVAILABLE' AND s."retiredAt" IS NULL AND s."startsAt">CURRENT_TIMESTAMP
-    AND b.status='APPROVED' AND b."archivedAt" IS NULL AND r."archivedAt" IS NULL AND v."archivedAt" IS NULL`,
-  ];
+  const where = [Prisma.sql`s.status='AVAILABLE' AND ${publicSlot}`];
   if (scope.branchId) where.push(Prisma.sql`br.id=${scope.branchId}::uuid`);
   if (scope.resourceId) where.push(Prisma.sql`r.id=${scope.resourceId}::uuid`);
   if (scope.slotId) where.push(Prisma.sql`s.id=${scope.slotId}::uuid`);
@@ -83,23 +81,12 @@ export async function search(
   const query = Prisma.sql`WITH offers AS (
     SELECT s.id,s."startsAt",b.id AS "businessId",br.id AS "branchId",b.name AS business,br.name AS branch,
       br.locality,br.timezone,br.latitude,br.longitude,v.name AS service,r.name AS resource,r.capacity,
-      c.name AS category,v."durationMinutes" AS duration,r."imageUrls"[1] AS image,d.id AS "dealId",d."cutoffAt",
-      CASE WHEN d.managed AND d."fixedPricePaise" IS NULL AND b."dynamicPricing" THEN
-        (SELECT min(s."startsAt"-make_interval(mins=>p."minutesBefore")) FROM "PricingRule" p
-        WHERE p."businessId"=b.id AND s."startsAt"-make_interval(mins=>p."minutesBefore")>CURRENT_TIMESTAMP
-        AND s."startsAt"-make_interval(mins=>p."minutesBefore")<d."cutoffAt") END AS "nextPriceAt",
-      COALESCE(d."pricePaise",r."pricePaise",v."pricePaise") AS price,
-      COALESCE(d."originalPaise",r."pricePaise",v."pricePaise") AS original,
-      COALESCE(floor(100.0*(d."originalPaise"-d."pricePaise")/NULLIF(d."originalPaise",0)),0)::int AS discount,
+      c.name AS category,v."durationMinutes" AS duration,r."imageUrls"[1] AS image,${quoteColumns},
       12742*asin(sqrt(least(1.0,power(sin(radians(br.latitude-${lat}::float8)/2),2)
         +cos(radians(${lat}::float8))*cos(radians(br.latitude))*power(sin(radians(br.longitude-${lng}::float8)/2),2)))) AS distance
     FROM "Slot" s JOIN "BusinessBranch" br ON br.id=s."branchId" JOIN "Business" b ON b.id=br."businessId"
     JOIN "Service" v ON v.id=s."serviceId" JOIN "Resource" r ON r.id=s."resourceId" JOIN "Category" c ON c.id=v."categoryId"
-    LEFT JOIN LATERAL (SELECT * FROM (SELECT deal.id,deal.managed,deal."fixedPricePaise",deal."cutoffAt",
-      CASE WHEN deal.managed THEN slotswap_quote(b.id,base.original,deal."fixedPricePaise",s."startsAt",CURRENT_TIMESTAMP) ELSE deal."pricePaise" END AS "pricePaise",
-      base.original AS "originalPaise"
-      FROM "Deal" deal CROSS JOIN LATERAL (SELECT CASE WHEN deal.managed THEN least(deal."originalPaise",coalesce(r."pricePaise",v."pricePaise")) ELSE deal."originalPaise" END AS original) base
-      WHERE deal."slotId"=s.id AND deal.status='ACTIVE' AND deal."cutoffAt">CURRENT_TIMESTAMP ${recovered} ) priced WHERE priced."pricePaise" IS NOT NULL AND (priced."fixedPricePaise" IS NULL OR priced."fixedPricePaise"=priced."pricePaise") ORDER BY priced."pricePaise",priced.id LIMIT 1) d ON TRUE
+    ${eligibleDeal(recovered)}
     WHERE ${Prisma.join(where, " AND ")}
   ) SELECT * FROM offers WHERE ${Prisma.join(gates, " AND ")}`;
   const db = database();

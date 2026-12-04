@@ -83,11 +83,11 @@ void main() {
     final cobalt = find.text('Cobalt Sports courts');
     expect(cobalt, findsWidgets);
     await capture('04-grid');
-    await tap(cobalt.first);
-    expect(find.text('View on SlotSwap web'), findsOneWidget);
-    await capture('05-opening');
-    Navigator.pop(tester.element(find.text('View on SlotSwap web')));
+    await tester.tap(cobalt.first.hitTestable());
     await tester.pumpAndSettle();
+    expect(find.text('Choose a time'), findsOneWidget);
+    await capture('05-opening');
+    await tap(find.byTooltip('Back'));
 
     await tap(find.byTooltip('Clear search'));
     // The native keyboard connection can be recreated when a sheet closes.

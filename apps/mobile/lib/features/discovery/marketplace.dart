@@ -276,18 +276,25 @@ final marketFirstPageProvider = FutureProvider.autoDispose
       return ref.watch(marketRepositoryProvider).search(query, 1, cancel);
     }, retry: (_, _) => null);
 
+typedef SavedMarketVenue = ({
+  String id,
+  String name,
+  String branch,
+  String? slot,
+});
+
 final marketSavedProvider =
-    NotifierProvider<MarketSaved, Map<String, MarketOffer>>(MarketSaved.new);
+    NotifierProvider<MarketSaved, Map<String, SavedMarketVenue>>(
+      MarketSaved.new,
+    );
 
-class MarketSaved extends Notifier<Map<String, MarketOffer>> {
+class MarketSaved extends Notifier<Map<String, SavedMarketVenue>> {
   @override
-  Map<String, MarketOffer> build() => const {};
+  Map<String, SavedMarketVenue> build() => const {};
 
-  void toggle(MarketOffer offer) {
+  void toggle(SavedMarketVenue venue) {
     final updated = {...state};
-    if (updated.remove(offer.businessId) == null) {
-      updated[offer.businessId] = offer;
-    }
+    if (updated.remove(venue.id) == null) updated[venue.id] = venue;
     state = Map.unmodifiable(updated);
   }
 }

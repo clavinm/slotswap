@@ -1,6 +1,6 @@
 # SlotSwap mobile
 
-This is the native SlotSwap app for Android and iOS. With an API origin, Home and Explore read the live public catalogue. Live listings open their matching venue, branch and time on SlotSwap web. Launching without an origin runs the fictional design preview, including sample checkout and tickets.
+This is the native SlotSwap app for Android and iOS. With an API origin, Home and Explore read the live public catalogue and open native venue details and time selection. The picker rechecks the selected time and price before handing off to SlotSwap web for reservation. Launching without an origin runs the fictional design preview, including sample checkout and tickets.
 
 ## Run the preview
 
@@ -67,6 +67,8 @@ To include local diagnostics and the native secure-storage smoke check in the fi
 For the native M3 authentication journey, use `--target=integration_test/auth_journey_test.dart` with the isolated server and matching API origin. The journey creates a fictional account, recreates the Flutter app with a fresh provider scope to check secure-cookie restoration, tests an incorrect password, and confirms sign-out. Use device-specific debug configuration from the table above. [M3 simulator screenshots](../../docs/mobile/m3/README.md)
 
 For the live discovery journey, seed the isolated server and use `--target=integration_test/marketplace_journey_test.dart` with the API origin and local HTTP flags for your device. The journey checks public Home and Explore, paging, filters, grid mode, the venue handoff and the empty-results state. [M4 simulator screenshots](../../docs/mobile/m4/README.md)
+
+For the native venue journey, run `node --env-file=.env.test --import tsx tests/support/seed-native-venue.ts` from the repository root after the regular test seed. Then use `--target=integration_test/venue_journey_test.dart` with the isolated API origin and debug HTTP flags. Add `--dart-define=SLOTSWAP_TEST_LIVE_VENUE=true` on one device to place and release a fictional hold through the loopback test server while the native picker is open. The native share button uses the platform share sheet. [M5 simulator screenshots](../../docs/mobile/m5/README.md) · [Share Plus setup](https://pub.dev/packages/share_plus/versions/13.3.1)
 
 ## Source and assets
 

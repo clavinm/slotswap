@@ -7,7 +7,8 @@
 | M2 — Flutter architecture and navigation | COMPLETED |
 | M3 — Authentication and onboarding | COMPLETED |
 | M4 — Home and marketplace | COMPLETED |
-| M5–M11 | NOT_STARTED |
+| M5 — Venue details and slot selection | COMPLETED |
+| M6–M11 | NOT_STARTED |
 
 ## M0 audit revalidation · 4 December 2026
 
@@ -114,3 +115,20 @@ The existing marketplace query supplies prices, cutoffs and eligibility. M4 adds
 | Android 15 emulator and iPhone 17 Pro simulator | Both passed a native journey against a fresh local database seeded with fictional listings. Each checked Home, server-side search and sorting, a second results page, list and grid modes, the opening summary, and the empty state followed by reset. Reviewed six captures from each platform. [Simulator screenshots](docs/mobile/m4/README.md) |
 
 Native venue availability belongs to M5. The app links notifications and Slot Alerts to the customer workspace until those screens are implemented in M7. All verification used local infrastructure and simulated payments.
+
+## M5 venue details and slot selection · 4 December 2026
+
+Verified the M0–M4 records and inspected the web venue, inventory, cancellation and event paths at baseline `0da538a`. Live marketplace cards now open native venue pages with a swipeable gallery, branch choices, completed-booking reviews, service and facility information, hours, cancellation terms, directions, favourites and sharing. The native time picker includes a date strip and calendar, service and resource filters, three dayparts, public availability states and a sticky quote summary.
+
+The two new public reads expose approved venues and a 45-day availability window, with up to 48 slots per page. The web marketplace and native availability reuse the same SQL for eligible quotes. The picker responds to public availability signals and rechecks the current price and slot before browser handoff. The web flow continues to own reservations and checkout until M6. The database schema, authenticated write paths, payment simulator and worker are preserved. [API contract](MOBILE_API_CONTRACT.md)
+
+| Check | Actual result |
+| --- | --- |
+| Flutter formatting, analyzer and tests | Checked 45 Dart files. All 31 unit and widget tests passed. New coverage includes scoped venue routing, malformed quotes, public SSE parsing, invalidating a held selection, quote-change reconfirmation, date reset and the exact web handoff. |
+| Web production build and static checks | Next.js production build, ESLint, TypeScript checks and changed-file Prettier checks passed. |
+| Backend domain regression | All 41 Vitest tests passed on the isolated local PostgreSQL and Redis services. |
+| Chrome and API regression | All 45 Playwright tests passed, including public venue scope, retired inventory exclusion, quote parity, local-midnight and pagination boundaries, existing live updates and both 100-request reservation races. |
+| iPhone 17 Pro simulator, iOS 26.5 | Passed the live venue and time-selection journey. Reviewed seven captures covering the gallery, available and unavailable states, resource filtering, selection, the calendar, and the empty branch. [iPhone captures](docs/mobile/m5/ios-venue.jpg) |
+| Android 15 emulator | Passed the same native journey. A second customer placed a real hold through the isolated server, and the open picker changed the selected slot to Held and disabled Continue on web without a manual refresh. The test released the hold. Reviewed eight captures. [Android captures](docs/mobile/m5/android-venue.jpg) |
+
+The first native test used a query identical to the venue name, so its text finder tapped the search field. The corrected test opens the actual result. A retired-slot fixture also needed to satisfy the existing database rule that retired inventory is blocked. The reruns passed. [Screenshot gallery](docs/mobile/m5/README.md)

@@ -11,7 +11,6 @@ import 'package:slotswap_mobile/core/config/api_config.dart';
 import 'package:slotswap_mobile/core/networking/api_client.dart';
 import 'package:slotswap_mobile/core/networking/api_failure.dart';
 import 'package:slotswap_mobile/core/storage/setup_preferences.dart';
-import 'package:slotswap_mobile/features/discovery/market_widgets.dart';
 import 'package:slotswap_mobile/features/discovery/marketplace.dart';
 
 import 'support/preview.dart';
@@ -95,19 +94,16 @@ ApiClient _client(_MarketAdapter adapter) {
   return client;
 }
 
-Widget _app(ApiClient client, {Future<bool> Function(Uri)? launch}) =>
-    ProviderScope(
-      overrides: [
-        setupStoreProvider.overrideWithValue(MemorySetupStore()),
-        apiConfigProvider.overrideWithValue(
-          ApiConfig.fromValue(_origin.toString()),
-        ),
-        apiClientProvider.overrideWithValue(client),
-        if (launch != null)
-          marketLinkLauncherProvider.overrideWithValue(launch),
-      ],
-      child: const SlotSwapPreview(),
-    );
+Widget _app(ApiClient client) => ProviderScope(
+  overrides: [
+    setupStoreProvider.overrideWithValue(MemorySetupStore()),
+    apiConfigProvider.overrideWithValue(
+      ApiConfig.fromValue(_origin.toString()),
+    ),
+    apiClientProvider.overrideWithValue(client),
+  ],
+  child: const SlotSwapPreview(),
+);
 
 void main() {
   test('query uses rupees, branch date, radius and a bounded collection', () {
@@ -199,31 +195,68 @@ void main() {
   });
 
   testWidgets(
-    'Home uses catalogue shelves and hands off the actual branch and slot',
+    'Home uses catalogue shelves and opens the actual branch and slot',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 568);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
-      Uri? opened;
+      const id = 'b6b3a214-97a1-4eb6-a38e-ff16feaf09a3';
       final adapter = _MarketAdapter((options) {
         if (options.queryParameters['collection'] == 'tonight') {
-          return _page([_offer('Tonight Arena', 'tonight')]);
+          return _page([
+            {..._offer('Tonight Arena', id), 'businessId': id, 'branchId': id},
+          ]);
+        }
+        if (options.path == '/api/marketplace/venues/$id') {
+          return _json({
+            'id': id,
+            'name': 'Tonight Arena',
+            'branch': {
+              'id': id,
+              'name': 'Terrace Test Branch',
+              'locality': 'Kadri',
+              'timezone': 'Asia/Kolkata',
+              'latitude': 12.879,
+              'longitude': 74.852,
+            },
+            'branches': [],
+            'services': [],
+            'resources': [],
+            'hours': [],
+            'holidays': [],
+            'images': [],
+            'today': '2026-12-04',
+            'lastDate': '2027-01-17',
+            'preferredDate': '2026-12-05',
+            'dates': ['2026-12-05'],
+            'rating': 5,
+            'reviewCount': 1,
+            'reviews': [
+              {'rating': 5, 'body': 'Great court.'},
+            ],
+            'cancellation': {'leadMinutes': 60, 'refundBps': 7500},
+          });
+        }
+        if (options.path == '/api/marketplace/venues/$id/availability') {
+          expect(options.queryParameters['branch'], id);
+          expect(options.queryParameters['date'], '2026-12-05');
+          return _json({
+            'date': '2026-12-05',
+            'today': '2026-12-04',
+            'lastDate': '2027-01-17',
+            'observedAt': '2026-12-04T12:00:00Z',
+            'page': 1,
+            'nextPage': null,
+            'items': [],
+          });
         }
         if (options.queryParameters['collection'] == 'recovered') {
           return _page([]);
         }
         return _page([_offer('Court venue', 'nearby')]);
       });
-      await tester.pumpWidget(
-        _app(
-          _client(adapter),
-          launch: (uri) async {
-            opened = uri;
-            return true;
-          },
-        ),
-      );
+      await tester.pumpWidget(_app(_client(adapter)));
       await tester.pumpAndSettle();
       expect(find.text('Sports courts'), findsOneWidget);
       expect(find.text('Recently cancelled slots'), findsNothing);
@@ -236,14 +269,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(venue.hitTestable());
       await tester.pumpAndSettle();
-      final view = find.text('View on SlotSwap web');
-      await tester.ensureVisible(view);
-      await tester.tap(view);
-      await tester.pumpAndSettle();
-      expect(opened?.queryParameters, {
-        'branch': 'branch-tonight',
-        'slot': 'tonight',
-      });
+      expect(find.text('Terrace Test Branch · Kadri'), findsOneWidget);
+      expect(find.text('★ 5.0 · 1 review'), findsOneWidget);
+      final details = adapter.seen.singleWhere(
+        (options) => options.path == '/api/marketplace/venues/$id',
+      );
+      expect(details.queryParameters, {'branch': id, 'slot': id});
       expect(tester.takeException(), isNull);
     },
   );

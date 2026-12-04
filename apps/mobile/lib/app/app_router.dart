@@ -4,10 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/auth_screen.dart';
 import '../features/checkout/checkout.dart';
+import '../features/discovery/market_widgets.dart';
 import '../features/location/location_picker.dart';
 import '../features/onboarding/onboarding.dart';
 import '../features/status/connection_status.dart';
 import '../features/venue/venue.dart';
+import '../features/venue/live_venue_data.dart';
+import '../features/venue/live_venue_screen.dart';
+import '../features/venue/live_slot_screen.dart';
 import '../preview/fixtures.dart';
 import '../preview/preview_state.dart';
 import '../shared/design.dart';
@@ -167,6 +171,64 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       _materialRoute(
+        path: '/venues/:id',
+        builder: (context, state) {
+          final key = _liveVenue(state);
+          if (key == null) {
+            return const _RouteUnavailable(
+              recovery: '/explore',
+              action: 'Back to Explore',
+            );
+          }
+          return LiveVenueScreen(
+            venueKey: key,
+            requestedDate: venueRouteDate(state.uri.queryParameters['date']),
+            entry: state.extra is MarketVenueEntry
+                ? state.extra as MarketVenueEntry
+                : null,
+            onBack: () => _back(context, '/explore'),
+            onBranch: (branch) => context.pushReplacement(
+              liveVenueLocation(key.id, branch: branch),
+            ),
+            onChooseTime: (venue, date, slot) {
+              final target = Uri.parse(
+                liveVenueLocation(
+                  venue.id,
+                  branch: venue.branch.id,
+                  slot: slot,
+                  date: venueDateKey(date),
+                ),
+              );
+              context.push(
+                target.replace(path: '${target.path}/times').toString(),
+              );
+            },
+          );
+        },
+        routes: [
+          _materialRoute(
+            path: 'times',
+            builder: (context, state) {
+              final key = _liveVenue(state);
+              if (key == null) {
+                return const _RouteUnavailable(
+                  recovery: '/explore',
+                  action: 'Back to Explore',
+                );
+              }
+              return LiveSlotRoute(
+                venueKey: key,
+                date: venueRouteDate(state.uri.queryParameters['date']),
+                onBack: () => _back(
+                  context,
+                  liveVenueLocation(key.id, branch: key.branch, slot: key.slot),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      _materialRoute(
         path: '/checkout',
         builder: (context, state) {
           final booking = state.extra;
@@ -240,4 +302,25 @@ class _RouteUnavailable extends StatelessWidget {
       ),
     ),
   );
+}
+
+VenueKey? _liveVenue(GoRouterState state) {
+  final id = state.pathParameters['id'];
+  final branch = state.uri.queryParameters['branch'];
+  final slot = state.uri.queryParameters['slot'];
+  if (id == null ||
+      !venueIdPattern.hasMatch(id) ||
+      (branch != null && !venueIdPattern.hasMatch(branch)) ||
+      (slot != null && !venueIdPattern.hasMatch(slot))) {
+    return null;
+  }
+  return (id: id, branch: branch, slot: slot);
+}
+
+void _back(BuildContext context, String fallback) {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.go(fallback);
+  }
 }
