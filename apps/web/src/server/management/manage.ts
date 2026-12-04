@@ -1,3 +1,4 @@
+import { cancelBooking } from "@slotswap/domain";
 import { publish, quote } from "@slotswap/domain/recovery";
 import { money } from "@/features/marketplace/query";
 import type { Command } from "@/features/business/contracts";
@@ -23,6 +24,15 @@ export async function manage(
   businessId: string,
   input: Command,
 ) {
+  if (input.action === "booking.cancel") {
+    const booking = await cancelBooking(
+      tx,
+      input.bookingId,
+      actor.id,
+      businessId,
+    );
+    return { id: booking.id, message: "Booking cancellation processed." };
+  }
   const result = await apply(tx, businessId, input);
   if (input.action === "price.preview") return result;
   if (input.action !== "deal.publish" && input.action !== "deal.withdraw")
@@ -42,7 +52,7 @@ export async function manage(
 async function apply(
   tx: Tx,
   businessId: string,
-  input: Command,
+  input: Exclude<Command, { action: "booking.cancel" }>,
 ): Promise<{ message: string; id?: string; count?: number }> {
   if (input.action === "policy.save") {
     const {

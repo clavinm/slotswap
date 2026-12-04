@@ -1,6 +1,6 @@
 # SlotSwap project status
 
-**Current milestone:** Phase 9 is COMPLETED. Phase 10 is next. Phase 6’s separate merchant-hosted Juspay verification remains pending.
+**Current milestone:** Phase 10 is COMPLETED. Phase 11 is next. Phase 6’s separate merchant-hosted Juspay verification remains pending.
 
 ## Phase 0 — Repository inspection and planning
 
@@ -390,3 +390,37 @@ Ran in a fresh source copy with generated local test credentials and empty test 
 | Repository and environment checks | `git fsck --full --no-dangling` and whitespace checks passed. Local environment files remain ignored. The isolated test services shut down after verification. |
 
 **Next milestone.** Phase 10 covers business analytics and platform administration.
+
+## Phase 10 — Analytics and admin dashboard
+
+**COMPLETED** · 2026-12-04 (Asia/Kolkata)
+
+### Prerequisite verification
+
+Reviewed the plan, status, architecture and decision log. The repository specification matched the supplied master file byte for byte. A fresh build of Phase 9 checkpoint `ec2bdd8` passed 39 integration tests and 31 browser tests against isolated local PostgreSQL and Redis. The hosted Juspay sandbox check from Phase 6 still requires a merchant account. Phase 10 used local simulated payments.
+
+### Acceptance results
+
+| Check | Observed result |
+| --- | --- |
+| Revenue and refunds | A completed ₹900 replacement booking at 10% produced ₹90 commission, ₹810 owner earnings and ₹900 recovered revenue. Across two appointment dates in IST, the owner's report showed ₹2,100 gross, ₹250 settled refunds, ₹185 retained commission and ₹1,665 earnings. A failed refund did not reduce earnings. |
+| Occupancy and scope | Two of four eligible slots were booked, giving 50% occupancy. Blocked and retired inventory were excluded. A separate tenant's ₹400 booking appeared only in the platform total. The owner received HTTP 404 for that tenant's report. |
+| Owner calendar | Browser tests switched between day and week views, combined resource and state filters, opened the customer's booking details and cancelled the selected reservation. The other business's reservation remained active. The date-range chart and daily commission statement displayed the selected day. |
+| Administration | Browser tests approved a business, suspended and reinstated a business and an account, created and renamed a category, searched the booking ledger and recorded a commission setting. An integration test changed the rate to zero and confirmed the preceding reservation retained its 10% snapshot. |
+| Disputes, audits and monitoring | A customer opened a dispute from checkout and saw the administrator's resolution after reload. The admin workspace displayed the audit event, database and cache health, and worker monitoring. Customer and owner sessions received HTTP 403 on admin reports and management actions. |
+
+During verification, the reinstatement test was changed to check the session-issuance hook directly so parallel HTTP sign-in traffic could not consume its test quota. The suspended customer’s existing browser session also lost access. A narrow-screen resize exposed overflow in the chart and service selector. Both owner and admin dashboards subsequently matched the viewport width at 360, 390 and 1280 pixels during repeated live resizes.
+
+### Clean verification run
+
+Ran the final source in a fresh directory against an empty local PostgreSQL database and isolated Redis instance with generated test credentials.
+
+| Command | Actual result |
+| --- | --- |
+| `npm ci` | Installation and Prisma client generation succeeded. npm reported zero known vulnerabilities. |
+| `npm run db:migrate` twice and `npm run db:seed` twice | Ten migrations applied. The second deployment reported no pending migrations. Both seeds completed. |
+| `npm run format:check`, `npm run lint`, `npm run typecheck` | All passed. |
+| `npm test` | 41 of 41 tests passed across eight files in 12.86 seconds. |
+| `npm run build` | Production build passed. |
+| `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` | 33 of 33 browser tests passed in 22.6 seconds. Two separate 100-request booking races each yielded one persisted hold and 99 conflicts. |
+| Local services and repository | The isolated test services stopped after the run. The development health endpoint confirmed PostgreSQL and Redis were available. Git integrity and whitespace checks passed. Local environment files remained ignored. |

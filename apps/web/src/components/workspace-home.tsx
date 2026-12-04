@@ -1,5 +1,4 @@
 import { LiveUpdates } from "@/components/live-updates";
-import { WorkerMonitor } from "@/features/business/worker-monitor";
 import { CustomerAccount } from "@/features/marketplace/account";
 import { OpenSlots } from "@/features/booking/open-slots";
 import { BookingAction } from "@/features/booking/action";
@@ -8,7 +7,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { workspaces, type Workspace } from "@/lib/workspaces";
-import { Register, Review } from "@/features/business/forms";
+import { Register } from "@/features/business/forms";
 import { SignOut } from "@/components/sign-out";
 import { viewer } from "@/server/auth";
 import { workspaceRows } from "@/server/workspace-rows";
@@ -19,7 +18,7 @@ export async function WorkspaceHome({
   page = 1,
   inboxPage = 1,
 }: {
-  role: Workspace;
+  role: Exclude<Workspace, "admin">;
   history?: "recent" | "upcoming" | "past" | "cancelled";
   page?: number;
   inboxPage?: number;
@@ -32,9 +31,7 @@ export async function WorkspaceHome({
   const rows = await workspaceRows(user, personal, history, page);
   return (
     <main id="main" className="wrap workspace">
-      {role !== "admin" && (
-        <LiveUpdates scope={role === "customer" ? "feed" : "personal"} />
-      )}
+      <LiveUpdates scope={role === "customer" ? "feed" : "personal"} />
       <Link href="/marketplace">Explore appointments</Link>
       <p className="context">
         {current.label} · {user.name}
@@ -52,14 +49,12 @@ export async function WorkspaceHome({
         <h2>
           {role === "owner"
             ? "Your businesses"
-            : role === "admin"
-              ? "Pending registrations"
-              : {
-                  recent: "Recent bookings",
-                  upcoming: "Upcoming appointments",
-                  past: "Past appointments",
-                  cancelled: "Cancelled bookings",
-                }[history]}
+            : {
+                recent: "Recent bookings",
+                upcoming: "Upcoming appointments",
+                past: "Past appointments",
+                cancelled: "Cancelled bookings",
+              }[history]}
         </h2>
         {role === "customer" && (
           <nav className="branch-tabs" aria-label="Booking history filters">
@@ -100,7 +95,6 @@ export async function WorkspaceHome({
                     label="Cancel reservation"
                   />
                 )}
-                {role === "admin" && <Review id={row.id} />}
               </li>
             ))}
           </ul>
@@ -142,8 +136,7 @@ export async function WorkspaceHome({
           <CustomerAccount inboxPage={inboxPage} user={user} />
         </>
       )}
-      {role === "admin" && <WorkerMonitor />}
-      {role !== "admin" && <Register />}
+      <Register />
       <SignOut />
     </main>
   );

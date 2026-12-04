@@ -5,7 +5,13 @@ import Link from "next/link";
 import type { Dashboard } from "@/server/management/dashboard";
 import { BranchEditor, Catalog } from "./catalog";
 import { Schedule, Inventory } from "./schedule";
-export function BusinessDesk({ data }: { data: Dashboard }) {
+export function BusinessDesk({
+  data,
+  report,
+}: {
+  data: Dashboard;
+  report: React.ReactNode;
+}) {
   const { business, branch, date, categories, slots } = data;
   const endpoint = "/api/businesses/" + business.id + "/manage";
   return (
@@ -25,7 +31,17 @@ export function BusinessDesk({ data }: { data: Dashboard }) {
         </section>
       ) : (
         <>
-          <section className="desk-panel">
+          <nav className="report-nav" aria-label="Business dashboard">
+            <a href="#revenue">Overview and revenue</a>
+            <a href="#inventory">Booking calendar</a>
+            <a href="#catalog">Resources and services</a>
+            <a href="#recovery">Deals and pricing</a>
+            <a href="#waitlists">Waitlists</a>
+            <a href="/workspace/customer#notifications">Notifications</a>
+            <a href="#branches">Branch settings</a>
+          </nav>
+          {report}
+          <section className="desk-panel" id="branches">
             <h2>Branches</h2>
             <nav aria-label="Choose branch">
               {business.branches.map((b) => (
@@ -51,7 +67,7 @@ export function BusinessDesk({ data }: { data: Dashboard }) {
             key={business.id}
             {...{ business, branch, slots, endpoint }}
           />
-          <section className="desk-panel">
+          <section className="desk-panel" id="waitlists">
             <h2>Waitlist demand</h2>
             <p>
               {data.interested} active waitlists requesting this business or one
@@ -70,7 +86,18 @@ export function BusinessDesk({ data }: { data: Dashboard }) {
                 <a href="#catalog">Catalog</a>
                 <a href="#hours">Operating schedule</a>
               </nav>
-              <Inventory key={date} {...{ branch, endpoint, date, slots }} />
+              <Inventory
+                key={[
+                  date,
+                  data.week,
+                  data.resourceFilter,
+                  data.stateFilter,
+                ].join("/")}
+                week={data.week}
+                resourceFilter={data.resourceFilter}
+                stateFilter={data.stateFilter}
+                {...{ branch, endpoint, date, slots }}
+              />
               <Catalog {...{ branch, endpoint, categories }} />
               <Schedule {...{ branch, endpoint }} />
             </div>

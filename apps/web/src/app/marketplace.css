@@ -387,3 +387,98 @@
 .live-notice button {
   padding: 0.25rem;
 }
+
+.report-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+  padding: 0.8rem 0;
+  border-block: 1px solid var(--border);
+  margin: 1rem 0;
+}
+.report-nav a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.report-nav [aria-current="page"] {
+  font-weight: 700;
+  color: var(--foreground);
+}
+.report-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 0.85rem 1.4rem;
+  margin: 1.25rem 0;
+}
+.report-metrics dt {
+  font-size: 0.85rem;
+  color: var(--muted-foreground);
+}
+.report-metrics dd {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.35rem;
+  font-weight: 650;
+  margin: 0;
+}
+.report-plot {
+  height: 230px;
+  min-width: 0;
+  width: 100%;
+  contain: inline-size;
+  overflow: clip;
+}
+.report-trend {
+  padding: 1rem 0;
+  border-block: 1px solid var(--border);
+}
+.report h3 {
+  margin-top: 1rem;
+}
+.report .desk-actions {
+  flex-wrap: wrap;
+}
+.report input,
+.report select,
+.report button,
+.admin-search input,
+.admin-search button {
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  background: var(--card);
+  padding: 0.4rem 0.6rem;
+}
+.report-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.report-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.report-table th,
+.report-table td {
+  padding: 0.55rem;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+}
+.report-table th:first-child {
+  text-align: left;
+}
+.calendar-state {
+  border-inline-start: 4px solid var(--border);
+  padding-inline-start: 0.5rem;
+}
+.state-held {
+  border-color: #b27910;
+}
+.state-booked {
+  border-color: var(--primary);
+}
+.state-available {
+  border-color: #408060;
+}
+.state-blocked {
+  border-color: #b0494b;
+}

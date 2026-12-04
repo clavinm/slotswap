@@ -55,6 +55,7 @@ enum PaymentStatus {
 }
 
 model User {
+  suspended     Boolean              @default(false)
   alertChannels String[]             @default(["in_app"])
   id            String               @id @default(uuid()) @db.Uuid
   name          String
@@ -243,6 +244,7 @@ model Slot {
   bookings   Booking[]
 
   // Current start time uniqueness and exclusion are partial SQL constraints.
+  @@index([startsAt])
   @@index([status, startsAt])
 }
 
@@ -277,6 +279,7 @@ model Booking {
   createdAt         DateTime               @default(now()) @db.Timestamptz(3)
   dealId            String?                @db.Uuid
   deal              Deal?                  @relation("Offer", fields: [slotId, dealId], references: [slotId, id], onDelete: Restrict)
+  dispute           Dispute?
   replacementDeal   Deal?                  @relation("Replacement")
   slotId            String                 @db.Uuid
   slot              Slot                   @relation(fields: [slotId], references: [id], onDelete: Restrict)
@@ -288,6 +291,7 @@ model Booking {
   checkIn           CheckIn?
   commission        Commission?
 
+  @@index([slotId])
   @@index([status, expiresAt])
 }
 
@@ -313,6 +317,8 @@ model Payment {
   bookingId   String        @db.Uuid
   booking     Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   refunds     Refund[]
+
+  @@index([bookingId])
 }
 
 model Refund {
@@ -323,6 +329,8 @@ model Refund {
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
   paymentId   String   @db.Uuid
   payment     Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([paymentId])
 }
 
 model PricingRule {
@@ -460,4 +468,19 @@ model OutboxEvent {
   deliveredAt   DateTime? @db.Timestamptz(3)
 
   @@index([deliveredAt, createdAt])
+}
+
+model PlatformSettings {
+  id            Int @id
+  commissionBps Int
+}
+
+model Dispute {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId  String    @unique @db.Uuid
+  booking    Booking   @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  reason     String
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  resolution String?
+  resolvedAt DateTime? @db.Timestamptz(3)
 }

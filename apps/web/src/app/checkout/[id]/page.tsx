@@ -1,3 +1,4 @@
+import { DisputeForm } from "@/features/reports/controls";
 import { LiveUpdates } from "@/components/live-updates";
 import Link from "next/link";
 import Image from "next/image";
@@ -36,6 +37,7 @@ export default async function Checkout({
     include: {
       payments: { include: { refunds: true }, orderBy: { createdAt: "desc" } },
       checkIn: true,
+      dispute: true,
       slot: {
         include: {
           resource: true,
@@ -241,6 +243,15 @@ export default async function Checkout({
           {!held && !p && <p>This booking has no payment receipt.</p>}
         </section>
       </div>
+      {b.dispute ? (
+        <section className="desk-panel">
+          <h2>Booking dispute</h2>
+          <p>{b.dispute.reason}</p>
+          <p>{b.dispute.resolution ?? "Awaiting review"}</p>
+        </section>
+      ) : (
+        <DisputeForm bookingId={b.id} />
+      )}
     </main>
   );
 }

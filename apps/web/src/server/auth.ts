@@ -34,6 +34,7 @@ function configureAuth() {
           defaultValue: "CUSTOMER",
           input: false,
         },
+        suspended: { type: "boolean", defaultValue: false, input: false },
         isDemo: { type: "boolean", defaultValue: false, input: false },
       },
     },
@@ -51,17 +52,17 @@ function configureAuth() {
       session: {
         create: {
           before: async (session) => {
+            const account = await db.user.findUnique({
+              where: { id: session.userId },
+              select: { isDemo: true, suspended: true },
+            });
+            // The signup transaction can create its first session before its user row is visible to this connection.
             if (
-              process.env.NODE_ENV === "production" &&
-              (
-                await db.user.findUnique({
-                  where: { id: session.userId },
-                  select: { isDemo: true },
-                })
-              )?.isDemo
+              account?.suspended ||
+              (process.env.NODE_ENV === "production" && account?.isDemo)
             )
               throw new APIError("FORBIDDEN", {
-                message: "Development accounts are disabled.",
+                message: "This account cannot sign in.",
               });
           },
         },
@@ -87,6 +88,7 @@ export async function viewer(headers: Headers) {
   const session = await auth().api.getSession({ headers });
   if (
     !session ||
+    session.user.suspended ||
     (session.user.isDemo && process.env.NODE_ENV === "production")
   )
     return null;

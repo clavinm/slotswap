@@ -36,7 +36,7 @@ Use `docker compose stop` to stop the containers. The database volume persists a
 | Customer | customer@demo.slotswap.test | Recent bookings |
 | Business owner | owner@demo.slotswap.test | Assigned business |
 | Second business owner | partner@demo.slotswap.test | Other demo businesses |
-| Administrator | admin@demo.slotswap.test | Pending registrations |
+| Administrator | admin@demo.slotswap.test | Platform reporting and administration |
 
 Use the generated **DEMO_PASSWORD** value from your private root .env file for these accounts. Running the seed applies that password to the fictional accounts. Production mode rejects demo sessions. Registration always creates a customer. Slot times are stored in UTC and rendered in Asia/Kolkata.
 
@@ -53,6 +53,14 @@ Open [the marketplace](http://localhost:3000/marketplace). Search by business, s
 Switch to **Map** to view the current results on an attributed Leaflet map. Each marker lists the openings at that location. Public street tiles are requested on demand and depend on internet access. The results list remains usable offline from the tile provider. [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/)
 
 Select **View slot** to see the price, current deal, branch services, facilities, hours and customer reviews. Owners can add HTTPS facility images through the resource editor. Sign in to reserve or save the business. **My bookings** includes upcoming, past and cancelled bookings, saved businesses, existing waitlists, notifications and display-name settings.
+
+### Owner reports and platform administration
+
+Open a business from the owner workspace to see its revenue statement. Choose the first and last appointment dates in IST or use the default last 30 days. Switch the daily chart between net revenue, occupancy and cancellations. Expand **Daily commission statement** for exact amounts, and use **Slot calendar** to inspect one day or seven consecutive days by resource and slot state. Eligible bookings can be cancelled from their calendar details.
+
+The administrator workspace includes platform totals, registration reviews, searchable account and business directories, categories, commission settings, a booking and payment ledger, disputes, audit records, system events and worker health. Suspending an account revokes its sessions. Suspending a business removes its published inventory from discovery. Changing the commission updates future reservations. Existing reservations retain their snapshot.
+
+Customers can report an issue from **Checkout and ticket** and read the administrator’s resolution on the same booking. Dispute resolution records a response. Monetary adjustments use the booking and refund workflow.
 
 ### Live availability and calendars
 
@@ -156,6 +164,10 @@ With Google Chrome installed, use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` i
 | POST | /api/waitlists | Join or leave a personal waitlist. |
 | POST | /api/notifications | Update personal delivery preferences or mark an inbox item as read. |
 | GET | /api/events | Stream marketplace, signed-in feed, personal or business updates. Only the business scope takes a businessId. |
+| GET | /api/business/analytics | Read a business report for the current owner. Requires businessId and accepts inclusive from/to dates. |
+| GET | /api/admin/analytics | Read the platform report as an administrator for the same date filters. |
+| POST | /api/admin/manage | Set commission, update business or user status, create or rename a category, or resolve a dispute. |
+| POST | /api/disputes | Report an issue on a booking belonging to the signed-in customer. |
 | GET | /api/health | Return PostgreSQL and Redis availability. HTTP 503 indicates a degraded dependency. |
 
 Auth writes use JSON, same-origin cookies and an Origin header matching BETTER_AUTH_URL. Private workspaces validate the current session server-side.

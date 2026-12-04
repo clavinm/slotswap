@@ -38,6 +38,7 @@ export const command = z.discriminatedUnion("action", [
     fixed: paise.nullable(),
     cutoffBefore: minutes,
   }),
+  z.strictObject({ action: z.literal("booking.cancel"), bookingId: id }),
   z.strictObject({ action: z.literal("deal.withdraw"), dealId: id }),
   z.strictObject({
     action: z.literal("price.preview"),

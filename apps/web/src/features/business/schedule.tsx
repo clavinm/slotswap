@@ -120,7 +120,14 @@ export function Inventory({
   endpoint,
   date,
   slots,
-}: Props & Pick<Dashboard, "date" | "slots">) {
+  week,
+  resourceFilter,
+  stateFilter,
+}: Props &
+  Pick<
+    Dashboard,
+    "date" | "slots" | "week" | "resourceFilter" | "stateFilter"
+  >) {
   const resources = branch.resources.filter((r) => !r.archivedAt);
   const [selection, setSelection] = useState("");
   const resource = resources.find((r) => r.id === selection) ?? resources[0];
@@ -131,6 +138,13 @@ export function Inventory({
   );
   const time = new Intl.DateTimeFormat("en-IN", {
     timeZone: branch.timezone,
+    ...(week
+      ? {
+          weekday: "short" as const,
+          day: "numeric" as const,
+          month: "short" as const,
+        }
+      : {}),
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -149,8 +163,40 @@ export function Inventory({
             label="Calendar date"
             defaultValue={date}
           />
+          <Select
+            label="Calendar view"
+            name="view"
+            defaultValue={week ? "week" : "day"}
+          >
+            <option value="day">Day</option>
+            <option value="week">Seven days</option>
+          </Select>
+          <Select
+            label="Calendar resource"
+            name="resource"
+            required={false}
+            defaultValue={resourceFilter}
+          >
+            <option value="">All resources</option>
+            {branch.resources.map((r) => (
+              <option value={r.id} key={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Slot state"
+            name="state"
+            required={false}
+            defaultValue={stateFilter}
+          >
+            <option value="">All states</option>
+            {["AVAILABLE", "HELD", "BOOKED", "BLOCKED"].map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </Select>
           <Button type="submit" variant="outline">
-            View day
+            {week ? "View week" : "View day"}
           </Button>
         </form>
       </div>
@@ -207,7 +253,37 @@ export function Inventory({
                   ).toLocaleString("en-IN")}
                 </p>
               </div>
-              <span>{s.status.toLowerCase()}</span>
+              <span
+                className={"calendar-state state-" + s.status.toLowerCase()}
+              >
+                {s.status.toLowerCase()}
+              </span>
+              {s.bookings.length > 0 && (
+                <details>
+                  <summary>Booking details</summary>
+                  {s.bookings.map((b) => (
+                    <div key={b.id}>
+                      <p>
+                        {b.customer.name} · {b.status.toLowerCase()} · ₹
+                        {b.pricePaise / 100}
+                      </p>
+                      {s.upcoming &&
+                        ["RESERVED", "PAYMENT_PENDING", "CONFIRMED"].includes(
+                          b.status,
+                        ) && (
+                          <ActionForm
+                            endpoint={endpoint}
+                            submit="Cancel customer booking"
+                            build={() => ({
+                              action: "booking.cancel",
+                              bookingId: b.id,
+                            })}
+                          />
+                        )}
+                    </div>
+                  ))}
+                </details>
+              )}
               {s.upcoming &&
                 (s.status === "AVAILABLE" || s.status === "BLOCKED") && (
                   <ActionForm

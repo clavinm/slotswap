@@ -1,0 +1,390 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { database } from "@slotswap/database";
+import { commissionRate } from "@slotswap/domain";
+import { redis } from "@/server/redis";
+import { Review } from "@/features/business/forms";
+import { WorkerMonitor } from "@/features/business/worker-monitor";
+import { money, appointment } from "@/features/marketplace/query";
+import {
+  CommissionForm,
+  CategoryForm,
+  StatusForm,
+  ResolveForm,
+} from "./controls";
+import { Statement } from "./statement";
+import type { Actor } from "@/server/management/http";
+const tabs = {
+  overview: "Overview",
+  businesses: "Businesses",
+  users: "Users",
+  categories: "Categories",
+  commission: "Commission",
+  ledger: "Bookings and payments",
+  disputes: "Disputes",
+  audits: "Audit log",
+  events: "System events",
+};
+type Tab = keyof typeof tabs;
+export type AdminFilters = {
+  section?: string;
+  q?: string;
+  page?: string;
+  from?: string;
+  to?: string;
+};
+const when = (d: Date) => appointment(d.toISOString(), "Asia/Kolkata");
+export async function Administration({
+  actor,
+  filters,
+}: {
+  actor: Actor;
+  filters: AdminFilters;
+}) {
+  const tab: Tab = Object.hasOwn(tabs, filters.section ?? "")
+    ? (filters.section as Tab)
+    : "overview";
+  const page = Math.min(
+      1000000,
+      Math.max(1, Number.parseInt(filters.page ?? "1", 10) || 1),
+    ),
+    q = (filters.q ?? "").slice(0, 120);
+  const db = database(),
+    limit = 20,
+    slice = { skip: (page - 1) * limit, take: limit + 1 };
+  const search = { contains: q, mode: "insensitive" as const };
+  let rows: {
+    id: string;
+    heading: string;
+    detail: string;
+    control?: ReactNode;
+  }[] = [];
+  let extra: ReactNode = null;
+  switch (tab) {
+    case "overview": {
+      const [users, businesses, pending] = await Promise.all([
+        db.user.count({ where: { role: "CUSTOMER" } }),
+        db.business.count({ where: { archivedAt: null } }),
+        db.business.findMany({
+          where: { status: "PENDING", archivedAt: null },
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        }),
+      ]);
+      extra = (
+        <>
+          <dl className="report-metrics">
+            <div>
+              <dt>Registered customers</dt>
+              <dd>{users}</dd>
+            </div>
+            <div>
+              <dt>Businesses</dt>
+              <dd>{businesses}</dd>
+            </div>
+            <div>
+              <dt>Pending approvals</dt>
+              <dd>{pending.length}</dd>
+            </div>
+          </dl>
+          <section className="desk-panel">
+            <h2>Pending registrations</h2>
+            {pending.length ? (
+              <ul>
+                {pending.map((b) => (
+                  <li className="desk-row" key={b.id}>
+                    {b.name}
+                    <Review id={b.id} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>No businesses to review</p>
+            )}
+          </section>
+          <Statement
+            actor={actor}
+            businessId={null}
+            from={filters.from}
+            to={filters.to}
+          />
+          <WorkerMonitor />
+        </>
+      );
+      break;
+    }
+    case "commission":
+      extra = (
+        <>
+          <p>
+            Reservations retain the rate in effect when the hold was created.
+          </p>
+          <CommissionForm bps={await commissionRate(db)} />
+        </>
+      );
+      break;
+    case "businesses": {
+      const data = await db.business.findMany({
+        ...slice,
+        where: { archivedAt: null, name: search },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        select: { id: true, name: true, status: true },
+      });
+      rows = data.map((b) => ({
+        id: b.id,
+        heading: b.name,
+        detail: b.status,
+        control:
+          b.status === "PENDING" ? (
+            <Review id={b.id} />
+          ) : ["APPROVED", "SUSPENDED"].includes(b.status) ? (
+            <StatusForm
+              kind="business"
+              id={b.id}
+              suspended={b.status === "SUSPENDED"}
+            />
+          ) : null,
+      }));
+      break;
+    }
+    case "users": {
+      const data = await db.user.findMany({
+        ...slice,
+        where: { OR: [{ name: search }, { email: search }] },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          suspended: true,
+        },
+      });
+      rows = data.map((u) => ({
+        id: u.id,
+        heading: u.name,
+        detail: [u.email, u.role, u.suspended ? "Suspended" : "Active"].join(
+          " · ",
+        ),
+        control: u.role !== "ADMIN" && (
+          <StatusForm kind="user" id={u.id} suspended={u.suspended} />
+        ),
+      }));
+      break;
+    }
+    case "categories": {
+      const data = await db.category.findMany({
+        ...slice,
+        where: { name: search },
+        orderBy: { name: "asc" },
+        include: { _count: { select: { services: true } } },
+      });
+      extra = <CategoryForm />;
+      rows = data.map((c) => ({
+        id: c.id,
+        heading: c.name,
+        detail: c._count.services + " services",
+        control: (
+          <details>
+            <summary>Rename</summary>
+            <CategoryForm id={c.id} name={c.name} />
+          </details>
+        ),
+      }));
+      break;
+    }
+    case "disputes": {
+      const data = await db.dispute.findMany({
+        ...slice,
+        where: {
+          OR: [
+            { reason: search },
+            { booking: { customer: { email: search } } },
+          ],
+        },
+        orderBy: [
+          { resolvedAt: { sort: "asc", nulls: "first" } },
+          { createdAt: "desc" },
+          { id: "desc" },
+        ],
+        include: {
+          booking: {
+            select: {
+              customer: { select: { email: true } },
+              slot: { select: { service: { select: { name: true } } } },
+            },
+          },
+        },
+      });
+      rows = data.map((d) => ({
+        id: d.id,
+        heading:
+          d.booking.slot.service.name +
+          " · " +
+          (d.resolvedAt ? "Resolved" : "Open"),
+        detail: [
+          d.booking.customer.email,
+          d.bookingId,
+          when(d.createdAt),
+          d.reason,
+          d.resolution,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        control: !d.resolvedAt && <ResolveForm id={d.id} />,
+      }));
+      break;
+    }
+    case "ledger": {
+      const data = await db.booking.findMany({
+        ...slice,
+        where: {
+          OR: [
+            { customer: { email: search } },
+            { slot: { resource: { branch: { business: { name: search } } } } },
+          ],
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: {
+          id: true,
+          status: true,
+          pricePaise: true,
+          slot: {
+            select: {
+              startsAt: true,
+              resource: {
+                select: {
+                  branch: { select: { business: { select: { name: true } } } },
+                },
+              },
+            },
+          },
+          payments: {
+            select: {
+              status: true,
+              amountPaise: true,
+              refunds: { select: { amountPaise: true, status: true } },
+            },
+          },
+        },
+      });
+      rows = data.map((b) => ({
+        id: b.id,
+        heading: b.slot.resource.branch.business.name + " · " + b.status,
+        detail: [
+          when(b.slot.startsAt),
+          b.id,
+          money(b.pricePaise),
+          ...b.payments.flatMap((p) => [
+            "Payment " + p.status + " " + money(p.amountPaise),
+            ...p.refunds.map(
+              (r) => "Refund " + r.status + " " + money(r.amountPaise),
+            ),
+          ]),
+        ].join(" · "),
+      }));
+      break;
+    }
+    case "audits": {
+      const data = await db.auditLog.findMany({
+        ...slice,
+        where: { action: search },
+        orderBy: [{ at: "desc" }, { id: "desc" }],
+        include: { actor: { select: { name: true } } },
+      });
+      rows = data.map((a) => ({
+        id: a.id,
+        heading: a.action,
+        detail: [when(a.at), a.actor?.name ?? "System", a.target].join(" · "),
+      }));
+      break;
+    }
+    case "events": {
+      const cache = await redis()
+        .ping()
+        .then((v) => v === "PONG")
+        .catch(() => false);
+      const data = await db.outboxEvent.findMany({
+        ...slice,
+        where: { kind: search },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: {
+          id: true,
+          kind: true,
+          createdAt: true,
+          deliveredAt: true,
+          failedAt: true,
+          attempts: true,
+        },
+      });
+      extra = (
+        <>
+          <p>PostgreSQL online · Redis {cache ? "online" : "unavailable"}</p>
+          <WorkerMonitor />
+        </>
+      );
+      rows = data.map((e) => ({
+        id: e.id,
+        heading: e.kind,
+        detail: [
+          when(e.createdAt),
+          e.failedAt ? "Failed" : e.deliveredAt ? "Delivered" : "Pending",
+          e.attempts + " failed attempts",
+          e.id,
+        ].join(" · "),
+      }));
+      break;
+    }
+  }
+  const url = (p: number) =>
+    "?" + new URLSearchParams({ section: tab, page: String(p), q });
+  const list = tab !== "overview" && tab !== "commission";
+  return (
+    <>
+      <nav className="report-nav" aria-label="Administration">
+        {Object.entries(tabs).map(([key, label]) => (
+          <Link
+            key={key}
+            href={"?section=" + key}
+            aria-current={key === tab ? "page" : undefined}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      {tab !== "overview" && <h2>{tabs[tab]}</h2>}
+      {extra}
+      {list && (
+        <section className="desk-panel">
+          <form className="admin-search desk-actions" method="get">
+            <input type="hidden" name="section" value={tab} />
+            <label>
+              Search {tabs[tab].toLowerCase()}{" "}
+              <input name="q" maxLength={120} defaultValue={q} />
+            </label>
+            <button>Search</button>
+          </form>
+          {rows.length ? (
+            <ul>
+              {rows.slice(0, limit).map((r) => (
+                <li key={r.id} className="desk-row">
+                  <div>
+                    <strong>{r.heading}</strong>
+                    <p className="break-words">{r.detail}</p>
+                  </div>
+                  {r.control}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No matching records.</p>
+          )}
+          <nav className="market-pager" aria-label="Record pages">
+            {page > 1 && <Link href={url(page - 1)}>Previous</Link>}
+            {rows.length > limit && <Link href={url(page + 1)}>Next</Link>}
+          </nav>
+        </section>
+      )}
+    </>
+  );
+}

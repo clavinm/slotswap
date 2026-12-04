@@ -10,13 +10,9 @@ export async function workspaceRows(
   page = 1,
 ): Promise<{ id: string; text: string; canCancel?: boolean }[]> {
   const db = database();
-  if (!personal && user.role !== "CUSTOMER") {
-    const where =
-      user.role === "OWNER"
-        ? ownerScope(user.id)
-        : { status: "PENDING" as const, archivedAt: null };
+  if (!personal && user.role === "OWNER") {
     const businesses = await db.business.findMany({
-      where,
+      where: ownerScope(user.id),
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     });

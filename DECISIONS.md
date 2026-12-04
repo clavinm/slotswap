@@ -69,3 +69,9 @@ Use one merchant order per reservation and one full-refund identifier per operat
 - Deliver invalidations over the existing Node web server and the local PostgreSQL notification channel. Pin the PostgreSQL driver for the dedicated listener. All web processes receive committed outbox signals, including writes originating in the worker.
 - Use database-backed rereads for initial connection and recovery. A missed signal requires only the latest authorized view. Live delivery has no independent durable cursor or replay queue.
 - Separate public, recipient and owner subscriptions. Derive the recipient from the authenticated session, revalidate access during delivery and keep booking IDs, user IDs, dates, prices and notification contents out of browser event frames.
+
+### Phase 10 — Reporting basis and administrative controls
+
+- Use appointment dates for the statement so owners can reconcile the same inventory in the calendar. Apply refunds to the originating appointment cohort and preserve the frozen commission rate. A completed ₹900 booking at 10% yields ₹90 platform commission and ₹810 business earnings before other expenses.
+- Measure slot occupancy using exclusive bookable intervals. Exclude blocked and retired intervals from capacity. Count recovered revenue only for replacement deals with a source booking. Manual discounted offers still contribute to general revenue and deal conversion.
+- Use the existing cancellation and refund transitions for eligible owner calendar cancellations. Scope the booking to the selected business and record the owner as actor. Keep dispute resolution, user suspension and business suspension auditable and independent of monetary settlement.

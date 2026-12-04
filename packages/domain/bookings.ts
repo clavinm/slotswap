@@ -257,7 +257,7 @@ export async function reserve(
             "PRICE_CHANGED",
             "The price has changed. Refresh before reserving.",
           );
-        const commissionBps = setting("BOOKING_COMMISSION_BPS", 1000, 0, 10000);
+        const commissionBps = await commissionRate(tx);
         const expiresAt = new Date(
           Math.min(
             +slot.startsAt,
@@ -319,87 +319,116 @@ export function eligibleConfirmedCancellation(
 ) {
   return +startsAt > +now + 60000 * (lead ?? cancellationLeadMinutes());
 }
+export async function commissionRate(tx: Tx) {
+  const settings = await tx.platformSettings.findUnique({ where: { id: 1 } });
+  return (
+    settings?.commissionBps ?? setting("BOOKING_COMMISSION_BPS", 1000, 0, 10000)
+  );
+}
 export function cancel(customerId: string, key: string, id: string) {
-  return once(customerId, "booking.cancel", key, { id }, async (tx) => {
-    const lookup = await tx.booking.findFirst({
-      where: { id, customerId },
-      select: { slotId: true },
-    });
-    if (!lookup) missing();
-    const { business, now } = await lockSlot(tx, lookup.slotId);
-    await expireLocked(tx, lookup.slotId, business.id, now);
-    const b = await tx.booking.findUniqueOrThrow({
-      where: { id },
-      include: { slot: true },
-    });
-    if (
-      b.status === "EXPIRED" ||
-      b.status === "CANCELLED" ||
-      b.status === "REFUND_PENDING" ||
-      b.status === "REFUNDED"
-    )
-      return b;
-    assertTransition(b.status, "CANCELLED");
-    if (b.status === "PENDING")
-      return transition(tx, b, "CANCELLED", business.id, customerId, now);
-    if (
-      b.status === "CONFIRMED" &&
-      !eligibleConfirmedCancellation(b.slot.startsAt, now, b.cancelLeadMinutes)
-    )
-      throw new BookingError(
-        409,
-        "CANCELLATION_CLOSED",
-        "The cancellation deadline has passed.",
-      );
-    const released = await release(
+  return once(customerId, "booking.cancel", key, { id }, (tx) =>
+    cancelBooking(tx, id, customerId),
+  );
+}
+export async function cancelBooking(
+  tx: Tx,
+  id: string,
+  actorId: string,
+  businessId?: string,
+) {
+  const lookup = await tx.booking.findFirst({
+    where: {
+      id,
+      ...(businessId
+        ? {
+            slot: {
+              resource: {
+                branch: {
+                  businessId,
+                  business: {
+                    memberships: {
+                      some: {
+                        userId: actorId,
+                        role: "OWNER",
+                        user: { role: "OWNER" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          }
+        : { customerId: actorId }),
+    },
+    select: { slotId: true },
+  });
+  if (!lookup) missing();
+  const { business, now } = await lockSlot(tx, lookup.slotId);
+  await expireLocked(tx, lookup.slotId, business.id, now);
+  const b = await tx.booking.findUniqueOrThrow({
+    where: { id },
+    include: { slot: true },
+  });
+  if (
+    b.status === "EXPIRED" ||
+    b.status === "CANCELLED" ||
+    b.status === "REFUND_PENDING" ||
+    b.status === "REFUNDED"
+  )
+    return b;
+  assertTransition(b.status, "CANCELLED");
+  if (b.status === "PENDING")
+    return transition(tx, b, "CANCELLED", business.id, actorId, now);
+  if (
+    b.status === "CONFIRMED" &&
+    !eligibleConfirmedCancellation(b.slot.startsAt, now, b.cancelLeadMinutes)
+  )
+    throw new BookingError(
+      409,
+      "CANCELLATION_CLOSED",
+      "The cancellation deadline has passed.",
+    );
+  const released = await release(tx, b, "CANCELLED", business.id, actorId, now);
+  if (b.status === "CONFIRMED") {
+    await publish(
       tx,
-      b,
-      "CANCELLED",
       business.id,
-      customerId,
+      {
+        slotId: b.slotId,
+        sourceBookingId: b.id,
+        fixed: null,
+        cutoffBefore: 0,
+      },
       now,
     );
-    if (b.status === "CONFIRMED") {
-      await publish(
-        tx,
-        business.id,
-        {
-          slotId: b.slotId,
-          sourceBookingId: b.id,
-          fixed: null,
-          cutoffBefore: 0,
-        },
-        now,
+    const payment = await tx.payment.findFirst({
+      where: { bookingId: id, status: "SUCCEEDED" },
+    });
+    if (payment) {
+      const amountPaise = Math.round(
+        (payment.amountPaise * b.refundBps) / 10000,
       );
-      const payment = await tx.payment.findFirst({
-        where: { bookingId: id, status: "SUCCEEDED" },
-      });
-      if (payment) {
-        const amountPaise = Math.round(
-          (payment.amountPaise * b.refundBps) / 10000,
+      if (amountPaise > 0) {
+        await tx.refund.create({
+          data: {
+            paymentId: payment.id,
+            amountPaise,
+            reference: randomBytes(10).toString("hex"),
+            status: "PENDING",
+          },
+        });
+        return transition(
+          tx,
+          released,
+          "REFUND_PENDING",
+          business.id,
+          actorId,
+          now,
         );
-        if (amountPaise > 0) {
-          await tx.refund.create({
-            data: {
-              paymentId: payment.id,
-              amountPaise,
-              reference: randomBytes(10).toString("hex"),
-              status: "PENDING",
-            },
-          });
-          return transition(
-            tx,
-            released,
-            "REFUND_PENDING",
-            business.id,
-            customerId,
-            now,
-          );
-        }
       }
     }
-    return released;
-  });
+  }
+  return released;
 }
 async function expireSlot(slotId: string) {
   return database().$transaction(async (tx) => {

@@ -8,6 +8,9 @@ export async function dashboard(
   id: string,
   branchId?: string,
   day?: string,
+  view = "day",
+  resourceId?: string,
+  state?: string,
 ) {
   if (!z.uuid().safeParse(id).success) return null;
   const db = database();
@@ -29,6 +32,18 @@ export async function dashboard(
       ? day
       : Temporal.Now.plainDateISO(timezone).toString();
   const bounds = dayBounds(date, timezone);
+  const week = view === "week";
+  if (week)
+    bounds.end = dayBounds(
+      Temporal.PlainDate.from(date).add({ days: 6 }).toString(),
+      timezone,
+    ).end;
+  if (resourceId && !z.uuid().safeParse(resourceId).success) return null;
+  const stateFilter = z
+    .enum(["AVAILABLE", "HELD", "BOOKED", "BLOCKED"])
+    .optional()
+    .safeParse(state || undefined);
+  if (!stateFilter.success) return null;
   const inventory = branch
     ? await db.businessBranch.findFirst({
         where: { id: branch.id, business: { id, ...ownerScope(userId) } },
@@ -47,9 +62,20 @@ export async function dashboard(
             branch: { id: branch.id, business: { id, ...ownerScope(userId) } },
           },
           retiredAt: null,
+          resourceId: resourceId || undefined,
+          status: stateFilter.data,
           startsAt: { gte: bounds.start, lt: bounds.end },
         },
         include: {
+          bookings: {
+            orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              status: true,
+              pricePaise: true,
+              customer: { select: { name: true } },
+            },
+          },
           deals: {
             where: { status: "ACTIVE", cutoffAt: { gt: new Date() } },
             select: { id: true, cutoffAt: true },
@@ -69,6 +95,9 @@ export async function dashboard(
   });
   return {
     interested,
+    week,
+    resourceFilter: resourceId ?? "",
+    stateFilter: stateFilter.data ?? "",
     business,
     branch: inventory,
     date,
