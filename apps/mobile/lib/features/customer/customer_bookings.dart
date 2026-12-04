@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/design.dart';
+import '../../shared/motion.dart';
 import '../discovery/marketplace.dart';
 import '../discovery/market_widgets.dart';
 import 'customer_data.dart';
@@ -207,12 +208,15 @@ class _BookingCard extends StatelessWidget {
                           color: colors.onSecondaryContainer,
                           size: 14,
                         ),
-                        Text(
-                          status,
-                          style: type(
-                            11,
-                            weight: 800,
-                            color: colors.onSecondaryContainer,
+                        MotionValue(
+                          child: Text(
+                            status,
+                            key: ValueKey(status),
+                            style: type(
+                              11,
+                              weight: 800,
+                              color: colors.onSecondaryContainer,
+                            ),
                           ),
                         ),
                       ],
@@ -230,12 +234,64 @@ class _BookingCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Tooltip(
-                    message: 'Booking reference ${booking.id}',
-                    child: Text(
+                  child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    shape: const Border(),
+                    collapsedShape: const Border(),
+                    expansionAnimationStyle: sheetMotion(context),
+                    title: Text(
                       'Ref. ${booking.id.split('-').first.toUpperCase()}',
                       style: type(11, color: colors.onSurfaceVariant),
                     ),
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Booking reference',
+                              style: type(11, weight: 800),
+                            ),
+                            SelectableText(booking.id, style: type(12)),
+                            for (final event in booking.timeline)
+                              MotionEntrance(
+                                key: ValueKey((event.at, event.status)),
+                                travel: 3,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 3,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.circle,
+                                        size: 7,
+                                        color: colors.secondary,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Expanded(
+                                        child: Text(
+                                          '${event.status.toLowerCase().replaceAll('_', ' ')} · ${marketAppointment(event.at, booking.zone)}',
+                                          style: type(11),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            Text(
+                              'Starts ${marketAppointment(booking.starts, booking.zone)}',
+                              style: type(12),
+                            ),
+                            Text(
+                              'Ends ${marketAppointment(booking.ends, booking.zone)}',
+                              style: type(12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 TextButton(onPressed: open, child: Text(action)),

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'catalogue_search.dart';
+import 'category_art.dart';
 import '../../preview/fixtures.dart';
 import '../../shared/design.dart';
 import '../../shared/motion.dart';
@@ -104,88 +106,70 @@ class HomeMasthead extends StatelessWidget {
   final int unreadAlerts;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final live = onAlerts != null;
-      final stacked =
-          live &&
-          (constraints.maxWidth < 310 ||
-              MediaQuery.textScalerOf(context).scale(14) > 18);
-      final label = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (area != 'Mangaluru')
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Semantics(label: 'SlotSwap', child: const TicketMark(size: 42)),
+        const SizedBox(width: 5),
+        Expanded(
+          child: InkWell(
+            onTap: onArea,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    'Mangaluru',
+                    area == 'Mangaluru' ? 'Your neighbourhood' : 'Mangaluru',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: type(
-                      11,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                    style: type(11, color: colors.onSurfaceVariant),
                   ),
-                Text(
-                  area,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type(14, weight: 800),
-                ),
-              ],
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          area,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: type(20, weight: 800),
+                        ),
+                      ),
+                      Icon(
+                        Icons.expand_more_rounded,
+                        size: 18,
+                        color: colors.primary,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(width: 3),
-          const Icon(Icons.keyboard_arrow_down_rounded, size: 17),
-        ],
-      );
-      final style = TextButton.styleFrom(
-        minimumSize: const Size(0, 48),
-        padding: EdgeInsets.symmetric(horizontal: live ? 4 : 8),
-      );
-      final location = ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: live && !stacked ? 112 : 168),
-        child: live && !stacked
-            ? TextButton(onPressed: onArea, style: style, child: label)
-            : TextButton.icon(
-                onPressed: onArea,
-                style: style,
-                icon: const Icon(Icons.place_outlined, size: 19),
-                label: label,
-              ),
-      );
-      final header = Row(
-        children: [
-          Expanded(child: Wordmark(compact: live && !stacked)),
-          if (!stacked) ...[const SizedBox(width: 4), location],
-          if (live)
-            IconButton(
-              onPressed: onAlerts,
-              tooltip: unreadAlerts > 0
-                  ? 'Notifications, $unreadAlerts unread'
-                  : 'Notifications',
-              icon: Badge.count(
-                count: unreadAlerts,
-                isLabelVisible: unreadAlerts > 0,
-                child: const Icon(Icons.notifications_none_rounded),
-              ),
-            ),
+        ),
+        if (onAlerts != null)
           IconButton(
-            onPressed: onAccount,
-            tooltip: 'Open account',
-            icon: const Icon(Icons.person_outline_rounded),
+            onPressed: onAlerts,
+            tooltip: unreadAlerts > 0
+                ? 'Notifications, $unreadAlerts unread'
+                : 'Notifications',
+            icon: Badge.count(
+              count: unreadAlerts,
+              isLabelVisible: unreadAlerts > 0,
+              child: const Icon(Icons.notifications_none_rounded),
+            ),
           ),
-        ],
-      );
-      if (!stacked) return header;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [header, location],
-      );
-    },
-  );
+        IconButton.filledTonal(
+          onPressed: onAccount,
+          tooltip: 'Open account',
+          icon: const Icon(Icons.person_outline_rounded),
+        ),
+      ],
+    );
+  }
 }
 
 class SearchEntry extends StatelessWidget {
@@ -205,7 +189,7 @@ class SearchEntry extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
             color: c.surface,
             border: Border.all(color: c.outlineVariant),
@@ -213,7 +197,20 @@ class SearchEntry extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(Icons.search_rounded, color: c.onSurface, size: 22),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.primaryContainer,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(7),
+                  child: Icon(
+                    Icons.search_rounded,
+                    color: c.onPrimaryContainer,
+                    size: 19,
+                  ),
+                ),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: AnimatedSwitcher(
@@ -346,7 +343,10 @@ class _CategoryTile extends StatelessWidget {
             aspectRatio: 1.55,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Photo(category.photo),
+              child: CategoryArt(
+                category.label,
+                fallback: Photo(category.photo),
+              ),
             ),
           ),
           const SizedBox(height: 5),
@@ -385,6 +385,12 @@ class _ExploreState extends State<ExploreScreen> {
   String sort = 'Nearest';
   int? maxPrice, day, minDiscount;
   bool grid = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.searchRequests != 0) searchFocus.requestFocus();
+  }
 
   @override
   void didUpdateWidget(covariant ExploreScreen oldWidget) {
@@ -552,7 +558,6 @@ class _ExploreState extends State<ExploreScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
     final query = searchField.text.trim().toLowerCase();
     final activeFilters = [
       if (day != null) dateLabel(day!),
@@ -571,9 +576,13 @@ class _ExploreState extends State<ExploreScreen> {
                   (minDiscount == null ||
                       (venue.original - venue.price) * 100 >=
                           minDiscount! * venue.original) &&
-                  '${venue.name} ${venue.area} ${venue.service} ${venue.category.label}'
-                      .toLowerCase()
-                      .contains(query),
+                  query
+                      .split(RegExp(r'\s+'))
+                      .every(
+                        '${venue.name} ${venue.area} ${venue.service} ${venue.category.label} ${venue.resources.join(' ')}'
+                            .toLowerCase()
+                            .contains,
+                      ),
             )
             .toList()
           ..sort(
@@ -607,29 +616,20 @@ class _ExploreState extends State<ExploreScreen> {
             child: Row(
               children: [
                 Expanded(
-                  child: TextField(
+                  child: CatalogueSearch(
                     controller: searchField,
-                    focusNode: searchFocus,
-                    autofocus: widget.searchRequests != 0,
+                    focus: searchFocus,
+                    hint: 'Find a venue or service',
+                    options: {
+                      for (final venue in venues) ...[
+                        venue.name,
+                        venue.service,
+                        venue.area,
+                        venue.category.label,
+                      ],
+                    },
                     onChanged: (_) => setState(() {}),
-                    textInputAction: TextInputAction.search,
-                    style: type(14),
-                    decoration: InputDecoration(
-                      labelText: 'Find a venue or service',
-                      floatingLabelBehavior: FloatingLabelBehavior.never,
-                      prefixIcon: const Icon(Icons.search_rounded, size: 21),
-                      filled: true,
-                      fillColor: c.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(13),
-                        borderSide: BorderSide(color: c.outlineVariant),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(13),
-                        borderSide: BorderSide(color: c.outlineVariant),
-                      ),
-                      isDense: true,
-                    ),
+                    onSubmitted: (_) => setState(() {}),
                   ),
                 ),
                 const SizedBox(width: 8),

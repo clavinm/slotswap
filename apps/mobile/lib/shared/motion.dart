@@ -210,3 +210,29 @@ class ConfirmationMark extends StatelessWidget {
         scale == 1 ? child! : Transform.scale(scale: scale, child: child),
   );
 }
+
+/// Sections occupy their final space throughout the receipt reveal.
+class ReceiptStage extends StatelessWidget {
+  const ReceiptStage(this.start, {super.key, required this.child});
+  final double start;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      duration: const Duration(milliseconds: 680),
+      tween: Tween(begin: 0, end: 1),
+      child: child,
+      builder: (_, time, content) {
+        final reveal = Interval(start, 1, curve: motionCurve).transform(time);
+        return Opacity(
+          opacity: .35 + .65 * reveal,
+          child: Transform.translate(
+            offset: Offset(0, -9 * (1 - reveal)),
+            child: content,
+          ),
+        );
+      },
+    );
+  }
+}

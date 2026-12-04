@@ -550,13 +550,15 @@ class VenueDock extends StatelessWidget {
     required this.subtitle,
     required this.action,
     this.onPressed,
+    this.details,
   });
+  final String? details;
   final String title, subtitle, action;
   final VoidCallback? onPressed;
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final summary = Column(
+    final summaryText = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -570,6 +572,21 @@ class VenueDock extends StatelessWidget {
         Text(subtitle, style: type(12, color: colors.onSurfaceVariant)),
       ],
     );
+    final summary = details == null
+        ? summaryText
+        : ExpansionTile(
+            title: summaryText,
+            tilePadding: EdgeInsets.zero,
+            expansionAnimationStyle: sheetMotion(context),
+            shape: const Border(),
+            collapsedShape: const Border(),
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(details!, style: type(12)),
+              ),
+            ],
+          );
     final button = PrimaryAction(action, onPressed: onPressed);
     return MotionEntrance(
       duration: responseMotion,

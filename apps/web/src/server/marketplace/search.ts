@@ -49,9 +49,10 @@ export async function search(
   if (scope.resourceId) where.push(Prisma.sql`r.id=${scope.resourceId}::uuid`);
   if (scope.slotId) where.push(Prisma.sql`s.id=${scope.slotId}::uuid`);
   if (f.category) where.push(Prisma.sql`c.name=${f.category}`);
-  if (f.q)
+  // Each word can match a different catalogue field, in any order.
+  for (const term of new Set(f.q?.trim().split(/\s+/).filter(Boolean)))
     where.push(
-      Prisma.sql`strpos(lower(concat_ws(' ',b.name,br.name,br.locality,c.name,v.name,r.name)),lower(${f.q}::text))>0`,
+      Prisma.sql`strpos(lower(concat_ws(' ',b.name,br.name,br.locality,c.name,v.name,r.name)),lower(${term}::text))>0`,
     );
   if (f.date)
     where.push(

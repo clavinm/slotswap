@@ -1,21 +1,52 @@
-import 'dart:ui';
+import 'package:material_ui/material_ui.dart';
+import 'package:slotswap_mobile/app/launch_screen.dart';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:slotswap_mobile/main.dart' as app;
+
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:slotswap_mobile/core/storage/setup_preferences.dart';
+import 'package:slotswap_mobile/app/preview_app.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('capture the SlotSwap preview journey', (tester) async {
+    await SharedPreferencesAsync().setString(
+      'slotswap.appearance.v1',
+      'system',
+    );
     await SharedPreferencesAsync().setBool(
       'slotswap.onboarding.completed.v1',
       true,
     );
     await SharedPreferencesAsync().remove('slotswap.neighbourhoods.v1');
-    app.main();
+    // Hold the real preferences read in the capture harness so the simulator
+    // can rasterize the launch artwork before routing completes.
+    final release = Completer<void>();
+    runApp(
+      ProviderScope(
+        overrides: [
+          setupPreferencesProvider.overrideWith((ref) async {
+            final setup = await ref.watch(setupStoreProvider).read();
+            await release.future;
+            return setup;
+          }),
+        ],
+        child: const SlotSwapPreview(),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(LaunchScreen), findsOneWidget);
+    for (var frame = 0; frame < 15; frame++) {
+      await tester.pump(const Duration(milliseconds: 55));
+    }
+    await binding.takeScreenshot('00-launch');
+    release.complete();
     await tester.pumpAndSettle();
 
     Future<void> capture(String name) async {
@@ -31,7 +62,18 @@ void main() {
     }
 
     await capture('01-home');
-    await tester.tap(find.text('Explore'));
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await capture('01-home-dark');
+    await tester.tap(find.text('Search courts, salons and more'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Clay');
+    await capture('02-search-dark');
+    await tester.tap(find.widgetWithText(ListTile, 'Clayline Tennis Club'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear filters'));
+    await tester.pumpAndSettle();
+    tester.platformDispatcher.clearPlatformBrightnessTestValue();
+    await tester.pumpAndSettle();
     await capture('02-explore');
 
     await tester.tap(find.text('Clayline Tennis Club').first);

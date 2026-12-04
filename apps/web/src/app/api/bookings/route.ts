@@ -1,3 +1,4 @@
+import { database } from "@slotswap/database";
 import { z } from "zod";
 import {
   customerPage,
@@ -13,10 +14,28 @@ const query = z.strictObject({
 });
 
 export function GET(req: Request) {
-  return customerRead(req, query, async (actor, { history, page }) =>
-    paged(
+  return customerRead(req, query, async (actor, { history, page }) => {
+    const result = paged(
       await customerBookings(actor.id, history, page, customerPageSize),
       page,
-    ),
-  );
+    );
+    if (!result.items.length) return result;
+    const events = await database().bookingStatusHistory.findMany({
+      where: {
+        bookingId: { in: result.items.map((item) => item.id) },
+        booking: { customerId: actor.id },
+      },
+      orderBy: [{ at: "asc" }, { id: "asc" }],
+      select: { bookingId: true, status: true, at: true },
+    });
+    return {
+      ...result,
+      items: result.items.map((item) => ({
+        ...item,
+        timeline: events
+          .filter((event) => event.bookingId === item.id)
+          .map(({ status, at }) => ({ status, at })),
+      })),
+    };
+  });
 }

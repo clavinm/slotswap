@@ -8,8 +8,8 @@ import 'motion.dart';
 const orange = Color(0xfffc601d);
 const court = Color(0xff122d25);
 const cream = Color(0xfffff8ef);
-const ink = Color(0xff19231d);
-const paper = Color(0xfff7f7f3);
+const ink = Color(0xff171717);
+const paper = Color(0xfff7f7f5);
 
 ThemeData slotTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
@@ -18,10 +18,23 @@ ThemeData slotTheme(Brightness brightness) {
     brightness: brightness,
     primary: dark ? const Color(0xffff9568) : const Color(0xffaa3511),
     onPrimary: dark ? ink : Colors.white,
-    surface: dark ? const Color(0xff222823) : Colors.white,
+    surface: dark ? const Color(0xff24201e) : Colors.white,
     onSurface: dark ? cream : ink,
-    onSurfaceVariant: dark ? const Color(0xffc1c9c0) : const Color(0xff525f56),
-    outlineVariant: dark ? const Color(0xff475149) : const Color(0xffdbe0d9),
+    onSurfaceVariant: dark ? const Color(0xffcec5bf) : const Color(0xff605b57),
+    secondary: dark ? const Color(0xff8fdfbd) : const Color(0xff126747),
+    primaryContainer: dark ? const Color(0xff513023) : const Color(0xffffe3d6),
+    onPrimaryContainer: dark
+        ? const Color(0xffffcfba)
+        : const Color(0xff682809),
+    secondaryContainer: dark
+        ? const Color(0xff413328)
+        : const Color(0xffffe7d9),
+    onSecondaryContainer: dark ? cream : ink,
+    surfaceContainer: dark ? const Color(0xff282320) : const Color(0xfff1eeeb),
+    surfaceContainerHighest: dark
+        ? const Color(0xff342e29)
+        : const Color(0xffede9e6),
+    outlineVariant: dark ? const Color(0xff49413b) : const Color(0xffe0dcd8),
   );
   return ThemeData(
     colorScheme: color,
@@ -33,10 +46,10 @@ ThemeData slotTheme(Brightness brightness) {
       },
     ),
     fontFamily: 'Manrope',
-    scaffoldBackgroundColor: dark ? const Color(0xff171c18) : paper,
+    scaffoldBackgroundColor: dark ? const Color(0xff12100f) : paper,
     dividerColor: color.outlineVariant,
     appBarTheme: AppBarTheme(
-      backgroundColor: dark ? const Color(0xff171c18) : paper,
+      backgroundColor: dark ? const Color(0xff12100f) : paper,
       foregroundColor: color.onSurface,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -119,6 +132,109 @@ class Photo extends StatelessWidget {
   );
 }
 
+class TicketMark extends StatelessWidget {
+  const TicketMark({super.key, this.size = 36, this.progress = 1});
+  final double size, progress;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: CustomPaint(painter: _TicketPainter(progress)),
+  );
+}
+
+/// A successful payment changes the orange ticket into the receipt seal.
+class TicketSeal extends StatelessWidget {
+  const TicketSeal({super.key});
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    duration: motionDuration(context, const Duration(milliseconds: 620)),
+    tween: Tween(begin: 0, end: 1),
+    curve: motionCurve,
+    builder: (context, progress, _) => SizedBox.square(
+      dimension: 60,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (progress < 1)
+            Opacity(
+              opacity: 1 - progress,
+              child: Transform.scale(
+                scale: 1 - progress * .25,
+                child: const TicketMark(size: 56),
+              ),
+            ),
+          Opacity(
+            opacity: progress,
+            child: Transform.scale(
+              scale: .72 + .28 * progress,
+              child: const CircleAvatar(
+                radius: 26,
+                backgroundColor: Color(0xff16865c),
+                child: Icon(Icons.check_rounded, color: Colors.white, size: 32),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _TicketPainter extends CustomPainter {
+  const _TicketPainter(this.progress);
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 40, size.height / 40);
+    canvas.rotate(-.09);
+    canvas.translate(-1, 2);
+    final spread =
+        (1 - Curves.easeOut.transform((progress / .62).clamp(0, 1))) * 6;
+    final ticket = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(3, 6, 34, 27),
+          const Radius.circular(6),
+        ),
+      );
+    final cuts = Path()
+      ..addOval(Rect.fromCircle(center: const Offset(3, 19.5), radius: 3))
+      ..addOval(Rect.fromCircle(center: const Offset(37, 19.5), radius: 3));
+    final shape = Path.combine(PathOperation.difference, ticket, cuts);
+    for (final left in [true, false]) {
+      canvas.save();
+      canvas.translate(left ? -spread : spread, 0);
+      canvas.clipRect(
+        left
+            ? const Rect.fromLTWH(0, 0, 20, 40)
+            : const Rect.fromLTWH(20, 0, 20, 40),
+        doAntiAlias: false,
+      );
+      canvas.drawPath(shape, Paint()..color = orange);
+      canvas.restore();
+    }
+    final bolt = Path()
+      ..moveTo(23, 9)
+      ..lineTo(13, 21)
+      ..lineTo(19, 21)
+      ..lineTo(17, 30)
+      ..lineTo(28, 17)
+      ..lineTo(21, 17)
+      ..close();
+    canvas.drawPath(
+      bolt,
+      Paint()
+        ..color = ink.withValues(alpha: ((progress - .35) / .45).clamp(0, 1)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TicketPainter oldDelegate) =>
+      oldDelegate.progress != progress;
+}
+
 class Wordmark extends StatelessWidget {
   const Wordmark({super.key, this.light = false, this.compact = false});
 
@@ -129,15 +245,7 @@ class Wordmark extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Container(
-        width: compact ? 28 : 31,
-        height: compact ? 28 : 31,
-        decoration: BoxDecoration(
-          color: orange,
-          borderRadius: BorderRadius.circular(9),
-        ),
-        child: const Icon(Icons.bolt_rounded, color: ink, size: 22),
-      ),
+      TicketMark(size: compact ? 29 : 34),
       const SizedBox(width: 7),
       Flexible(
         child: Text.rich(
@@ -163,7 +271,7 @@ class Wordmark extends StatelessWidget {
   );
 }
 
-class PrimaryAction extends StatelessWidget {
+class PrimaryAction extends StatefulWidget {
   const PrimaryAction(
     this.label, {
     super.key,
@@ -177,24 +285,43 @@ class PrimaryAction extends StatelessWidget {
   final bool dark;
 
   @override
-  Widget build(BuildContext context) => FilledButton(
-    style: FilledButton.styleFrom(
-      backgroundColor: dark ? court : orange,
-      foregroundColor: dark ? cream : ink,
-      minimumSize: const Size(0, 52),
-      tapTargetSize: MaterialTapTargetSize.padded,
-      textStyle: type(14, weight: 800),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-    ),
-    onPressed: onPressed,
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(child: Text(label, textAlign: TextAlign.center)),
-        const SizedBox(width: 9),
-        Icon(icon, size: 18),
-      ],
+  State<PrimaryAction> createState() => _PrimaryActionState();
+}
+
+class _PrimaryActionState extends State<PrimaryAction> {
+  bool pressed = false;
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (_) {
+      if (widget.onPressed != null) setState(() => pressed = true);
+    },
+    onPointerUp: (_) => setState(() => pressed = false),
+    onPointerCancel: (_) => setState(() => pressed = false),
+    child: AnimatedScale(
+      scale: pressed ? .98 : 1,
+      duration: motionDuration(context, const Duration(milliseconds: 110)),
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: widget.dark ? court : orange,
+          foregroundColor: widget.dark ? cream : ink,
+          minimumSize: const Size(0, 52),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          textStyle: type(14, weight: 800),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+          ),
+        ),
+        onPressed: widget.onPressed,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: Text(widget.label, textAlign: TextAlign.center)),
+            const SizedBox(width: 9),
+            Icon(widget.icon, size: 18),
+          ],
+        ),
+      ),
     ),
   );
 }

@@ -358,27 +358,30 @@ class _NativePaymentState extends State<NativePaymentScreen> {
           ),
           const SizedBox(height: 8),
           _PayCard(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Bill details', style: type(16, weight: 800)),
-                  const SizedBox(height: 5),
-                  _BillLine('Appointment price', marketMoney(booking.original)),
-                  _BillLine('Additional fees', marketMoney(booking.fees)),
-                  if (booking.savings > 0)
-                    _BillLine(
-                      'Booking discount',
-                      '−${marketMoney(booking.savings)}',
-                      color: dark
-                          ? const Color(0xffa5e0ae)
-                          : const Color(0xff166229),
-                    ),
-                  const Divider(height: 14),
-                  _BillLine('To pay', marketMoney(booking.total), bold: true),
-                ],
+            child: ExpansionTile(
+              expansionAnimationStyle: sheetMotion(context),
+              initiallyExpanded: true,
+              tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+              childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              title: Text('Bill details', style: type(16, weight: 800)),
+              subtitle: Text(
+                marketMoney(booking.total),
+                style: type(13, color: accent),
               ),
+              children: [
+                _BillLine('Appointment price', marketMoney(booking.original)),
+                _BillLine('Additional fees', marketMoney(booking.fees)),
+                if (booking.savings > 0)
+                  _BillLine(
+                    'Booking discount',
+                    '−${marketMoney(booking.savings)}',
+                    color: dark
+                        ? const Color(0xffa5e0ae)
+                        : const Color(0xff166229),
+                  ),
+                const Divider(height: 14),
+                _BillLine('To pay', marketMoney(booking.total), bold: true),
+              ],
             ),
           ),
           const SizedBox(height: 8),
@@ -551,16 +554,7 @@ class _PaymentBrand extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      DecoratedBox(
-        decoration: BoxDecoration(
-          color: const Color(0xffe85a0c),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: const Padding(
-          padding: EdgeInsets.all(4),
-          child: Icon(Icons.swap_horiz_rounded, size: 18, color: Colors.white),
-        ),
-      ),
+      const TicketMark(size: 30),
       const SizedBox(width: 5),
       Text.rich(
         TextSpan(

@@ -24,6 +24,10 @@ void main() {
     addTearDown(() => FlutterError.onError = previousErrorHandler);
     expect(const String.fromEnvironment('SLOTSWAP_API_ORIGIN'), isNotEmpty);
     final prefs = SharedPreferencesAsync();
+    await prefs.setString(
+      'slotswap.appearance.v1',
+      const bool.fromEnvironment('SLOTSWAP_CAPTURE_DARK') ? 'dark' : 'light',
+    );
     await prefs.setBool('slotswap.onboarding.completed.v1', true);
     await prefs.setStringList('slotswap.neighbourhoods.v1', ['Mangaluru']);
     if (const bool.fromEnvironment('SLOTSWAP_REDUCED_MOTION')) {
@@ -84,6 +88,9 @@ void main() {
       await tester.pump();
     }
 
+    if (const bool.fromEnvironment('SLOTSWAP_CAPTURE_DARK')) {
+      await capture('00-home-dark');
+    }
     await tap(find.text('Explore'));
     final search = tester.widget<TextField>(find.byType(TextField));
     search.controller!.text = 'Terrace Sports';
@@ -91,9 +98,15 @@ void main() {
     await tester.pumpAndSettle();
     await tap(find.text('Terrace Sports Club').first);
     await waitFor(find.text('Choose a time'));
+    if (const bool.fromEnvironment('SLOTSWAP_CAPTURE_DARK')) {
+      await capture('00-live-venue');
+    }
     await tap(find.text('Choose a time'));
     await waitFor(find.text('Day at a glance'));
     if (Platform.isAndroid) await tap(find.text('1:00 PM'));
+    if (const bool.fromEnvironment('SLOTSWAP_CAPTURE_DARK')) {
+      await capture('00-live-slots');
+    }
     await tap(find.text('Reserve and pay'));
     if (find.text('Create an account').evaluate().isNotEmpty) {
       await tap(find.text('Create an account').last);
@@ -127,6 +140,24 @@ void main() {
     );
     await tester.pumpAndSettle();
     await capture('03-bill');
+    if (const bool.fromEnvironment('SLOTSWAP_CAPTURE_DECLINE')) {
+      await tester.scrollUntilVisible(
+        find.text('Test outcome'),
+        110,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tap(find.text('Test outcome'));
+      await tap(find.text('Failure'));
+      await tester.tap(pay);
+      await tester.pump();
+      if (find.text('Processing test payment').evaluate().isNotEmpty) {
+        await binding.takeScreenshot('processing');
+      }
+      await waitFor(find.text('Payment unsuccessful'));
+      await capture('payment-failure');
+      return;
+    }
+
     await tap(pay);
     await waitFor(find.text('Booking confirmed'));
     await capture('04-confirmation');

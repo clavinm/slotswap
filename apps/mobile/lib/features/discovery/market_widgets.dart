@@ -234,6 +234,23 @@ class _MarketOfferCardState extends ConsumerState<MarketOfferCard> {
   }
 }
 
+class QuoteAmount extends StatelessWidget {
+  const QuoteAmount(this.paise, {super.key, required this.style});
+  final int paise;
+  final TextStyle style;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: marketMoney(paise),
+    excludeSemantics: true,
+    child: TweenAnimationBuilder<int>(
+      tween: IntTween(begin: paise, end: paise),
+      duration: motionDuration(context, responseMotion),
+      curve: motionCurve,
+      builder: (_, value, _) => Text(marketMoney(value), style: style),
+    ),
+  );
+}
+
 class MarketPrice extends StatelessWidget {
   const MarketPrice(this.offer, {super.key});
   final MarketOffer offer;
@@ -243,13 +260,7 @@ class MarketPrice extends StatelessWidget {
     spacing: 7,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      MotionValue(
-        child: Text(
-          marketMoney(offer.price),
-          key: ValueKey(offer.price),
-          style: type(17, weight: 800),
-        ),
-      ),
+      QuoteAmount(offer.price, style: type(17, weight: 800)),
       if (offer.savings > 0)
         Text(
           marketMoney(offer.original),
@@ -303,7 +314,17 @@ class MarketStatus extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, color: Theme.of(context).colorScheme.primary),
+        MotionEntrance(
+          key: ValueKey(title),
+          child: CircleAvatar(
+            radius: 25,
+            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+            child: Icon(
+              icon,
+              color: Theme.of(context).colorScheme.onPrimaryContainer,
+            ),
+          ),
+        ),
         const SizedBox(height: 7),
         Text(title, textAlign: TextAlign.center, style: type(17, weight: 800)),
         if (detail case final detail?)

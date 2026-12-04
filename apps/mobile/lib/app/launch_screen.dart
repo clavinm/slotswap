@@ -68,14 +68,30 @@ class _LaunchScreenState extends ConsumerState<LaunchScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TweenAnimationBuilder<double>(
-                  tween: Tween(begin: .9, end: 1),
+                  tween: Tween(begin: 0, end: 1),
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
-                      : const Duration(milliseconds: 240),
-                  curve: Curves.easeOut,
-                  builder: (_, scale, child) =>
-                      Transform.scale(scale: scale, child: child),
-                  child: const Wordmark(light: true),
+                      : const Duration(milliseconds: 590),
+                  builder: (context, progress, _) => Column(
+                    children: [
+                      TicketMark(size: 78, progress: progress),
+                      const SizedBox(height: 12),
+                      Opacity(
+                        opacity: ((progress - .28) / .5).clamp(0, 1),
+                        child: Text(
+                          'slotswap.',
+                          style: type(34, color: cream, weight: 800),
+                        ),
+                      ),
+                      Opacity(
+                        opacity: ((progress - .65) / .35).clamp(0, 1),
+                        child: Text(
+                          'Local openings, yours to book.',
+                          style: type(14, color: cream),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 24),
                 if (failed) ...[

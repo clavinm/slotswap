@@ -90,6 +90,24 @@ test.beforeAll(async () => {
   }
 });
 test.afterAll(() => db.$disconnect());
+test("finds an opening by locality and venue words in either order", async ({
+  request,
+}) => {
+  for (const q of [
+    fixture.branch.locality + " " + fixture.business.name,
+    fixture.business.name + " " + fixture.branch.locality,
+  ]) {
+    const response = await request.get("/api/marketplace", {
+      params: { q, category },
+    });
+    expect(response.ok()).toBe(true);
+    expect(
+      (await response.json()).items.some(
+        (item: { id: string }) => item.id === slotId,
+      ),
+    ).toBe(true);
+  }
+});
 test("publishes the category catalog and branch-local evening openings", async ({
   request,
 }) => {

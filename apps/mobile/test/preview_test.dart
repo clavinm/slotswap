@@ -4,7 +4,38 @@ import 'package:slotswap_mobile/shared/design.dart';
 
 import 'support/preview.dart';
 
+import 'package:slotswap_mobile/features/discovery/catalogue_search.dart';
+
 void main() {
+  test(
+    'search suggests catalogue names for typos and prioritizes prefixes',
+    () {
+      expect(catalogueSuggestions('tenis', ['Clayline Tennis Club']), [
+        'Clayline Tennis Club',
+      ]);
+      expect(
+        catalogueSuggestions('tennis', [
+          'Clayline Tennis Club',
+          'Tennis court',
+        ]),
+        ['Tennis court', 'Clayline Tennis Club'],
+      );
+      expect(catalogueSuggestions('tn', ['Clayline Tennis Club']), isEmpty);
+    },
+  );
+  testWidgets('search accepts venue and neighbourhood words in either order', (
+    tester,
+  ) async {
+    await tester.pumpWidget(readyPreview());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Search courts, salons and more'));
+    await tester.pumpAndSettle();
+    for (final query in ['kadri tennis', 'TENNIS   Kadri']) {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pumpAndSettle();
+      expect(find.text('1 opening'), findsOneWidget);
+    }
+  });
   test('formats whole rupees in Indian digit groups', () {
     expect(money(123456), '₹1,23,456');
     expect(money(-1500), '-₹1,500');

@@ -197,3 +197,11 @@ Verified M0–M8 at baseline `26fb56f`. The Flutter app now uses shared motion s
 | Backend and browser regression | All 42 Vitest tests and 49 Playwright checks passed against isolated PostgreSQL and Redis with local payment simulation. The Next.js production build, ESLint and TypeScript checks passed. |
 
 The initial iPhone checkout run caught a layout exception when switching to Cards under reduced motion. The payment panel now skips its resize animation entirely in that mode. A widget regression test and both native checkout reruns passed.
+
+## Search, dark mode and mobile motion upgrade · 4 December 2026
+
+Multi-word search now matches across catalogue fields in any order. Explore suggests names from the current catalogue, including one-letter corrections. Home, marketplace and checkout use the updated dark palette, original ticket artwork and shared motion settings. The existing booking and simulated-payment APIs supply the prices and confirmation states.
+
+Flutter analysis reported no issues and all 52 Flutter tests passed, including multi-word discovery and typo suggestions. All 42 backend tests and all 10 marketplace Playwright checks passed. The web production build and TypeScript checks passed. [Motion specifications and visual verification](MOBILE_MOTION_DESIGN.md)
+
+The two native customer API tests also passed, including the authenticated booking timeline. Reviewed the rendered iPhone and Android screens and saved three recordings. Both native simulated checkout outcomes passed. The final Android profile measured 325 of 335 raster frames over 16.67 ms, so the 60 fps performance target remains open. [Screenshots, recordings and frame measurements](MOBILE_MOTION_DESIGN.md)

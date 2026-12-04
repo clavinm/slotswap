@@ -451,6 +451,7 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
                 children: [
                   for (final day in days)
                     ChoiceChip(
+                      chipAnimationStyle: chipMotion(context),
                       label: Text(DateFormat('EEE d').format(day)),
                       selected: day == _date,
                       showCheckmark: false,
@@ -588,6 +589,9 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
         subtitle: selected == null
             ? 'Your appointment'
             : '${DateFormat('h:mm a').format(marketLocalTime(selected.startsAt, venue.timezone))} · ${selected.resource}',
+        details: selected == null
+            ? null
+            : '${venue.name} · ${DateFormat('EEE, d MMM').format(marketLocalTime(selected.startsAt, venue.timezone))} · ${selected.endsAt.difference(selected.startsAt).inMinutes} min',
         action: _reserving ? 'Reserving…' : 'Reserve and pay',
         onPressed: ready ? _reserve : null,
       ),
@@ -789,13 +793,7 @@ class _SlotTile extends StatelessWidget {
                       spacing: 5,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        MotionValue(
-                          child: Text(
-                            marketMoney(quote.price),
-                            key: ValueKey(quote.price),
-                            style: type(15, weight: 800),
-                          ),
-                        ),
+                        QuoteAmount(quote.price, style: type(15, weight: 800)),
                         if (quote.price < quote.original)
                           Text(
                             marketMoney(quote.original),

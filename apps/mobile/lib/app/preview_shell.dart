@@ -33,14 +33,15 @@ class PreviewShell extends StatelessWidget {
       },
       child: Scaffold(
         body: navigation,
-        bottomNavigationBar: DecoratedBox(
-          decoration: BoxDecoration(
-            color: c.surface,
-            border: Border(top: BorderSide(color: c.outlineVariant)),
-          ),
-          child: SafeArea(
-            top: false,
-            minimum: const EdgeInsets.fromLTRB(8, 3, 8, 4),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(12, 4, 12, 5),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.surface,
+              border: Border.all(color: c.outlineVariant),
+              borderRadius: BorderRadius.circular(23),
+            ),
             child: Row(
               children: [
                 for (final (i, item) in [

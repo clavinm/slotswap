@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/design.dart';
 import '../../shared/motion.dart';
+import 'category_art.dart';
 import 'discovery.dart';
 import '../customer/customer_data.dart';
 import 'market_widgets.dart';
@@ -109,12 +110,30 @@ class MarketHome extends ConsumerWidget {
 
     return SafeArea(
       bottom: false,
-      child: RefreshIndicator(
+      child: _HomeRefresh(
         onRefresh: refresh,
         child: CustomScrollView(
           key: const PageStorageKey('market-home'),
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            SliverAppBar(
+              floating: true,
+              automaticallyImplyLeading: false,
+              primary: false,
+              titleSpacing: 20,
+              toolbarHeight:
+                  MediaQuery.textScalerOf(context).scale(14) > 18 ||
+                      MediaQuery.sizeOf(context).width < 350
+                  ? 102
+                  : 58,
+              title: HomeMasthead(
+                area: location,
+                onArea: onArea,
+                onAccount: onAccount,
+                onAlerts: onAlerts,
+                unreadAlerts: unread,
+              ),
+            ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
               sliver: SliverToBoxAdapter(
@@ -123,13 +142,6 @@ class MarketHome extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      HomeMasthead(
-                        area: location,
-                        onArea: onArea,
-                        onAccount: onAccount,
-                        onAlerts: onAlerts,
-                        unreadAlerts: unread,
-                      ),
                       const SizedBox(height: 8),
                       _MarketSearch(
                         onTap: () => onExplore(MarketEntry(focusSearch: true)),
@@ -332,6 +344,69 @@ Iterable<MarketOffer> uniqueBusinesses(List<MarketOffer> offers) sync* {
   }
 }
 
+class _HomeRefresh extends StatefulWidget {
+  const _HomeRefresh({required this.onRefresh, required this.child});
+  final Future<void> Function() onRefresh;
+  final Widget child;
+  @override
+  State<_HomeRefresh> createState() => _HomeRefreshState();
+}
+
+class _HomeRefreshState extends State<_HomeRefresh> {
+  RefreshIndicatorStatus? status;
+  @override
+  Widget build(BuildContext context) {
+    final active =
+        status != null &&
+        status != RefreshIndicatorStatus.canceled &&
+        status != RefreshIndicatorStatus.done;
+    return Stack(
+      children: [
+        RefreshIndicator.noSpinner(
+          onRefresh: widget.onRefresh,
+          semanticsLabel: 'Refresh openings',
+          onStatusChange: (next) {
+            if (mounted) setState(() => status = next);
+          },
+          child: widget.child,
+        ),
+        if (active)
+          Positioned(
+            top: 8,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: Center(
+                child: Semantics(
+                  liveRegion: true,
+                  label: status == RefreshIndicatorStatus.refresh
+                      ? 'Refreshing openings'
+                      : 'Pull to refresh',
+                  child: MotionEntrance(
+                    child: Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      elevation: 3,
+                      shape: const CircleBorder(),
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: TicketMark(
+                          size: 28,
+                          progress: status == RefreshIndicatorStatus.drag
+                              ? .35
+                              : 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _MarketShelf extends StatelessWidget {
   const _MarketShelf(this.title, this.items, {required this.onMore});
   final String title;
@@ -392,7 +467,14 @@ class _MarketCategoryTile extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: SizedBox(height: 68, child: MarketImage(category.name)),
+            child: SizedBox(
+              height: 68,
+              width: double.infinity,
+              child: CategoryArt(
+                category.name,
+                fallback: MarketImage(category.name),
+              ),
+            ),
           ),
           const SizedBox(height: 4),
           Text(category.name, style: type(12, weight: 800)),
@@ -488,7 +570,11 @@ class _MarketPromotionsState extends State<_MarketPromotions> {
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [court, Color(0xd5122d25), Color(0x40122d25)],
+                        colors: [
+                          Color(0xff26170f),
+                          Color(0xd9332317),
+                          Color(0x301b1410),
+                        ],
                         stops: [0, .52, 1],
                       ),
                     ),

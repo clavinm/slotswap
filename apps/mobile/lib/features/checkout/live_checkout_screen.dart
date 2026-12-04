@@ -38,6 +38,7 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
   LiveCheckout? _booking;
   Object? _error;
   bool _busy = false;
+  bool _submittingPayment = false;
   bool _active = true;
   bool _showQr = false;
   bool _unverified = false;
@@ -115,6 +116,12 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
       if (!mounted || _read != cancel) return;
       if (_booking != null && _booking!.status != result.status) {
         ref.invalidate(bookingHistoryProvider);
+      }
+      if (_booking != null &&
+          !_booking!.confirmed &&
+          result.confirmed &&
+          !widget.details) {
+        selectionFeedback(context);
       }
       setState(() {
         _booking = result;
@@ -253,6 +260,36 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
         booking.status == 'RESERVED' &&
         booking.payment == null &&
         booking.simulation) {
+      if (_submittingPayment && _busy) {
+        return Scaffold(
+          appBar: AppBar(title: const Text('Test payment')),
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: motionDuration(context, entranceMotion),
+                    builder: (_, progress, _) =>
+                        TicketMark(size: 74, progress: progress),
+                  ),
+                  const SizedBox(height: 18),
+                  Text('Processing test payment', style: type(23, weight: 800)),
+                  const SizedBox(height: 8),
+                  Text(marketMoney(booking.total), style: type(21)),
+                  const SizedBox(height: 18),
+                  const SizedBox(
+                    width: 112,
+                    child: MotionProgress('Awaiting payment confirmation'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
       return NativePaymentScreen(
         booking: booking,
         holdSeconds: _holdSeconds,
@@ -260,8 +297,15 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
         canPay: !_unverified,
         onCheck: _unverified && !_busy ? _refresh : null,
         error: error,
-        onPay: (method, outcome) =>
-            _command((api) => api.start(widget.id, method, outcome)),
+        onPay: (method, outcome) async {
+          if (_busy) return;
+          _submittingPayment = true;
+          try {
+            await _command((api) => api.start(widget.id, method, outcome));
+          } finally {
+            _submittingPayment = false;
+          }
+        },
         onCancel: booking.canCancel && !_busy ? _askCancel : null,
       );
     }
@@ -311,6 +355,24 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (booking.failed || pending || booking.status == 'EXPIRED')
+            MotionEntrance(
+              key: ValueKey(booking.status),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
+                child: Icon(
+                  pending
+                      ? Icons.schedule_rounded
+                      : booking.failed
+                      ? Icons.error_outline_rounded
+                      : Icons.timer_off_outlined,
+                  color: pending
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.error,
+                  size: 48,
+                ),
+              ),
+            ),
           CheckoutOrder(booking),
           const SizedBox(height: 16),
           if (booking.held)
@@ -388,12 +450,7 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(18, 6, 18, 20),
           children: [
-            const Center(
-              child: ConfirmationMark(
-                background: Color(0xffdff3e6),
-                foreground: Color(0xff176b4a),
-              ),
-            ),
+            const Center(child: TicketSeal()),
             const SizedBox(height: 9),
             Text(
               booking.status == 'COMPLETED' || ended
@@ -411,51 +468,55 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
               style: type(13, color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: 15),
-            Card(
-              margin: EdgeInsets.zero,
-              color: colors.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
-                side: BorderSide(color: colors.outlineVariant),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  CheckoutOrder(booking),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(13, 9, 13, 4),
-                    child: _ReceiptFacts(booking),
-                  ),
-                  const _TicketPerforation(),
-                  if (booking.ticket != null) ...[
-                    if (_showQr) ...[
-                      QrImageView(
-                        data: booking.ticket!,
-                        size: 176,
-                        backgroundColor: Colors.white,
-                        semanticsLabel: 'One-time check-in QR ticket',
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Text(
-                          'Show this QR at the branch from 30 minutes before your appointment until it ends.',
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ] else
-                      TextButton.icon(
-                        onPressed: error != null
-                            ? null
-                            : () => setState(() => _showQr = true),
-                        icon: const Icon(Icons.qr_code_2_rounded),
-                        label: const Text('Show check-in QR'),
-                      ),
-                  ] else if (booking.redeemedAt != null)
-                    const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Text('Ticket checked in'),
+            MotionEntrance(
+              duration: const Duration(milliseconds: 480),
+              travel: -18,
+              child: Card(
+                margin: EdgeInsets.zero,
+                color: colors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  side: BorderSide(color: colors.outlineVariant),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ReceiptStage(.12, child: CheckoutOrder(booking)),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(13, 9, 13, 4),
+                      child: ReceiptStage(.34, child: _ReceiptFacts(booking)),
                     ),
-                ],
+                    const _TicketPerforation(),
+                    if (booking.ticket != null) ...[
+                      if (_showQr) ...[
+                        QrImageView(
+                          data: booking.ticket!,
+                          size: 176,
+                          backgroundColor: Colors.white,
+                          semanticsLabel: 'One-time check-in QR ticket',
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.all(8),
+                          child: Text(
+                            'Show this QR at the branch from 30 minutes before your appointment until it ends.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ] else
+                        TextButton.icon(
+                          onPressed: error != null
+                              ? null
+                              : () => setState(() => _showQr = true),
+                          icon: const Icon(Icons.qr_code_2_rounded),
+                          label: const Text('Show check-in QR'),
+                        ),
+                    ] else if (booking.redeemedAt != null)
+                      const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Text('Ticket checked in'),
+                      ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 9),
@@ -575,6 +636,19 @@ class _ReceiptFacts extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
+      if (booking.confirmed)
+        Text(
+          'Amount paid ${marketMoney(booking.total)}',
+          style: type(16, weight: 800),
+        ),
+      if (booking.confirmed && booking.savings > 0)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            'Saved ${marketMoney(booking.savings)}',
+            style: type(14, color: Theme.of(context).colorScheme.secondary),
+          ),
+        ),
       Text('Booking reference', style: type(12, weight: 800)),
       SelectableText(booking.id, style: type(11)),
       const SizedBox(height: 7),

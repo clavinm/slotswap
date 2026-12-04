@@ -18,7 +18,9 @@ typedef VenueSummary = ({
   String? category,
   Uri? photo,
 });
+typedef BookingEvent = ({String status, DateTime at});
 typedef BookingSummary = ({
+  List<BookingEvent> timeline,
   String id,
   String status,
   String service,
@@ -134,6 +136,13 @@ class CustomerRepository {
       (m) => (
         id: m.text('id'),
         status: m.text('status'),
+        timeline: [
+          for (final entry in m.values['timeline'] as List? ?? [])
+            (
+              status: _Object(entry).text('status'),
+              at: _Object(entry).instant('at'),
+            ),
+        ],
         service: m.text('service'),
         venue: (
           id: m.text('businessId'),

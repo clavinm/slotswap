@@ -65,7 +65,22 @@ test("native history and saved venue reads are private, paged and current", asyn
     expect((await (await get("/api/bookings")).json()).items).toEqual([]);
     expect(
       (await (await get("/api/bookings?history=cancelled")).json()).items,
-    ).toMatchObject([{ id, status: "CANCELLED" }]);
+    ).toMatchObject([
+      {
+        id,
+        status: "CANCELLED",
+        timeline: expect.arrayContaining([
+          expect.objectContaining({
+            status: "RESERVED",
+            at: expect.any(String),
+          }),
+          expect.objectContaining({
+            status: "CANCELLED",
+            at: expect.any(String),
+          }),
+        ]),
+      },
+    ]);
     const held = await f.slot();
     const second = await page.request.post("/api/bookings/reserve", {
       headers: headers(),

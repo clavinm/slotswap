@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
+
+import 'catalogue_search.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -227,46 +230,32 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
               titleSpacing: 16,
               backgroundColor: Theme.of(context).scaffoldBackgroundColor,
               toolbarHeight: 66,
-              title: TextField(
+              title: CatalogueSearch(
+                key: ValueKey(widget.location),
                 controller: _search,
-                focusNode: _focus,
-                textInputAction: TextInputAction.search,
-                inputFormatters: [LengthLimitingTextInputFormatter(100)],
+                focus: _focus,
+                hint: 'Search openings',
+                options: {
+                  for (final item in categories.value ?? <MarketCategory>[])
+                    item.name,
+                  for (final offer in cards) ...[
+                    offer.business,
+                    offer.service,
+                    offer.locality,
+                  ],
+                },
                 onSubmitted: _submitSearch,
                 onChanged: (value) {
                   _debounce?.cancel();
+                  if (value.isEmpty) {
+                    _submitSearch('');
+                    return;
+                  }
                   _debounce = Timer(
-                    const Duration(milliseconds: 300),
+                    const Duration(milliseconds: 250),
                     () => _submitSearch(value),
                   );
                 },
-                decoration: InputDecoration(
-                  hintText: 'Search openings',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  filled: true,
-                  fillColor: colors.surface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: colors.outlineVariant),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: colors.outlineVariant),
-                  ),
-                  suffixIcon: ListenableBuilder(
-                    listenable: _search,
-                    builder: (_, _) => _search.text.isEmpty
-                        ? const SizedBox.shrink()
-                        : IconButton(
-                            tooltip: 'Clear search',
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: () {
-                              _search.clear();
-                              _submitSearch('');
-                            },
-                          ),
-                  ),
-                ),
               ),
             ),
             SliverToBoxAdapter(
