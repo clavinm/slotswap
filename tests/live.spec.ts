@@ -469,6 +469,7 @@ test("a marketplace browser reconnects after losing the replica listener and cat
 test("an open marketplace reprices a managed offer in both directions and removes its discount on expiry", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const f = await inventory(),
     slot = await f.slot();
   await db.business.update({
@@ -497,6 +498,10 @@ test("an open marketplace reprices a managed offer in both directions and remove
     });
     await refreshDealPrices();
     await expect(card.locator("strong")).toHaveText(expected);
+    await expect(card.locator(".quoted-price")).toHaveCSS(
+      "animation-name",
+      "none",
+    );
   }
   await db.deal.update({
     where: { id: d!.id },

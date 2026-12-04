@@ -1,3 +1,4 @@
+import { CalendarSearch } from "lucide-react";
 import { headers } from "next/headers";
 import { viewer } from "@/server/auth";
 import { LiveUpdates } from "@/components/live-updates";
@@ -22,7 +23,7 @@ export default async function Page({
   const input = parseFilters(await searchParams);
   if (!input.success)
     return (
-      <main id="main" className="wrap market">
+      <main id="main" tabIndex={-1} className="wrap market">
         <h1>Check your filters</h1>
         <p role="alert">
           Choose a valid date, price range and search location.
@@ -40,7 +41,7 @@ export default async function Page({
     }),
   ]);
   return (
-    <main id="main" className="wrap market">
+    <main id="main" tabIndex={-1} className="wrap market">
       <LiveUpdates scope={user ? "feed" : "marketplace"} />
       <div className="market-title">
         <h1>Explore appointments</h1>
@@ -78,6 +79,7 @@ export default async function Page({
         </ul>
       ) : (
         <div className="empty-filter">
+          <CalendarSearch aria-hidden />
           <h3>No openings match these filters</h3>
           <p>Try another date or widen your search radius.</p>
           <Link href="/marketplace">Show all appointments</Link>

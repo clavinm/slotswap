@@ -30,7 +30,7 @@ export async function WorkspaceHome({
   const current = workspaces[role];
   const rows = await workspaceRows(user, personal, history, page);
   return (
-    <main id="main" className="wrap workspace">
+    <main id="main" tabIndex={-1} className="wrap workspace">
       <LiveUpdates scope={role === "customer" ? "feed" : "personal"} />
       <Link href="/marketplace">Explore appointments</Link>
       <p className="context">

@@ -4,6 +4,7 @@ export default function Loading() {
     <main
       className="wrap py-12"
       id="main"
+      tabIndex={-1}
       role="status"
       aria-label="Loading page"
     >

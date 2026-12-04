@@ -75,3 +75,8 @@ Use one merchant order per reservation and one full-refund identifier per operat
 - Use appointment dates for the statement so owners can reconcile the same inventory in the calendar. Apply refunds to the originating appointment cohort and preserve the frozen commission rate. A completed ₹900 booking at 10% yields ₹90 platform commission and ₹810 business earnings before other expenses.
 - Measure slot occupancy using exclusive bookable intervals. Exclude blocked and retired intervals from capacity. Count recovered revenue only for replacement deals with a source booking. Manual discounted offers still contribute to general revenue and deal conversion.
 - Use the existing cancellation and refund transitions for eligible owner calendar cancellations. Scope the booking to the selected business and record the owner as actor. Keep dispute resolution, user suspension and business suspension auditable and independent of monetary settlement.
+
+### Phase 11 — Presentation and motion
+
+- Server-render appointment prices, booking steps and report values in their final state. GSAP runs the landing entrance only when the visitor permits motion and reverts it if their preference changes. CSS handles short feedback on updated values, dialogs and confirmation.
+- Use the platform theme for the simulated payment sheet and chart tooltip. Keep the checkout’s orange accent in both themes, show currency and percentage units on chart axes, and retain the daily statement for exact values.

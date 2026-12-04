@@ -10,6 +10,10 @@ import {
   CartesianGrid,
 } from "recharts";
 import type { Report } from "@/server/reports/analytics";
+const axisNumber = new Intl.NumberFormat("en-IN", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 export function Trends({ days }: { days: Report["daily"] }) {
   const [metric, setMetric] = useState<
     "revenue" | "occupancy" | "cancellations"
@@ -31,23 +35,43 @@ export function Trends({ days }: { days: Report["daily"] }) {
           </select>
         </label>
       </div>
-      <div className="report-plot">
+      <div className="report-plot" key={metric}>
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
           <LineChart
+            title={`Daily ${metric} by appointment date`}
             data={values}
             margin={{ top: 12, right: 16, bottom: 6, left: 4 }}
           >
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis
+              tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+              tickLine={false}
               dataKey="day"
               tickFormatter={(d) => String(d).slice(5)}
               minTickGap={28}
             />
             <YAxis
-              width={64}
+              width={58}
+              tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+              tickLine={false}
+              allowDecimals={metric !== "cancellations"}
+              tickFormatter={(n: number) =>
+                metric === "occupancy"
+                  ? n + "%"
+                  : (metric === "revenue" ? "₹" : "") + axisNumber.format(n)
+              }
               domain={metric === "occupancy" ? [0, 100] : [0, "auto"]}
             />
-            <Tooltip />
+            <Tooltip
+              isAnimationActive={false}
+              contentStyle={{
+                backgroundColor: "var(--card)",
+                border: "1px solid var(--border)",
+                borderRadius: 8,
+                color: "var(--foreground)",
+              }}
+              itemStyle={{ color: "var(--foreground)" }}
+            />
             <Line
               type="linear"
               dataKey={metric}

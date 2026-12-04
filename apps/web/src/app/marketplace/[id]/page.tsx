@@ -121,7 +121,7 @@ export default async function Listing({
     ),
   );
   return (
-    <main id="main" className="wrap market listing">
+    <main id="main" tabIndex={-1} className="wrap market listing">
       <LiveUpdates scope={user ? "feed" : "marketplace"} />
       <Link className="market-text" href="/marketplace">
         ← All appointments
@@ -174,7 +174,9 @@ export default async function Listing({
                     {selected.capacity === 1 ? "guest" : "guests"}
                   </p>
                   <p>
-                    <strong>{money(selected.price)}</strong>{" "}
+                    <strong className="quoted-price" key={selected.price}>
+                      {money(selected.price)}
+                    </strong>{" "}
                     {selected.price < selected.original && (
                       <>
                         <s>{money(selected.original)}</s> ·{" "}

@@ -53,7 +53,7 @@ export default function SignIn() {
     }
   }
   return (
-    <main className="wrap workspace" id="main">
+    <main className="wrap workspace" id="main" tabIndex={-1}>
       <Card className="mx-auto max-w-md gap-5 p-7">
         <h1 className="text-4xl!">{register ? "Create account" : "Sign in"}</h1>
         <form onSubmit={submit} className="grid gap-4">

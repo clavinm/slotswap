@@ -1,9 +1,10 @@
+import { Hero } from "@/components/hero";
 import { headers } from "next/headers";
 import { viewer } from "@/server/auth";
 import { LiveUpdates } from "@/components/live-updates";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, Clock3, MapPin } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Clock3, MapPin } from "lucide-react";
 import { database } from "@slotswap/database";
 import { Directory } from "@/components/directory";
 import { search } from "@/server/marketplace/search";
@@ -40,7 +41,7 @@ export default async function Home() {
   return (
     <main id="main" className="wrap" tabIndex={-1}>
       <LiveUpdates scope={user ? "feed" : "marketplace"} />
-      <section className="hero">
+      <Hero>
         <div className="intro">
           <h1>
             Make time for
@@ -50,12 +51,14 @@ export default async function Home() {
             Find last-minute openings at sports courts, salons and gaming
             centres around Mangaluru.
           </p>
-          <Link className="hero-action" href="/marketplace">
-            Find an appointment
-          </Link>
-          <a className="hero-secondary" href="#categories">
-            Explore categories <ArrowDown size={15} />
-          </a>
+          <div className="hero-links">
+            <Link className="hero-action" href="/marketplace">
+              Find an appointment <ArrowUpRight size={17} aria-hidden />
+            </Link>
+            <a className="hero-secondary" href="#categories">
+              Explore categories <ArrowDown size={15} />
+            </a>
+          </div>
         </div>
         <figure className="feature">
           <Image
@@ -67,20 +70,22 @@ export default async function Home() {
           />
           {o && (
             <figcaption>
-              <span className="feature-meta">
-                <Clock3 size={15} />
-                {appointment(o.startsAt, o.timezone)} · {o.duration} min
-              </span>
-              <strong>
-                <Link href={detailHref(o)}>{o.business}</Link>
-              </strong>
+              <div className="feature-info">
+                <span className="feature-meta">
+                  <Clock3 size={15} />
+                  {appointment(o.startsAt, o.timezone)} · {o.duration} min
+                </span>
+                <strong>
+                  <Link href={detailHref(o)}>{o.business}</Link>
+                </strong>
+              </div>
               <span className="pricing">
                 {money(o.price)} <s>{money(o.original)}</s>
               </span>
             </figcaption>
           )}
         </figure>
-      </section>
+      </Hero>
       <Directory names={categories.map((c) => c.name)} />
       <div className="home-guide">
         <section>

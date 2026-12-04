@@ -1,6 +1,6 @@
 # SlotSwap project status
 
-**Current milestone:** Phase 10 is COMPLETED. Phase 11 is next. Phase 6’s separate merchant-hosted Juspay verification remains pending.
+**Current milestone:** Phase 11 is COMPLETED. Phase 12 is next. Phase 6’s separate merchant-hosted Juspay verification remains pending.
 
 ## Phase 0 — Repository inspection and planning
 
@@ -424,3 +424,41 @@ Ran the final source in a fresh directory against an empty local PostgreSQL data
 | `npm run build` | Production build passed. |
 | `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` | 33 of 33 browser tests passed in 22.6 seconds. Two separate 100-request booking races each yielded one persisted hold and 99 conflicts. |
 | Local services and repository | The isolated test services stopped after the run. The development health endpoint confirmed PostgreSQL and Redis were available. Git integrity and whitespace checks passed. Local environment files remained ignored. |
+
+## Phase 11 — Premium UI and animations
+
+**COMPLETED** · 2026-12-04 (Asia/Kolkata)
+
+### Prerequisites
+
+Reviewed the project plan, status, architecture and decisions for Phases 0–10 and compared the repository specification with the supplied master file. A fresh export of Phase 10 checkpoint `38f1f52` passed formatting, lint, type checking, a production build, 41 integration tests and 33 browser tests. Ten migrations applied to empty local PostgreSQL, the second deployment found none pending, and both seed runs succeeded. Both 100-request booking races yielded one persisted hold and 99 conflicts. Phase 6’s separate hosted Juspay check still requires a merchant sandbox account.
+
+### Changes and decisions
+
+- The landing page presents the featured appointment’s time, business and price as a ticket over the court photograph. The [hero component](apps/web/src/components/hero.tsx) scopes its GSAP entrance to visitors who allow motion. The [marketplace styles](apps/web/src/app/marketplace.css) distinguish updated prices, stage result cards and keep the mobile navigation and action targets visible.
+- The [checkout](apps/web/src/app/checkout/[id]/page.tsx) shows reservation, payment and ticket progress from persisted booking state. The local payment sheet supports both themes, and confirmation presents its checkmark immediately in reduced-motion mode.
+- [Dashboard charts](apps/web/src/features/reports/trends.tsx) show currency or percentage units, a theme-aware tooltip and exact values in the daily statement. The marketplace has a dedicated loading skeleton, a reset action for empty results and a retry that refetches the failed route. The skip link targets focusable main content.
+- No database migration or additional service configuration is required. Run `npm ci` to install the pinned GSAP dependency. The UI checks used isolated local PostgreSQL, Redis and simulated payment. The [decision log](DECISIONS.md) records the motion and theming choices.
+
+### Verification
+
+| Acceptance check | Observed result |
+| --- | --- |
+| Phone, tablet and desktop | All six [Chrome walkthroughs](tests/presentation.spec.ts) passed at 360, 768 and 1440 CSS pixels in both light and dark modes. Each searched for a fixture appointment, reserved it, paid with a simulated wallet, opened the owner's occupancy chart and expanded statement, and found the confirmed booking on the week calendar. Width checks passed on discovery, listing, checkout, payment, receipt, report and calendar. |
+| Keyboard and navigation | Mobile bottom navigation and desktop primary navigation reached the marketplace and workspace. The skip link focused the main content. Enter opened the payment dialog, Escape restored focus to its opener, and the payment button remained fully within the viewport. The category dialog and theme persistence also passed their existing browser checks. |
+| Motion | A live offer changed to ₹139.97 and ₹179.96 and returned to ₹199.95 at expiry with reduced motion enabled. The price's computed animation was disabled. Confirmation displayed the checkmark in both modes, with the stroke animation active only when motion was permitted. |
+| Charts and themes | The owner chart displayed a 100% axis label for occupancy, and the daily table exposed the exact earnings column. On the local development dashboard at 768 pixels the computed chart-label contrast was 5.97 to 1 in light mode and 9.59 to 1 in dark mode. |
+| Loading, empty and error states | Chrome displayed the streamed marketplace loading state while a test replica waited on an unavailable database, then showed the retry action. After the replica restarted with its local database available, clicking **Try again** restored the marketplace. A separate browser walkthrough searched for an unmatched term, displayed the empty state and restored the cards via **Show all appointments**. |
+
+The first combined run passed the 33 earlier browser tests. All six new walkthroughs reached the chart but looked for an internal Recharts class that the renderer did not emit. The final tests check the visible percentage label. Verification also replaced the old error-boundary reset with the framework's data-refetching retry action.
+
+| Clean verification command | Actual result |
+| --- | --- |
+| `npm ci` | Installed locked dependencies and generated the Prisma client. npm reported zero known vulnerabilities. |
+| `npm run db:migrate` twice and `npm run db:seed` twice | Ten migrations applied, the second deployment found none pending, and both seeds succeeded. |
+| `npm run format:check`, `npm run lint`, `npm run typecheck` | All passed. |
+| `npm test` | 41 of 41 integration tests passed in eight files in 12.88 seconds. |
+| `npm run build` | Production build passed. |
+| `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` | 39 of 39 browser tests passed in 43.4 seconds. Both 100-request races produced one persisted hold and 99 conflicts. The isolated data services shut down. |
+
+**Next phase.** Phase 12 covers testing, security and reliability. Browser evidence above covers Chrome. Merchant-hosted Juspay verification remains tracked separately under Phase 6.

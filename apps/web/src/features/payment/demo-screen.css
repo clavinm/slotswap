@@ -475,3 +475,62 @@
     padding-top: max(0.75rem, env(safe-area-inset-top));
   }
 }
+
+.dark .demo-pay {
+  color-scheme: dark;
+  --pay-orange: #ff9b62;
+  --pay-line: #51443e;
+  --pay-soft: #cebfba;
+  background: #1c1919;
+  color: #fff6f0;
+  border-color: var(--pay-line);
+}
+.dark .demo-pay :is(.pay-card, .pay-option, .pay-dock) {
+  background: #292323;
+  border-color: var(--pay-line);
+}
+.dark
+  .demo-pay
+  :is(
+    .pay-option[data-selected="true"],
+    .pay-app:has(:checked),
+    .pay-vpa:has(:checked)
+  ) {
+  border-color: var(--pay-orange);
+}
+.dark
+  .demo-pay
+  :is(
+    .pay-option[data-selected="true"] .pay-option-label,
+    .pay-app:has(:checked),
+    .pay-vpa:has(:checked),
+    .pay-instrument,
+    .pay-vpa
+  ) {
+  background: #392c27;
+  color: #f5d7c7;
+}
+.dark .demo-pay :is(.pay-title > span, .pay-offer summary span) {
+  color: #ffc5a1;
+  background: #483026;
+}
+.dark .demo-pay :is(.pay-booking small, .pay-dock > p) {
+  color: var(--pay-soft);
+}
+.dark .demo-pay :is(.pay-saving, .pay-saving span) {
+  background: #23372a;
+  color: #bae7be;
+}
+.dark .demo-pay :is(.pay-discount, .pay-dock > p svg) {
+  color: #a1deb1;
+}
+.dark .demo-pay .pay-dock > p[role="alert"] {
+  color: #ffbab0;
+}
+.dark .demo-pay .logo-2 {
+  color: #7ec9fa;
+}
+.dark .demo-pay .pay-submit {
+  background: #ffa36b;
+  color: #311b10;
+}

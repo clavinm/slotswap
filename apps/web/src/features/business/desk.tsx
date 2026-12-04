@@ -15,7 +15,7 @@ export function BusinessDesk({
   const { business, branch, date, categories, slots } = data;
   const endpoint = "/api/businesses/" + business.id + "/manage";
   return (
-    <main id="main" className="wrap workspace business-desk">
+    <main id="main" tabIndex={-1} className="wrap workspace business-desk">
       <LiveUpdates scope="business" businessId={business.id} />
       <Link className="back" href="/workspace/owner">
         ← Your businesses

@@ -334,25 +334,34 @@ test("public discovery returns a sanitized retryable error when PostgreSQL is un
   page,
 }) => {
   const target = "http://127.0.0.1:3481";
-  const child = spawn(
-    process.execPath,
-    [
-      resolve("node_modules/next/dist/bin/next"),
-      "start",
-      "--hostname",
-      "127.0.0.1",
-      "--port",
-      "3481",
-    ],
-    {
-      cwd: resolve("apps/web"),
-      env: {
-        ...process.env,
-        DATABASE_URL: "postgresql://local@127.0.0.1:1/unavailable",
+  const replica = (databaseUrl: string) =>
+    spawn(
+      process.execPath,
+      [
+        resolve("node_modules/next/dist/bin/next"),
+        "start",
+        "--hostname",
+        "127.0.0.1",
+        "--port",
+        "3481",
+      ],
+      {
+        cwd: resolve("apps/web"),
+        env: {
+          ...process.env,
+          DATABASE_URL: databaseUrl,
+        },
+        stdio: ["ignore", "pipe", "pipe"],
       },
-      stdio: ["ignore", "pipe", "pipe"],
-    },
-  );
+    );
+  let child = replica("postgresql://local@127.0.0.1:1/unavailable");
+  async function stopReplica() {
+    if (child.exitCode === null && child.signalCode === null) {
+      const stopped = once(child, "exit");
+      child.kill();
+      await stopped;
+    }
+  }
   try {
     await expect
       .poll(
@@ -371,14 +380,25 @@ test("public discovery returns a sanitized retryable error when PostgreSQL is un
     expect(await error.json()).toEqual({
       error: "Marketplace temporarily unavailable.",
     });
-    await page.goto(target + "/marketplace");
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await page.goto(target + "/marketplace", { waitUntil: "commit" });
+    await expect(
+      page.getByRole("status").filter({ hasText: "Loading appointments" }),
+    ).toBeVisible();
+    const retry = page.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    await stopReplica();
+    child = replica(process.env.DATABASE_URL!);
+    await expect
+      .poll(async () =>
+        (await request.get(target + "/api/health").catch(() => null))?.status(),
+      )
+      .toBe(200);
+    await retry.click();
+    await expect(
+      page.getByRole("heading", { name: "Explore appointments" }),
+    ).toBeVisible();
   } finally {
-    if (child.exitCode === null && child.signalCode === null) {
-      const stopped = once(child, "exit");
-      child.kill();
-      await stopped;
-    }
+    await stopReplica();
   }
 });
 

@@ -1,33 +1,12 @@
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { database } from "@slotswap/database";
-import { auth } from "../apps/web/src/server/auth";
+import { login } from "./support/login";
 import { inventory } from "../packages/domain/tests/fixture";
 import { requireTestServices } from "../packages/database/tests/local-target";
 requireTestServices();
 const db = database(),
   origin = "http://127.0.0.1:3478";
-async function login(ctx: BrowserContext) {
-  const email = randomUUID() + "@example.test";
-  const res = await auth().api.signUpEmail({
-    asResponse: true,
-    body: { email, name: "Ticket holder", password: randomUUID() },
-  });
-  expect(res.ok).toBe(true);
-  await ctx.addCookies(
-    res.headers.getSetCookie().map((h) => {
-      const pair = h.split(";")[0],
-        i = pair.indexOf("=");
-      return {
-        url: origin,
-        name: pair.slice(0, i),
-        value: pair.slice(i + 1),
-        httpOnly: true,
-      };
-    }),
-  );
-  return db.user.findUniqueOrThrow({ where: { email } });
-}
 test.afterAll(() => db.$disconnect());
 test("customer reserves, pays, reopens the QR from history and presents it at the owner desk", async ({
   page,

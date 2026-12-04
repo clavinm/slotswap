@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { DisputeForm } from "@/features/reports/controls";
 import { LiveUpdates } from "@/components/live-updates";
 import Link from "next/link";
@@ -69,17 +70,42 @@ export default async function Checkout({
   const status = b.status.toLowerCase().replaceAll("_", " "),
     original = b.originalPaise ?? b.pricePaise;
   const lead = b.cancelLeadMinutes ?? cancellationLeadMinutes();
+  const confirmed = b.status === "CONFIRMED" || b.status === "COMPLETED";
   return (
-    <main className="wrap workspace" id="main">
+    <main className="wrap workspace" id="main" tabIndex={-1}>
       <LiveUpdates scope="personal" />
       <Link href="/workspace/customer">← Booking history</Link>
-      <h1>
+      <h1 className="receipt-title" aria-live="polite" aria-atomic="true">
+        {confirmed && (
+          <span className="confirmation-mark">
+            <Check aria-hidden />
+          </span>
+        )}
         {held
           ? "Reservation checkout"
           : b.status === "CONFIRMED"
             ? "Booking confirmed"
             : "Booking details"}
       </h1>
+      {(held || confirmed) && (
+        <ol className="booking-steps" aria-label="Booking progress">
+          {["Reserved", "Payment", "Ticket"].map((step, i) => {
+            const current = confirmed ? 2 : 1;
+            return (
+              <li
+                key={step}
+                aria-current={i === current ? "step" : undefined}
+                data-done={i < current}
+              >
+                <span aria-hidden>
+                  {i < current ? <Check size={14} /> : i + 1}
+                </span>
+                {step}
+              </li>
+            );
+          })}
+        </ol>
+      )}
       <div className="checkout-layout">
         <section className="desk-panel space-y-3">
           <h2>{b.slot.service.name}</h2>

@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { Gamepad2, Scissors, Volleyball, Clock3 } from "lucide-react";
+import {
+  Gamepad2,
+  Scissors,
+  Volleyball,
+  Clock3,
+  ArrowUpRight,
+} from "lucide-react";
 import type { Offer } from "@/server/marketplace/search";
 import { money, appointment, detailHref } from "./query";
 import { Countdown } from "./time";
@@ -48,7 +54,9 @@ export function OfferCard({ o }: { o: Offer }) {
       </p>
       <div className="offer-foot">
         <span>
-          <strong>{money(o.price)}</strong>{" "}
+          <strong key={o.price} className="quoted-price">
+            {money(o.price)}
+          </strong>{" "}
           {o.original > o.price && (
             <>
               <s>{money(o.original)}</s> · Save {money(o.original - o.price)}
@@ -56,7 +64,7 @@ export function OfferCard({ o }: { o: Offer }) {
           )}
         </span>
         <Link aria-label={"View slot at " + o.business} href={detailHref(o)}>
-          View slot
+          View slot <ArrowUpRight size={15} aria-hidden />
         </Link>
       </div>
       {o.nextPriceAt && <Countdown pricing cutoff={o.nextPriceAt} />}
