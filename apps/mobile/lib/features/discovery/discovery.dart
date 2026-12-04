@@ -8,21 +8,20 @@ class HomeScreen extends StatelessWidget {
     super.key,
     required this.area,
     required this.onArea,
-    required this.onAccount,
+    required this.onSearch,
     required this.onExplore,
     required this.onVenue,
     required this.saved,
     required this.toggleSaved,
   });
   final String area;
-  final VoidCallback onArea, onAccount;
+  final VoidCallback onArea, onSearch;
   final ValueChanged<Category?> onExplore;
   final ValueChanged<Venue> onVenue, toggleSaved;
   final Set<Venue> saved;
 
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
     final nearby = area == 'Mangaluru'
         ? venues
         : venues.where((venue) => venue.area == area).toList();
@@ -34,66 +33,21 @@ class HomeScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  label: 'Change location, $area',
-                  child: InkWell(
-                    onTap: onArea,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: c.surface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: c.outlineVariant),
-                            ),
-                            child: Icon(
-                              Icons.place_outlined,
-                              size: 22,
-                              color: c.primary,
-                            ),
-                          ),
-                          const SizedBox(width: 7),
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Explore near',
-                                  style: type(11, color: c.onSurfaceVariant),
-                                ),
-                                Text(area, style: type(16, weight: 800)),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 3),
-                          const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 19,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+              const Expanded(child: Wordmark()),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                onPressed: onArea,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
-              ),
-              const PreviewTag(),
-              IconButton(
-                tooltip: 'Account',
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                onPressed: onAccount,
-                icon: const Icon(Icons.account_circle_outlined, size: 27),
+                icon: const Icon(Icons.place_outlined, size: 19),
+                label: Text(area, style: type(14, weight: 800)),
               ),
             ],
           ),
-          const SizedBox(height: 11),
-          SearchEntry(onTap: () => onExplore(null)),
+          const SizedBox(height: 10),
+          SearchEntry(onTap: onSearch),
           const SizedBox(height: 16),
           _HomeFeature(onTap: () => onVenue(nearby.first), venue: nearby.first),
           const SizedBox(height: 23),
@@ -300,28 +254,63 @@ class ExploreScreen extends StatefulWidget {
   const ExploreScreen({
     super.key,
     required this.category,
+    required this.area,
+    required this.searchRequests,
     required this.onCategory,
     required this.onVenue,
     required this.saved,
     required this.toggleSaved,
   });
   final Category? category;
+  final String area;
+  final int searchRequests;
   final ValueChanged<Category?> onCategory;
-  final ValueChanged<Venue> onVenue, toggleSaved;
+  final void Function(Venue, int) onVenue;
+  final ValueChanged<Venue> toggleSaved;
   final Set<Venue> saved;
   @override
   State<ExploreScreen> createState() => _ExploreState();
 }
 
 class _ExploreState extends State<ExploreScreen> {
-  String search = '';
+  final searchField = TextEditingController();
+  final searchFocus = FocusNode();
   String sort = 'Nearest';
-  int? maxPrice;
+  int? maxPrice, day, minDiscount;
   bool grid = false;
 
+  @override
+  void didUpdateWidget(covariant ExploreScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.searchRequests != oldWidget.searchRequests) {
+      searchFocus.requestFocus();
+    }
+  }
+
+  @override
+  void dispose() {
+    searchField.dispose();
+    searchFocus.dispose();
+    super.dispose();
+  }
+
+  void clearFilters() {
+    searchField.clear();
+    widget.onCategory(null);
+    setState(() {
+      maxPrice = null;
+      day = null;
+      minDiscount = null;
+      sort = 'Nearest';
+    });
+  }
+
   Future<void> filters() async {
+    searchFocus.unfocus();
     var localSort = sort;
     var localMax = maxPrice;
+    var localDay = day;
+    var localDiscount = minDiscount;
     final changed = await showModalBottomSheet<bool>(
       context: context,
       useSafeArea: true,
@@ -330,46 +319,112 @@ class _ExploreState extends State<ExploreScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, update) => SafeArea(
           top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * .84,
+            ),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Filters', style: type(26, weight: 800)),
-                const SizedBox(height: 16),
-                Text('Sort by', style: type(14)),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final option in [
-                      'Nearest',
-                      'Lowest price',
-                      'Biggest savings',
-                    ])
-                      ChoiceChip(
-                        label: Text(option),
-                        selected: localSort == option,
-                        onSelected: (_) => update(() => localSort = option),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                    children: [
+                      Text('Filters', style: type(26, weight: 800)),
+                      const SizedBox(height: 16),
+                      Text('Sort by', style: type(14)),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final option in [
+                            'Nearest',
+                            'Lowest price',
+                            'Biggest savings',
+                          ])
+                            ChoiceChip(
+                              label: Text(option),
+                              selected: localSort == option,
+                              onSelected: (_) =>
+                                  update(() => localSort = option),
+                            ),
+                        ],
                       ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text('Maximum price', style: type(14)),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final limit in <int?>[null, 500, 1000])
-                      ChoiceChip(
-                        label: Text(limit == null ? 'Any price' : money(limit)),
-                        selected: localMax == limit,
-                        onSelected: (_) => update(() => localMax = limit),
+                      const SizedBox(height: 8),
+                      Text('Appointment date', style: type(14)),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final offset in <int?>[
+                              null,
+                              0,
+                              1,
+                              2,
+                              3,
+                              4,
+                              5,
+                              6,
+                            ])
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: ChoiceChip(
+                                  label: Text(
+                                    offset == null
+                                        ? 'Any day'
+                                        : dateLabel(offset),
+                                  ),
+                                  selected: localDay == offset,
+                                  onSelected: (_) =>
+                                      update(() => localDay = offset),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                  ],
+                      const SizedBox(height: 8),
+                      Text('Maximum price', style: type(14)),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final limit in <int?>[null, 500, 1000])
+                            ChoiceChip(
+                              label: Text(
+                                limit == null ? 'Any price' : money(limit),
+                              ),
+                              selected: localMax == limit,
+                              onSelected: (_) => update(() => localMax = limit),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text('Minimum discount', style: type(14)),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final discount in <int?>[null, 20, 30, 40])
+                            ChoiceChip(
+                              label: Text(
+                                discount == null
+                                    ? 'Any discount'
+                                    : '$discount%',
+                              ),
+                              selected: localDiscount == discount,
+                              onSelected: (_) =>
+                                  update(() => localDiscount = discount),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 14),
-                PrimaryAction(
-                  'Show openings',
-                  onPressed: () => Navigator.pop(context, true),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: PrimaryAction(
+                    'Show openings',
+                    onPressed: () => Navigator.pop(context, true),
+                  ),
                 ),
               ],
             ),
@@ -381,6 +436,8 @@ class _ExploreState extends State<ExploreScreen> {
       setState(() {
         sort = localSort;
         maxPrice = localMax;
+        day = localDay;
+        minDiscount = localDiscount;
       });
     }
   }
@@ -388,14 +445,24 @@ class _ExploreState extends State<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
-    final query = search.trim().toLowerCase();
+    final query = searchField.text.trim().toLowerCase();
+    final activeFilters = [
+      if (day != null) dateLabel(day!),
+      if (maxPrice != null) 'Up to ${money(maxPrice!)}',
+      if (minDiscount != null) '$minDiscount% or more',
+      if (sort != 'Nearest') sort,
+    ];
     final matches =
         venues
             .where(
               (venue) =>
                   (widget.category == null ||
                       widget.category == venue.category) &&
+                  (widget.area == 'Mangaluru' || widget.area == venue.area) &&
                   (maxPrice == null || venue.price <= maxPrice!) &&
+                  (minDiscount == null ||
+                      (venue.original - venue.price) * 100 >=
+                          minDiscount! * venue.original) &&
                   '${venue.name} ${venue.area} ${venue.service} ${venue.category.label}'
                       .toLowerCase()
                       .contains(query),
@@ -433,7 +500,9 @@ class _ExploreState extends State<ExploreScreen> {
               children: [
                 Expanded(
                   child: TextField(
-                    onChanged: (value) => setState(() => search = value),
+                    controller: searchField,
+                    focusNode: searchFocus,
+                    onChanged: (_) => setState(() {}),
                     textInputAction: TextInputAction.search,
                     style: type(14),
                     decoration: InputDecoration(
@@ -458,6 +527,8 @@ class _ExploreState extends State<ExploreScreen> {
                 IconButton.outlined(
                   onPressed: filters,
                   tooltip: 'Filters',
+                  isSelected: activeFilters.isNotEmpty,
+                  selectedIcon: const Icon(Icons.filter_alt_rounded, size: 21),
                   constraints: const BoxConstraints(
                     minWidth: 48,
                     minHeight: 48,
@@ -488,6 +559,7 @@ class _ExploreState extends State<ExploreScreen> {
           Expanded(
             child: CustomScrollView(
               key: const PageStorageKey('explore'),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
@@ -496,16 +568,15 @@ class _ExploreState extends State<ExploreScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '${matches.length} ${matches.length == 1 ? 'opening' : 'openings'}',
+                            '${matches.length} ${matches.length == 1 ? 'opening' : 'openings'}${widget.area == 'Mangaluru' ? '' : ' in ${widget.area}'}',
                             style: type(17, weight: 800),
                           ),
                         ),
-                        if (maxPrice != null || sort != 'Nearest')
+                        if (activeFilters.isNotEmpty ||
+                            widget.category != null ||
+                            query.isNotEmpty)
                           TextButton(
-                            onPressed: () => setState(() {
-                              maxPrice = null;
-                              sort = 'Nearest';
-                            }),
+                            onPressed: clearFilters,
                             child: const Text('Clear filters'),
                           ),
                         IconButton(
@@ -521,6 +592,19 @@ class _ExploreState extends State<ExploreScreen> {
                     ),
                   ),
                 ),
+                if (activeFilters.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                      child: Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final label in activeFilters)
+                            ActionChip(label: Text(label), onPressed: filters),
+                        ],
+                      ),
+                    ),
+                  ),
                 if (matches.isEmpty)
                   const SliverFillRemaining(
                     hasScrollBody: false,
@@ -567,9 +651,10 @@ class _ExploreState extends State<ExploreScreen> {
   Widget buildDeal(Venue venue, {bool compact = false}) => DealTile(
     venue,
     compact: compact,
+    day: day ?? 0,
     saved: widget.saved.contains(venue),
     onSave: () => widget.toggleSaved(venue),
-    onOpen: () => widget.onVenue(venue),
+    onOpen: () => widget.onVenue(venue, day ?? 0),
   );
 }
 
@@ -582,9 +667,11 @@ class DealTile extends StatelessWidget {
     required this.onSave,
     this.horizontal = false,
     this.compact = false,
+    this.day = 0,
   });
   final Venue venue;
   final bool saved, horizontal, compact;
+  final int day;
   final VoidCallback onOpen, onSave;
 
   @override
@@ -609,7 +696,7 @@ class DealTile extends StatelessWidget {
           ),
           if (!compact) ...[
             const SizedBox(height: 7),
-            Text('Fri, 4 Dec · 6:00 PM', style: type(12, weight: 750)),
+            Text('${dateLabel(day)} · 6:00 PM', style: type(12, weight: 750)),
           ],
           const SizedBox(height: 5),
           Wrap(

@@ -27,7 +27,22 @@ An initial browser run used an older local production build and was stopped. The
 
 M1 still awaits visual approval. M2 is the next implementation phase after approval.
 
-## M1 preview baseline
+## M1 design pass · 4 December 2026
+
+Reviewed all six priority screens from the committed Flutter preview and refined the discovery-to-ticket journey. Home now shows the SlotSwap masthead and focuses the Explore search field when tapped. Explore uses the selected neighbourhood and adds date, discount and price filters with visible active choices. The date carries through the venue and slot picker. Checkout carries the selected test method into a sample receipt. Confirmation pins its actions within reach and the Bookings tab can reopen the latest sample ticket during the session.
+
+M1 uses bundled photographs, fictional appointments and local simulations throughout. The ticket's scan area stays labelled as a sample. This pass consists of Flutter presentation, fixtures, checks, and mobile documentation and evidence.
+
+| Check | Actual result |
+| --- | --- |
+| Dart formatting and Flutter analysis | Checked 11 Dart files with no formatting changes required. Flutter analysis reported no issues. |
+| Flutter tests | All 6 passed. Coverage includes search focus and clearing, neighbourhood/date/discount propagation, rupee formatting, and checkout-to-ticket reopening at 320×568, 390×844 and 412×915 logical pixels. |
+| iPhone 17 Pro simulator | The iOS 26.5 integration journey passed. Captured and reviewed 15 rendered screens and states, including all six priority screens, the updated filter sheet, the reopened ticket and dark Explore. [Simulator captures](docs/mobile/m1/README.md) |
+| Booking walkthrough | Recorded the native journey from Home through sample confirmation and the Bookings tab. Reviewed and trimmed to about 16 seconds. [Recording](docs/mobile/m1/booking-journey.mp4) |
+| Android emulator | The debug APK built, installed and launched on the arm64 Android 15 emulator. Reviewed the rendered Home screen. [Android capture](docs/mobile/m1/android-home.jpg) |
+| Backend regression suite | All 41 Vitest tests passed across 8 files against dedicated local PostgreSQL and Redis test services, with local payment simulation. |
+
+## Original M1 preview baseline
 
 M1 adds the Flutter application, bundled assets, platform projects, and automated preview checks under [apps/mobile](apps/mobile/README.md). The six priority screens are Home, Explore, Venue, Slot selection, Checkout and Confirmation. The supporting preview includes three onboarding pages, a Bookings placeholder, Account, a neighbourhood sheet and a filter sheet. The root README now links to the mobile setup.
 
@@ -45,6 +60,6 @@ The preview uses fictional local fixtures, simulated payment actions and a clear
 | Android debug APK | Built successfully and launched on the arm64 Android emulator. |
 | Backend regression suite | 41 tests passed in 8 files against dedicated local PostgreSQL and Redis test services. |
 
-Reviewed the simulator captures after correcting header overflows surfaced by the responsive tests. The [design review](docs/mobile/m1/README.md) contains the screenshots and a 16-second recording from Home through the sample confirmation.
+The original simulator run reviewed the six priority screens after correcting header overflows surfaced by the responsive tests.
 
 The next phase is M2 after visual approval. Live data, account sessions and redeemable tickets are later milestones. Approved layouts can then be used as the basis for golden tests.

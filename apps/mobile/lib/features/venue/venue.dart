@@ -10,9 +10,11 @@ class VenueScreen extends StatefulWidget {
     super.key,
     required this.saved,
     required this.onSave,
+    this.day = 0,
   });
   final Venue venue;
   final bool saved;
+  final int day;
   final VoidCallback onSave;
 
   @override
@@ -33,8 +35,11 @@ class _VenueState extends State<VenueScreen> {
         amount: money(venue.price),
         action: PrimaryAction(
           'Choose a time',
-          onPressed: () => Navigator.of(context)
-              .push(MaterialPageRoute<void>(builder: (_) => SlotScreen(venue))),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SlotScreen(venue, day: widget.day),
+            ),
+          ),
         ),
       ),
       body: CustomScrollView(
@@ -170,7 +175,7 @@ class _VenueState extends State<VenueScreen> {
                               Text(venue.service, style: type(14, weight: 800)),
                               const SizedBox(height: 4),
                               Text(
-                                'Next opening · Fri, 4 Dec, 6:00 PM',
+                                'Featured opening · ${dateLabel(widget.day)}, 6:00 PM',
                                 style: type(12, color: c.onSurfaceVariant),
                               ),
                             ],
@@ -229,15 +234,16 @@ class _VenueState extends State<VenueScreen> {
 }
 
 class SlotScreen extends StatefulWidget {
-  const SlotScreen(this.venue, {super.key});
+  const SlotScreen(this.venue, {super.key, this.day = 0});
   final Venue venue;
+  final int day;
 
   @override
   State<SlotScreen> createState() => _SlotState();
 }
 
 class _SlotState extends State<SlotScreen> {
-  int day = 0;
+  late int day = widget.day;
   int resource = 0;
   int? selected;
 
@@ -296,7 +302,6 @@ class _SlotState extends State<SlotScreen> {
                   selected: active,
                   button: true,
                   label: DateFormat('EEEE, d MMMM').format(date),
-                  excludeSemantics: true,
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(53, 48),

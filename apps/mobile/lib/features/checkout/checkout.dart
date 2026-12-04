@@ -6,8 +6,9 @@ import '../../preview/fixtures.dart';
 import '../../shared/design.dart';
 
 class CheckoutScreen extends StatefulWidget {
-  const CheckoutScreen(this.booking, {super.key});
+  const CheckoutScreen(this.booking, {super.key, required this.onPaid});
   final PreviewBooking booking;
+  final ValueChanged<PreviewReceipt> onPaid;
 
   @override
   State<CheckoutScreen> createState() => _CheckoutState();
@@ -40,11 +41,13 @@ class _CheckoutState extends State<CheckoutScreen> {
           icon: Icons.lock_outline_rounded,
           onPressed: submitted
               ? null
-              : () async {
+              : () {
                   setState(() => submitted = true);
-                  await Navigator.of(context)
-                      .pushNamed('/confirmation', arguments: b);
-                  if (mounted) setState(() => submitted = false);
+                  final receipt = PreviewReceipt(b, methods[method].$1);
+                  widget.onPaid(receipt);
+                  Navigator.of(
+                    context,
+                  ).pushReplacementNamed('/confirmation', arguments: receipt);
                 },
         ),
       ),
@@ -211,18 +214,54 @@ class _BillLine extends StatelessWidget {
 }
 
 class ConfirmationScreen extends StatelessWidget {
-  const ConfirmationScreen(this.booking, {super.key});
-  final PreviewBooking booking;
+  const ConfirmationScreen(
+    this.receipt, {
+    super.key,
+    required this.onDone,
+    this.fromBookings = false,
+  });
+
+  final PreviewReceipt receipt;
+  final ValueChanged<bool> onDone;
+  final bool fromBookings;
 
   @override
   Widget build(BuildContext context) {
-    final b = booking;
+    final b = receipt.booking;
     final staticMotion = MediaQuery.disableAnimationsOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: court,
+        bottomNavigationBar: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+          child: Align(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  PrimaryAction(
+                    fromBookings ? 'Back to bookings' : 'View sample booking',
+                    icon: Icons.confirmation_number_outlined,
+                    onPressed: () => onDone(true),
+                  ),
+                  if (!fromBookings)
+                    TextButton(
+                      onPressed: () => onDone(false),
+                      style: TextButton.styleFrom(foregroundColor: cream),
+                      child: const Text('Back to home'),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
         body: SafeArea(
+          bottom: false,
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -237,11 +276,7 @@ class ConfirmationScreen extends StatelessWidget {
                       const PreviewTag(light: true),
                       IconButton(
                         tooltip: 'Close confirmation',
-                        onPressed: () => Navigator.pushNamedAndRemoveUntil(
-                          context,
-                          "/",
-                          (route) => false,
-                        ),
+                        onPressed: () => onDone(false),
                         icon: const Icon(Icons.close, color: cream),
                       ),
                     ],
@@ -273,13 +308,15 @@ class ConfirmationScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 11),
                   Text(
-                    'You’re all set.',
+                    fromBookings ? 'Sample ticket' : 'You’re all set.',
                     textAlign: TextAlign.center,
                     style: type(34, weight: 800, color: cream),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Sample booking confirmation',
+                    fromBookings
+                        ? 'Demo booking · SS-DEMO'
+                        : 'Sample booking confirmation',
                     textAlign: TextAlign.center,
                     style: type(13, color: const Color(0xffc6d6ca)),
                   ),
@@ -361,6 +398,13 @@ class ConfirmationScreen extends StatelessWidget {
                             ],
                           ),
                         ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                          child: _TicketFact(
+                            'Demo payment method',
+                            receipt.method,
+                          ),
+                        ),
                         const _Perforation(),
                         const Padding(
                           padding: EdgeInsets.all(12),
@@ -393,16 +437,6 @@ class ConfirmationScreen extends StatelessWidget {
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  PrimaryAction(
-                    'Back to home',
-                    icon: Icons.home_outlined,
-                    onPressed: () => Navigator.pushNamedAndRemoveUntil(
-                      context,
-                      "/",
-                      (route) => false,
                     ),
                   ),
                 ],

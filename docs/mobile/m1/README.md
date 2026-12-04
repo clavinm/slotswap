@@ -1,6 +1,6 @@
 # SlotSwap mobile design review
 
-Captured on an iPhone 17 Pro simulator. The preview uses fictional appointments, local demo checkout and a sample ticket.
+Captured on an iPhone 17 Pro simulator. The preview uses fictional appointments, local demo checkout and a sample ticket that can be reopened during the current session.
 
 [Watch the booking journey](booking-journey.mp4)
 
@@ -17,3 +17,6 @@ Captured on an iPhone 17 Pro simulator. The preview uses fictional appointments,
 | Onboarding | [Discovery](07-onboarding.jpg), [Savings](08-onboarding.jpg), [Booking](09-onboarding.jpg) |
 | Preview tabs | [Bookings](10-bookings.jpg), [Account](11-account.jpg) |
 | Selection sheets | [Neighbourhoods](12-neighbourhoods.jpg), [Filters](13-filters.jpg) |
+| Reopened receipt | [14-reopened-ticket.jpg](14-reopened-ticket.jpg) |
+| Dark appearance | [15-explore-dark.jpg](15-explore-dark.jpg) with Kadri, date and discount filters applied |
+| Android launch | [android-home.jpg](android-home.jpg) on the Android 15 emulator |

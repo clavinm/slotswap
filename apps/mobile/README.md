@@ -15,7 +15,7 @@ flutter devices
 flutter run -d <device-id>
 ```
 
-Open Explore and choose **Clayline Tennis Club**. Choose a time, select **6:00 PM**, continue to checkout and select **Pay in demo**. For the three onboarding concepts, open Account and select **Preview onboarding**.
+Open Explore and choose **Clayline Tennis Club**. Choose a time, select **6:00 PM**, continue to checkout and select **Pay in demo**. Choose **View sample booking** to find and reopen the ticket during the current app session. For the three onboarding concepts, open Account and select **Preview onboarding**.
 
 See the [iPhone screenshots and booking walkthrough](../../docs/mobile/m1/README.md).
 

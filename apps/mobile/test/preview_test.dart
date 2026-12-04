@@ -9,6 +9,69 @@ void main() {
     expect(money(-1500), '-₹1,500');
   });
 
+  testWidgets('home search focuses Explore and can clear a search', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const SlotSwapPreview());
+    await tester.tap(find.text('Search courts, salons and more'));
+    await tester.pumpAndSettle();
+
+    final search = find.byType(TextField);
+    expect(tester.widget<TextField>(search).focusNode!.hasFocus, isTrue);
+    await tester.enterText(search, 'unlisted venue');
+    await tester.pumpAndSettle();
+    expect(find.text('0 openings'), findsOneWidget);
+    await tester.tap(find.text('Clear filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('4 openings'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Explore carries neighbourhood and appointment filters into the venue',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(const SlotSwapPreview());
+      await tester.tap(find.text('Mangaluru'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kadri'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Explore'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 openings in Kadri'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Filters'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Sat, 5 Dec'));
+      await tester.tap(find.text('Sat, 5 Dec'));
+      await tester.ensureVisible(find.text('40%'));
+      await tester.tap(find.text('40%'));
+      await tester.tap(find.text('Show openings'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 opening in Kadri'), findsOneWidget);
+      expect(find.text('Sat, 5 Dec · 6:00 PM'), findsOneWidget);
+
+      await tester.tap(find.text('Clayline Tennis Club'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Featured opening · Sat, 5 Dec, 6:00 PM'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Choose a time'));
+      await tester.pumpAndSettle();
+      final selectedDay = tester.widget<Semantics>(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.label == 'Saturday, 5 December',
+        ),
+      );
+      expect(selectedDay.properties.selected, isTrue);
+    },
+  );
+
   for (final size in [
     const Size(320, 568),
     const Size(390, 844),
@@ -49,6 +112,12 @@ void main() {
       await tester.tap(find.text('Pay in demo'));
       await tester.pumpAndSettle();
       expect(find.text('QR preview only'), findsOneWidget);
+      await tester.ensureVisible(find.text('View sample booking'));
+      await tester.tap(find.text('View sample booking'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('View sample ticket'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sample ticket'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 enum Category {
   courts('Sports courts', 'football'),
   salons('Salons', 'salon-cut'),
@@ -103,6 +105,16 @@ class PreviewBooking {
   final String resource;
   final Opening slot;
 }
+
+class PreviewReceipt {
+  const PreviewReceipt(this.booking, this.method);
+
+  final PreviewBooking booking;
+  final String method;
+}
+
+String dateLabel(int day) =>
+    DateFormat('EEE, d MMM').format(previewStart.add(Duration(days: day)));
 
 final previewStart = DateTime(2026, 12, 4);
 

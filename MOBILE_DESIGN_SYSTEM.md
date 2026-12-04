@@ -15,4 +15,6 @@ Use Manrope for headings and body text. Display amounts in whole rupees when exa
 
 Home leads with search and a court photograph, followed by category photographs and nearby openings. Explore presents photos and prices with compact savings indicators. Availability uses a date rail, a short daypart timeline and selectable times with explicit status. Confirmation uses a perforated event ticket with a separate scan area. The dark references inform the onboarding and confirmation treatments. The layouts and ticket styling are original to SlotSwap.
 
+The Home masthead pairs the SlotSwap wordmark with the neighbourhood control. Keep the find-and-book path compact. Explore uses a sticky search field, a scrollable category rail and a filter sheet with a pinned apply button. Active filters stay visible above the results. Use the same date across the card, venue and slot picker.
+
 Use Flutter's platform navigation, safe areas and system text scaling. Selection transitions are brief and stop when reduced motion is enabled. The prototype marks its fictional prices, availability and ticket states as preview data. See [photo credits](DESIGN_SYSTEM.md).

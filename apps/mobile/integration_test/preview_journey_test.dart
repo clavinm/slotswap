@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:slotswap_mobile/main.dart' as app;
@@ -5,7 +7,7 @@ import 'package:slotswap_mobile/main.dart' as app;
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('capture the original SlotSwap design journey', (tester) async {
+  testWidgets('capture the SlotSwap preview journey', (tester) async {
     app.main();
     await tester.pumpAndSettle();
 
@@ -41,10 +43,14 @@ void main() {
     await capture('06-confirmation');
     expect(find.text('QR preview only'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('View sample booking'));
+    await tester.tap(find.text('View sample booking'));
+    await tester.pumpAndSettle();
+    await capture('10-bookings');
+    await tester.tap(find.text('View sample ticket'));
+    await capture('14-reopened-ticket');
     await tester.tap(find.byTooltip('Close confirmation'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Bookings'));
-    await capture('10-bookings');
     await tester.tap(find.text('Account'));
     await capture('11-account');
     await tester.tap(find.text('Preview onboarding'));
@@ -65,7 +71,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Filters'));
     await capture('13-filters');
+    await tester.ensureVisible(find.text('Sat, 5 Dec'));
+    await tester.tap(find.text('Sat, 5 Dec'));
+    await tester.ensureVisible(find.text('40%'));
+    await tester.tap(find.text('40%'));
     await tester.tap(find.text('Show openings'));
     await tester.pumpAndSettle();
+    expect(find.text('1 opening in Kadri'), findsOneWidget);
+    expect(find.text('Sat, 5 Dec · 6:00 PM'), findsOneWidget);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await capture('15-explore-dark');
   });
 }

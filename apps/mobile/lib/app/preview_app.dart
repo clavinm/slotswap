@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/checkout/checkout.dart';
@@ -7,8 +8,15 @@ import '../features/venue/venue.dart';
 import '../preview/fixtures.dart';
 import '../shared/design.dart';
 
-class SlotSwapPreview extends StatelessWidget {
+class SlotSwapPreview extends StatefulWidget {
   const SlotSwapPreview({super.key});
+
+  @override
+  State<SlotSwapPreview> createState() => _PreviewState();
+}
+
+class _PreviewState extends State<SlotSwapPreview> {
+  final shell = GlobalKey<_ShellState>();
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -16,20 +24,30 @@ class SlotSwapPreview extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: slotTheme(Brightness.light),
     darkTheme: slotTheme(Brightness.dark),
-    home: const PreviewShell(),
+    home: PreviewShell(key: shell),
     onGenerateRoute: (settings) {
       final data = settings.arguments;
-      if (data is! PreviewBooking) return null;
-      final screen = switch (settings.name) {
-        '/checkout' => CheckoutScreen(data),
-        '/confirmation' => ConfirmationScreen(data),
+      return switch ((settings.name, data)) {
+        ('/checkout', final PreviewBooking booking) => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => CheckoutScreen(
+            booking,
+            onPaid: (receipt) => shell.currentState?.remember(receipt),
+          ),
+        ),
+        ('/confirmation', final PreviewReceipt receipt) =>
+          MaterialPageRoute<void>(
+            settings: settings,
+            builder: (context) => ConfirmationScreen(
+              receipt,
+              onDone: (viewBooking) {
+                shell.currentState?.showTab(viewBooking ? 2 : 0);
+                Navigator.of(context).popUntil((route) => route.isFirst);
+              },
+            ),
+          ),
         _ => null,
       };
-      if (screen == null) return null;
-      return MaterialPageRoute<void>(
-        settings: settings,
-        builder: (_) => screen,
-      );
     },
   );
 }
@@ -44,6 +62,8 @@ class PreviewShell extends StatefulWidget {
 class _ShellState extends State<PreviewShell> {
   final saved = <Venue>{};
   int tab = 0;
+  int searchRequests = 0;
+  PreviewReceipt? latestReceipt;
   Category? category;
   String area = 'Mangaluru';
 
@@ -52,16 +72,28 @@ class _ShellState extends State<PreviewShell> {
     tab = 1;
   });
 
+  void search() => setState(() {
+    category = null;
+    tab = 1;
+    searchRequests++;
+  });
+
+  void showTab(int index) => setState(() => tab = index);
+
+  void remember(PreviewReceipt receipt) =>
+      setState(() => latestReceipt = receipt);
+
   void save(Venue venue) => setState(() {
     if (!saved.add(venue)) saved.remove(venue);
   });
 
-  void open(Venue venue) => Navigator.push(
+  void open(Venue venue, [int day = 0]) => Navigator.push(
     context,
     MaterialPageRoute<void>(
       builder: (_) => VenueScreen(
         venue,
         saved: saved.contains(venue),
+        day: day,
         onSave: () => save(venue),
       ),
     ),
@@ -102,6 +134,7 @@ class _ShellState extends State<PreviewShell> {
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     final reduced = MediaQuery.disableAnimationsOf(context);
+    final receipt = latestReceipt;
     return Scaffold(
       body: IndexedStack(
         index: tab,
@@ -109,7 +142,7 @@ class _ShellState extends State<PreviewShell> {
           HomeScreen(
             area: area,
             onArea: pickArea,
-            onAccount: () => setState(() => tab = 3),
+            onSearch: search,
             onExplore: explore,
             onVenue: open,
             saved: saved,
@@ -117,6 +150,8 @@ class _ShellState extends State<PreviewShell> {
           ),
           ExploreScreen(
             category: category,
+            area: area,
+            searchRequests: searchRequests,
             onCategory: (next) => setState(() => category = next),
             onVenue: open,
             saved: saved,
@@ -126,16 +161,37 @@ class _ShellState extends State<PreviewShell> {
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                Text('Bookings', style: type(32, weight: 800)),
-                const SizedBox(height: 12),
-                const Text(
-                  'Your bookings will appear here when account integration is connected.',
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('Bookings', style: type(32, weight: 800)),
+                    ),
+                    const PreviewTag(),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                PrimaryAction(
-                  'Explore openings',
-                  onPressed: () => explore(null),
-                ),
+                const SizedBox(height: 16),
+                if (receipt == null) ...[
+                  const Text(
+                    'Try a demo booking to see your sample ticket here.',
+                  ),
+                  const SizedBox(height: 12),
+                  PrimaryAction(
+                    'Explore openings',
+                    onPressed: () => explore(null),
+                  ),
+                ] else
+                  _SampleBooking(
+                    receipt,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => ConfirmationScreen(
+                          receipt,
+                          fromBookings: true,
+                          onDone: (_) => Navigator.of(context).pop(),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -210,7 +266,10 @@ class _ShellState extends State<PreviewShell> {
                     button: true,
                     selected: i == tab,
                     child: InkWell(
-                      onTap: () => setState(() => tab = i),
+                      onTap: () {
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        showTab(i);
+                      },
                       borderRadius: BorderRadius.circular(12),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -260,6 +319,64 @@ class _ShellState extends State<PreviewShell> {
                     ),
                   ),
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SampleBooking extends StatelessWidget {
+  const _SampleBooking(this.receipt, {required this.onTap});
+  final PreviewReceipt receipt;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final booking = receipt.booking;
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: SizedBox(
+                  width: 60,
+                  height: 68,
+                  child: Photo(booking.venue.photos.first),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(booking.venue.name, style: type(16, weight: 800)),
+                    const SizedBox(height: 4),
+                    Text(
+                      "${DateFormat('EEE, d MMM').format(booking.date)} · ${booking.slot.label}",
+                      style: type(12, color: colors.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'View sample ticket',
+                      style: type(12, color: colors.primary),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: colors.primary),
             ],
           ),
         ),
