@@ -26,7 +26,7 @@ test("customer reserves, pays, reopens the QR from history and presents it at th
       s.id,
   );
   await page.getByRole("button", { name: "Reserve this appointment" }).click();
-  await page.getByRole("link", { name: "Checkout and ticket" }).click();
+  await page.getByRole("link", { name: "Continue payment" }).click();
   await expect(page.getByText(/Reservation expires/)).toBeVisible();
   const id = new URL(page.url()).pathname.split("/").pop()!;
   const body = {
@@ -102,7 +102,7 @@ test("customer reserves, pays, reopens the QR from history and presents it at th
     page.getByRole("heading", { name: "Booking confirmed" }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Booking history" }).click();
-  await page.getByRole("link", { name: "Checkout and ticket" }).click();
+  await page.getByRole("link", { name: "View ticket" }).click();
   await expect(
     page.getByRole("img", { name: "One-time check-in QR ticket" }),
   ).toBeVisible();

@@ -4,10 +4,12 @@ export function BookingAction({
   endpoint,
   body,
   label,
+  variant,
 }: {
   endpoint: string;
   body: object;
   label: string;
+  variant?: "ghost";
 }) {
   return (
     <ActionForm
@@ -19,6 +21,7 @@ export function BookingAction({
       }
       build={() => body}
       submit={label}
+      variant={variant}
     />
   );
 }

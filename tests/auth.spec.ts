@@ -30,6 +30,10 @@ test("registration, logout, password rejection, login and server-side expiration
   expect(user.role).toBe("CUSTOMER");
   await page.goto("/workspace/admin");
   await expect(page).toHaveURL(/workspace\/customer$/);
+  await page
+    .getByRole("navigation", { name: "Account sections" })
+    .getByRole("link", { name: "Profile" })
+    .click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/sign-in$/);
   expect(await db.session.count({ where: { userId: user.id } })).toBe(0);

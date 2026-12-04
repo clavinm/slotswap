@@ -1,38 +1,29 @@
-import { WorkspaceHome } from "@/components/workspace-home";
 import { z } from "zod";
+import { CustomerWorkspace } from "@/components/customer-workspace";
+import { customerSections } from "@/lib/customer-sections";
+
 export const metadata = { title: "My bookings" };
+
 export default async function Page({
   searchParams,
 }: PageProps<"/workspace/customer">) {
   const q = await searchParams;
-  const history = z
-    .enum(["recent", "upcoming", "completed", "past", "cancelled"])
-    .catch("recent")
+  const selection = z
+    .enum(["upcoming", "recent", "completed", "past", "cancelled"])
+    .catch("upcoming")
     .parse(q.history);
-  const page = z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(1000000)
-    .catch(1)
-    .parse(q.page);
+  const positivePage = z.coerce.number().int().min(1).max(1000000).catch(1);
+
   return (
-    <WorkspaceHome
-      role="customer"
+    <CustomerWorkspace
       section={z
-        .enum(["saved", "partner", "profile", "notifications"])
+        .enum(customerSections)
         .optional()
         .catch(undefined)
         .parse(q.section)}
-      history={history}
-      page={page}
-      inboxPage={z.coerce
-        .number()
-        .int()
-        .min(1)
-        .max(1000000)
-        .catch(1)
-        .parse(q.inbox)}
+      history={selection}
+      page={positivePage.parse(q.page)}
+      inboxPage={positivePage.parse(q.inbox)}
     />
   );
 }

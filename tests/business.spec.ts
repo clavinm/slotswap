@@ -85,8 +85,7 @@ test("owner and admin complete the branch calendar workflow in the browser", asy
   try {
     await account(admin, true);
     const name = "Court " + randomUUID().slice(0, 8);
-    await page.goto("/workspace/customer");
-    await page.getByText("Register a business", { exact: true }).click();
+    await page.goto("/workspace/customer?section=partner");
     await page.getByLabel("Business name").fill(name);
     await page.getByRole("button", { name: "Submit for review" }).click();
     await expect(
@@ -430,7 +429,7 @@ test("scoped writes, idempotent generation, UTC windows and protected inventory"
     );
     await page.goto("/workspace/customer");
     await expect(
-      page.getByRole("heading", { name: "Recent bookings" }),
+      page.getByRole("heading", { name: "My bookings" }),
     ).toBeVisible();
   } finally {
     await admin.close();

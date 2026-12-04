@@ -49,10 +49,7 @@ export function BusinessDesk({
                 ["Waitlists", "#waitlists"],
                 ["Customers", "#bookings"],
                 ["Revenue", "#revenue"],
-                [
-                  "Notifications",
-                  "/workspace/customer?section=notifications#notifications",
-                ],
+                ["Notifications", "/workspace/customer?section=notifications"],
                 ["Settings", "#branches"],
               ].map(([text, href]) => ({ text, href }))}
             />

@@ -135,7 +135,7 @@ test("two customers compete for the same slot while discovery, the owner calenda
           slot.id,
       ),
       page.goto("/marketplace?q=" + encodeURIComponent(f.business.name)),
-      inbox.goto("/workspace/customer"),
+      inbox.goto("/workspace/customer?section=notifications"),
     ]);
     await Promise.all([desk, listing, page, inbox].map(synced));
     const row = desk.locator("#inventory .desk-row"),
@@ -529,7 +529,7 @@ test("read state synchronizes across a recipient's tabs and session revocation s
   await Promise.all(
     [page, second].map(async (tab) => {
       await observe(tab);
-      await tab.goto("/workspace/customer");
+      await tab.goto("/workspace/customer?section=notifications");
       await synced(tab);
     }),
   );

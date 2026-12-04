@@ -46,6 +46,7 @@ export function ActionForm({
   go,
   reset = false,
   confirmation,
+  variant,
 }: {
   endpoint: string;
   build: (values: Values) => object;
@@ -54,6 +55,7 @@ export function ActionForm({
   go?: (id: string) => string;
   reset?: boolean;
   confirmation?: string;
+  variant?: ComponentProps<typeof Button>["variant"];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false),
@@ -110,7 +112,7 @@ export function ActionForm({
   return (
     <form ref={formRef} className="desk-form" onSubmit={save}>
       {children}
-      <Button disabled={busy} type="submit">
+      <Button disabled={busy} type="submit" variant={variant}>
         {busy ? "Saving…" : submit}
       </Button>
       {confirmation && (
@@ -149,9 +151,9 @@ export function ActionForm({
     </form>
   );
 }
-export function Register() {
+export function Register({ expanded = false }: { expanded?: boolean } = {}) {
   return (
-    <details id="partner" className="desk-details">
+    <details id="partner" className="desk-details" open={expanded || undefined}>
       <summary>Register a business</summary>
       <ActionForm
         endpoint="/api/businesses"

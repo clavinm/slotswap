@@ -138,7 +138,7 @@ export default async function Home() {
             Publish an opening, set your price and track the revenue you
             recover.
           </p>
-          <Link href="/workspace/customer?section=partner#partner">
+          <Link href="/workspace/customer?section=partner">
             List your business <ArrowUpRight size={16} />
           </Link>
         </div>
@@ -152,7 +152,7 @@ export default async function Home() {
           <a href="#categories">Explore categories</a>
           <Link href="/marketplace">Browse deals</Link>
           <Link href="/workspace/customer">Bookings & support</Link>
-          <Link href="/workspace/customer?section=partner#partner">
+          <Link href="/workspace/customer?section=partner">
             Partner registration
           </Link>
         </nav>

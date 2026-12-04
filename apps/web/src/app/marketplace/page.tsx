@@ -53,10 +53,7 @@ export default async function Page({
       <LiveUpdates scope={user ? "feed" : "marketplace"} />
       <div className="market-title">
         <h1>Explore appointments</h1>
-        <Link
-          href="/workspace/customer?section=saved#saved"
-          className="action-link"
-        >
+        <Link href="/workspace/customer?section=saved" className="action-link">
           <Heart size={17} aria-hidden />
           Saved businesses
         </Link>

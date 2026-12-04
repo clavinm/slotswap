@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ThemeProvider, useTheme } from "next-themes";
 import { DropdownMenu } from "radix-ui";
 import {
@@ -23,6 +23,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { customerHref, isCustomerSection } from "@/lib/customer-sections";
 import { places } from "@/features/marketplace/query";
 import {
   Dialog,
@@ -93,7 +94,7 @@ function UserMenu() {
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild>
-            <Link href="/workspace/customer?section=profile#profile">
+            <Link href="/workspace/customer?section=profile">
               <UserRound size={16} />
               Account settings
             </Link>
@@ -144,6 +145,57 @@ function observeFragment(update: () => void) {
     window.removeEventListener("popstate", update);
   };
 }
+function MobileNav({ fragment }: { fragment: string }) {
+  const path = usePathname();
+  const router = useRouter();
+  const params = useSearchParams();
+  const section = params.get("section");
+  useEffect(() => {
+    const oldSection = fragment.slice(1);
+    if (path !== customerHref() || section || !isCustomerSection(oldSection))
+      return;
+    const inbox = oldSection === "notifications" ? params.get("inbox") : null;
+    router.replace(
+      customerHref(oldSection) +
+        (inbox ? "&inbox=" + encodeURIComponent(inbox) : ""),
+    );
+  }, [fragment, params, path, router, section]);
+
+  const onAccount = path === customerHref();
+  const active = onAccount
+    ? section === "saved"
+      ? "Saved"
+      : section === "profile" || section === "partner"
+        ? "Profile"
+        : section
+          ? undefined
+          : "Bookings"
+    : path === "/" || path.startsWith("/marketplace")
+      ? "Explore"
+      : undefined;
+  return (
+    <nav className="mobile-nav" aria-label="Mobile">
+      {(
+        [
+          [Compass, "Explore", "/marketplace"],
+          [Heart, "Saved", customerHref("saved")],
+          [Ticket, "Bookings", customerHref()],
+          [UserRound, "Profile", customerHref("profile")],
+        ] as const
+      ).map(([Icon, label, url]) => (
+        <Link
+          key={label}
+          href={url}
+          aria-current={label === active ? "page" : undefined}
+        >
+          <Icon size={19} aria-hidden />
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export function Frame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const fragment = useSyncExternalStore(
@@ -204,7 +256,7 @@ export function Frame({ children }: { children: ReactNode }) {
             <Link href="/#categories">Categories</Link>
             <Link
               className="partner-nav-link"
-              href="/workspace/customer?section=partner#partner"
+              href="/workspace/customer?section=partner"
             >
               Become a partner
             </Link>
@@ -212,14 +264,14 @@ export function Frame({ children }: { children: ReactNode }) {
           <div className="tools">
             <SearchAccess />
             <Link
-              href="/workspace/customer?section=saved#saved"
+              href="/workspace/customer?section=saved"
               className="head-icon desktop-tool"
               aria-label="Saved businesses"
             >
               <Heart size={18} />
             </Link>
             <Link
-              href="/workspace/customer?section=notifications#notifications"
+              href="/workspace/customer?section=notifications"
               className="head-icon"
               aria-label="Notifications"
             >
@@ -230,37 +282,9 @@ export function Frame({ children }: { children: ReactNode }) {
         </div>
       </header>
       {children}
-      <nav className="mobile-nav" aria-label="Mobile">
-        {[
-          [Compass, "Explore", "/marketplace"],
-          [Heart, "Saved", "/workspace/customer?section=saved#saved"],
-          [Ticket, "Bookings", "/workspace/customer"],
-          [UserRound, "Profile", "/workspace/customer?section=profile#profile"],
-        ].map(([Icon, label, url]) => {
-          const Glyph = Icon as typeof Compass;
-          return (
-            <a
-              key={String(label)}
-              href={String(url)}
-              aria-current={
-                (label === "Explore" &&
-                  (path === "/" || path.startsWith("/marketplace"))) ||
-                (path === "/workspace/customer" &&
-                  (fragment === "#saved"
-                    ? label === "Saved"
-                    : fragment === "#profile"
-                      ? label === "Profile"
-                      : label === "Bookings"))
-                  ? "page"
-                  : undefined
-              }
-            >
-              <Glyph size={19} />
-              {String(label)}
-            </a>
-          );
-        })}
-      </nav>
+      <Suspense>
+        <MobileNav fragment={fragment} />
+      </Suspense>
     </ThemeProvider>
   );
 }

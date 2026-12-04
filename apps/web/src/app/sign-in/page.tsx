@@ -41,7 +41,7 @@ export default function SignIn() {
         /^\/marketplace\/[a-f0-9-]{36}(?:\?(?:branch|slot)=[a-f0-9-]{36}(?:&slot=[a-f0-9-]{36})?)?$/i;
       router.replace(
         back &&
-          (/^\/workspace\/customer#(?:saved|partner|profile|notifications)$/.test(
+          (/^\/workspace\/customer(?:\?section=|#)(?:saved|partner|profile|notifications|waitlists)$/.test(
             back,
           ) ||
             listing.test(back) ||

@@ -247,7 +247,7 @@ test("listing selection, saved businesses, scoped history and cancellation persi
     ).toBe(401);
     await signIn(other);
     const otherPage = await other.newPage();
-    await otherPage.goto("/workspace/customer");
+    await otherPage.goto("/workspace/customer?section=saved");
     await expect(otherPage.locator("#saved")).not.toContainText(
       fixture.business.name,
     );
@@ -276,7 +276,10 @@ test("listing selection, saved businesses, scoped history and cancellation persi
   }
   await page.getByRole("button", { name: "Reserve this appointment" }).click();
   await expect(page).toHaveURL(/workspace\/customer$/);
+  const account = page.getByRole("navigation", { name: "Account sections" });
+  await account.getByRole("link", { name: "Saved" }).click();
   await expect(page.locator("#saved")).toContainText(fixture.business.name);
+  await account.getByRole("link", { name: "Bookings" }).click();
   await page
     .getByRole("navigation", { name: "Booking history filters" })
     .getByText("Upcoming")
@@ -296,7 +299,13 @@ test("listing selection, saved businesses, scoped history and cancellation persi
     .getByRole("navigation", { name: "Booking history filters" })
     .getByText("Cancelled")
     .click();
-  await expect(page.getByText(/ · cancelled · /)).toContainText("₹125");
+  await expect(
+    page.locator(".booking-card").filter({ hasText: fixture.business.name }),
+  ).toContainText("Cancelled");
+  await expect(
+    page.locator(".booking-card").filter({ hasText: fixture.business.name }),
+  ).toContainText("₹125");
+  await account.getByRole("link", { name: "Saved" }).click();
   await page
     .locator("#saved")
     .getByRole("button", { name: "Remove from saved" })
@@ -309,7 +318,9 @@ test("listing selection, saved businesses, scoped history and cancellation persi
     .click();
   await page.getByLabel("Display name").fill("Local visitor");
   await page.getByRole("button", { name: "Save name" }).click();
-  await expect(page.getByText("Customer · Local visitor")).toBeVisible();
+  await expect(page.getByLabel("Display name")).toHaveValue("Local visitor");
+  await page.reload();
+  await expect(page.getByLabel("Display name")).toHaveValue("Local visitor");
 });
 test("unpublished businesses, held inventory, empty matches and invalid links are handled", async ({
   request,
@@ -461,13 +472,15 @@ test("customers join and leave scoped waitlists, choose channels and keep read s
   browser,
 }) => {
   const user = await signIn(context);
-  await page.goto("/workspace/customer");
+  await page.goto("/workspace/customer?section=notifications");
+  const account = page.getByRole("navigation", { name: "Account sections" });
   await page.getByText("Notification preferences", { exact: true }).click();
   await page.getByLabel("Email (simulated)", { exact: true }).last().check();
   await page
     .getByRole("button", { name: "Save notification preferences" })
     .click();
   await expect(page.getByText("Notification preferences saved.")).toBeVisible();
+  await account.getByRole("link", { name: "Waitlists" }).click();
   await page.getByText("Create a waitlist", { exact: true }).click();
   await page
     .getByLabel("Category", { exact: true })
@@ -497,6 +510,8 @@ test("customers join and leave scoped waitlists, choose channels and keep read s
     include: { deliveries: true },
   });
   expect(n.deliveries.map((d) => d.channel)).toEqual(["email"]);
+  await account.getByRole("link", { name: "Alerts" }).click();
+  await expect(page).toHaveURL(/section=notifications$/);
   await page.reload();
   await expect(page.getByText("1 unread", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: n.message })).toHaveAttribute(
@@ -542,6 +557,7 @@ test("customers join and leave scoped waitlists, choose channels and keep read s
   await expect(page.getByRole("button", { name: "Mark as read" })).toHaveCount(
     0,
   );
+  await account.getByRole("link", { name: "Waitlists" }).click();
   await page.getByRole("button", { name: "Leave waitlist" }).click();
   await expect(page.getByText("No active waitlists.")).toBeVisible();
 });

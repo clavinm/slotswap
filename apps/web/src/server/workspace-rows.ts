@@ -1,61 +1,62 @@
 import { eligibleConfirmedCancellation, getBooking } from "@slotswap/domain";
 import { database } from "@slotswap/database";
-import type { viewer } from "./auth";
+import type { BookingStatus } from "@prisma/client";
+import { bookingsPerPage, type BookingHistory } from "@/lib/customer-sections";
 import { ownerScope } from "./businesses";
 
-export async function workspaceRows(
-  user: NonNullable<Awaited<ReturnType<typeof viewer>>>,
-  personal = false,
-  history:
-    "recent" | "upcoming" | "completed" | "past" | "cancelled" = "recent",
-  page = 1,
-): Promise<
-  {
-    id: string;
-    text: string;
-    canCancel?: boolean;
-    card?: {
-      name: string;
-      category: string;
-      photo: string | null;
-      status: string;
-    };
-  }[]
-> {
+export function ownerBusinesses(userId: string) {
+  return database().business.findMany({
+    where: ownerScope(userId),
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
+}
+
+export type CustomerBooking = {
+  id: string;
+  status: BookingStatus;
+  startsAt: Date;
+  expiresAt: Date | null;
+  venue: string;
+  branch: string;
+  timezone: string;
+  service: string;
+  category: string;
+  photo: string | null;
+  pricePaise: number;
+  canCancel: boolean;
+};
+
+export async function customerBookings(
+  userId: string,
+  history: BookingHistory,
+  page: number,
+): Promise<CustomerBooking[]> {
   const db = database();
-  if (!personal && user.role === "OWNER") {
-    const businesses = await db.business.findMany({
-      where: ownerScope(user.id),
-      select: { id: true, name: true },
-      orderBy: { name: "asc" },
-    });
-    return businesses.map(({ id, name }) => ({ id, text: name }));
-  }
+  const now = new Date();
   const bookings = await db.booking.findMany({
     where: {
-      customerId: user.id,
+      customerId: userId,
       ...(history === "completed" ? { status: "COMPLETED" as const } : {}),
       ...(history === "cancelled"
         ? { status: { in: ["CANCELLED", "REFUND_PENDING", "REFUNDED"] } }
         : {}),
       ...(history === "upcoming"
         ? {
-            slot: { startsAt: { gt: new Date() } },
+            slot: { endsAt: { gt: now } },
             OR: [
               { status: "CONFIRMED" },
               {
                 status: { in: ["RESERVED", "PAYMENT_PENDING"] },
-                expiresAt: { gt: new Date() },
+                expiresAt: { gt: now },
               },
             ],
           }
         : {}),
-      ...(history === "past"
-        ? { slot: { startsAt: { lte: new Date() } } }
-        : {}),
+      ...(history === "past" ? { slot: { endsAt: { lte: now } } } : {}),
     },
-    skip: (page - 1) * 20,
-    take: 21,
+    skip: (page - 1) * bookingsPerPage,
+    take: bookingsPerPage + 1,
     orderBy:
       history === "upcoming"
         ? [{ slot: { startsAt: "asc" } }, { id: "asc" }]
@@ -72,7 +73,13 @@ export async function workspaceRows(
           resource: {
             select: {
               imageUrls: true,
-              branch: { select: { business: { select: { name: true } } } },
+              branch: {
+                select: {
+                  name: true,
+                  timezone: true,
+                  business: { select: { name: true } },
+                },
+              },
             },
           },
           service: {
@@ -97,46 +104,29 @@ export async function workspaceRows(
           +expiresAt <= Date.now() &&
           (status === "RESERVED" || status === "PAYMENT_PENDING")
         )
-          status = (await getBooking(user.id, id)).status;
+          status = (await getBooking(userId, id)).status;
         const held = status === "RESERVED" || status === "PAYMENT_PENDING";
+        const { branch } = slot.resource;
         return {
           id,
-          card: {
-            name: slot.resource.branch.business.name,
-            photo: slot.resource.imageUrls[0] ?? null,
-            category: slot.service.category.name,
-            status,
-          },
+          status,
+          expiresAt: held ? expiresAt : null,
+          venue: branch.business.name,
+          branch: branch.name,
+          timezone: branch.timezone,
+          startsAt: slot.startsAt,
+          service: slot.service.name,
+          category: slot.service.category.name,
+          photo: slot.resource.imageUrls[0] ?? null,
+          pricePaise,
           canCancel:
             held ||
             (status === "CONFIRMED" &&
               eligibleConfirmedCancellation(
                 slot.startsAt,
-                new Date(),
+                now,
                 cancelLeadMinutes,
               )),
-          text: [
-            slot.service.name,
-            slot.startsAt.toLocaleString("en-IN", {
-              timeZone: "Asia/Kolkata",
-              dateStyle: "medium",
-              timeStyle: "short",
-            }),
-            status.toLowerCase().replaceAll("_", " "),
-            new Intl.NumberFormat("en-IN", {
-              style: "currency",
-              currency: "INR",
-            }).format(pricePaise / 100),
-            ...(held && expiresAt
-              ? [
-                  "Hold ends " +
-                    expiresAt.toLocaleTimeString("en-IN", {
-                      timeZone: "Asia/Kolkata",
-                    }) +
-                    " IST",
-                ]
-              : []),
-          ].join(" · "),
         };
       },
     ),

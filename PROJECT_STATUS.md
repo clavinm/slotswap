@@ -499,3 +499,11 @@ Replaced inherited underlines on standalone controls across discovery, listings,
 Chrome passed all 16 layout and link checks across the home and marketplace at 320, 390, 768 and 1440 pixels in both themes. Eight axe scans reported zero violations. At 320 pixels, the home search submitted both the keyword and neighbourhood, and Escape returned focus to the marketplace filter trigger.
 
 The production build, formatting, lint and TypeScript checks passed. Vitest passed all 41 tests in 15.85 seconds. Playwright passed all 40 tests in Chrome in 1.3 minutes. Each 100-request booking race persisted exactly one hold. The isolated test services stopped after the run.
+
+### My bookings layout
+
+Upcoming appointments open first, ordered by start time, including confirmed appointments in progress. Each card exposes its current payment or ticket action. History displays four rows per page. Saved businesses, waitlists, alerts, and profile now have separate views, and Find a slot links to marketplace discovery. Existing account bookmarks continue to open their matching view.
+
+Checked a confirmed appointment and an unpaid reservation at 320, 390, 768 and 1440 pixels in light and dark Chrome. All eight layouts fit the viewport, and the first booking action ended within 420 pixels of the top. Four axe scans reported zero violations. Tests cover first-page ordering, pagination, in-viewport ticket access, and navigation from older account links.
+
+The clean run passed formatting, lint, TypeScript and production build. All 41 Vitest cases passed in 13.88 seconds and all 41 Chrome Playwright cases passed in 50.0 seconds. Both contention runs persisted one hold per 100 requests. The isolated PostgreSQL and Redis services stopped after verification.

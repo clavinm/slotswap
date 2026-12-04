@@ -63,7 +63,9 @@ for (const width of [320, 768, 1440]) {
       await page
         .getByRole("button", { name: "Reserve this appointment" })
         .click();
-      const ticket = page.getByRole("link", { name: "Checkout and ticket" });
+      const ticket = page.getByRole("link", { name: "Continue payment" });
+      await expect(ticket).toBeInViewport({ ratio: 1 });
+      await fits(page);
       await expect(ticket).toHaveCSS("text-decoration-line", "none");
       await ticket.click();
       const steps = page.getByRole("list", { name: "Booking progress" });
