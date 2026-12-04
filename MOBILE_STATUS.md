@@ -6,7 +6,8 @@
 | M1 — Design system and native preview | COMPLETED |
 | M2 — Flutter architecture and navigation | COMPLETED |
 | M3 — Authentication and onboarding | COMPLETED |
-| M4–M11 | NOT_STARTED |
+| M4 — Home and marketplace | COMPLETED |
+| M5–M11 | NOT_STARTED |
 
 ## M0 audit revalidation · 4 December 2026
 
@@ -96,3 +97,20 @@ Changed the Flutter screens, route setup, local preferences, cookie lifecycle, n
 | Backend regression suite | All 41 Vitest tests passed using dedicated local PostgreSQL and Redis services and local payment simulation. |
 
 [M3 simulator screenshot gallery](docs/mobile/m3/README.md)
+
+## M4 home and marketplace · 4 December 2026
+
+Verified the M0–M3 records and inspected the existing discovery, pricing and cancellation logic at baseline `928d3b7`. Home and Explore now use public inventory when an API origin is configured. Home includes the category catalogue, promotional banners, tonight’s and recently cancelled openings, nearby and savings collections, slot-alert access and deterministic recommendations. Explore has sticky search, category and location choices, date, price, discount and radius filters, sorting, a paged list and grid, and loading, empty and retry states.
+
+The existing marketplace query supplies prices, cutoffs and eligibility. M4 adds a public category read and two opt-in collections. The availability, booking, authentication, payment and worker write paths are preserved. Offer cards open a native summary and hand off the exact business, branch and slot to the existing web listing. Saved venues are kept for the current app session. The standalone demo continues to use labelled fictional fixtures. [Mobile API contract](MOBILE_API_CONTRACT.md) · [Mobile setup](apps/mobile/README.md)
+
+| Check | Actual result |
+| --- | --- |
+| Flutter formatting, analysis and tests | Checked 39 Dart files. Analysis reported no issues. All 28 unit and widget tests passed. New coverage verifies server query units, time zones and paise, malformed responses, catalogue and collection rendering, URL handoff, search focus, pagination, retry and filter clearing. |
+| Web production build and static checks | Build, lint, TypeScript checks and Prettier checks on the changed web and browser-test files passed. |
+| Backend regression suite | All 41 Vitest tests passed on local PostgreSQL and Redis. |
+| Chrome regression suite | All 43 Playwright tests passed. Checks include public category data, genuine review averages, branch-local evening selection, actual recovery after cancellation, and both two-process reservation contention cases. |
+| Cross-phase mobile regression | Android 15 passed first-run guest onboarding, real registration, cookie restoration, wrong-password rejection, successful sign-in and sign-out with the live catalogue enabled. The fixture booking flow also passed Flutter widget tests at 320, 390 and 412 logical pixels. |
+| Android 15 emulator and iPhone 17 Pro simulator | Both passed a native journey against a fresh local database seeded with fictional listings. Each checked Home, server-side search and sorting, a second results page, list and grid modes, the opening summary, and the empty state followed by reset. Reviewed six captures from each platform. [Simulator screenshots](docs/mobile/m4/README.md) |
+
+Native venue availability belongs to M5. The app links notifications and Slot Alerts to the customer workspace until those screens are implemented in M7. All verification used local infrastructure and simulated payments.

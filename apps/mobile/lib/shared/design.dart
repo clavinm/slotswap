@@ -82,17 +82,18 @@ class Photo extends StatelessWidget {
 }
 
 class Wordmark extends StatelessWidget {
-  const Wordmark({super.key, this.light = false});
+  const Wordmark({super.key, this.light = false, this.compact = false});
 
   final bool light;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
-        width: 31,
-        height: 31,
+        width: compact ? 28 : 31,
+        height: compact ? 28 : 31,
         decoration: BoxDecoration(
           color: orange,
           borderRadius: BorderRadius.circular(9),
@@ -113,7 +114,11 @@ class Wordmark extends StatelessWidget {
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: type(24, weight: 800, color: light ? cream : null),
+          style: type(
+            compact ? 21 : 24,
+            weight: 800,
+            color: light ? cream : null,
+          ),
         ),
       ),
     ],

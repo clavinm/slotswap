@@ -1,4 +1,5 @@
 import { parseFilters } from "@/features/marketplace/query";
+import { cardDetails } from "@/server/marketplace/card-details";
 import { search } from "@/server/marketplace/search";
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
@@ -17,7 +18,13 @@ export async function GET(req: Request) {
       { status: 400, headers },
     );
   try {
-    return Response.json(await search(input.data), { headers });
+    const result = await search(input.data);
+    const details = await cardDetails(result.items, null);
+    const items = result.items.map((item) => ({
+      ...item,
+      rating: details.get(item.businessId)?.rating,
+    }));
+    return Response.json({ ...result, items }, { headers });
   } catch {
     return Response.json(
       { error: "Marketplace temporarily unavailable." },

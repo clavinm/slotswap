@@ -1,6 +1,6 @@
 # SlotSwap mobile
 
-This is the native SlotSwap preview for Android and iOS. Its discovery and booking screens use fictional, in-memory fixtures. A demo payment displays a sample ticket with a labelled scan placeholder. Live reservations are available in the existing SlotSwap web app.
+This is the native SlotSwap app for Android and iOS. With an API origin, Home and Explore read the live public catalogue. Live listings open their matching venue, branch and time on SlotSwap web. Launching without an origin runs the fictional design preview, including sample checkout and tickets.
 
 ## Run the preview
 
@@ -23,7 +23,7 @@ See the [iPhone screenshots and booking walkthrough](../../docs/mobile/m1/README
 
 GoRouter owns four independent tab navigators. The venue, slot, checkout, ticket and onboarding routes retain the full-screen preview layout. Riverpod owns the shared neighbourhood, saved venues and latest sample receipt. Discovery filters and scroll state stay with the Explore branch. In-app venue URLs use fixture IDs and optional day offsets. Transient checkout and confirmation routes recover safely when opened without their in-memory inputs. [GoRouter stateful shell](https://pub.dev/documentation/go_router/latest/go_router/StatefulShellRoute-class.html)
 
-With no defines, the preview starts in fixture mode. Give the debug app an API origin to enable **Account → Connection diagnostics**, which reads the existing `/api/health` endpoint.
+With no defines, the app starts in fixture mode. Give the debug app an API origin to enable live discovery, account sign-in and **Account → Connection diagnostics**, which reads the existing `/api/health` endpoint.
 
 | Environment | Example `SLOTSWAP_API_ORIGIN` |
 | --- | --- |
@@ -62,9 +62,11 @@ flutter build apk --debug
 
 The screenshot driver writes PNGs to `build/preview-screenshots` in this app. Set `SLOTSWAP_SCREENSHOTS` to choose another directory. Add `--dart-define=SLOTSWAP_RECORD_JOURNEY=true` to pace the first six screens when recording the simulator.
 
-To include the local diagnostics and native secure-storage smoke checks in the simulator drive, supply the API origin and debug HTTP defines above, plus `--dart-define=SLOTSWAP_VERIFY_CONNECTION=true`. Use the isolated test server described in the root README. [Local web verification](../../README.md#verification)
+To include local diagnostics and the native secure-storage smoke check in the fixture booking journey, supply the API origin and debug HTTP defines above, plus `--dart-define=SLOTSWAP_MARKET_PREVIEW=true` and `--dart-define=SLOTSWAP_VERIFY_CONNECTION=true`. Use the isolated test server described in the root README. [Local web verification](../../README.md#verification)
 
 For the native M3 authentication journey, use `--target=integration_test/auth_journey_test.dart` with the isolated server and matching API origin. The journey creates a fictional account, recreates the Flutter app with a fresh provider scope to check secure-cookie restoration, tests an incorrect password, and confirms sign-out. Use device-specific debug configuration from the table above. [M3 simulator screenshots](../../docs/mobile/m3/README.md)
+
+For the live discovery journey, seed the isolated server and use `--target=integration_test/marketplace_journey_test.dart` with the API origin and local HTTP flags for your device. The journey checks public Home and Explore, paging, filters, grid mode, the venue handoff and the empty-results state. [M4 simulator screenshots](../../docs/mobile/m4/README.md)
 
 ## Source and assets
 

@@ -90,6 +90,81 @@ test.beforeAll(async () => {
   }
 });
 test.afterAll(() => db.$disconnect());
+test("publishes the category catalog and branch-local evening openings", async ({
+  request,
+}) => {
+  const catalog = await request.get("/api/marketplace/categories");
+  expect(catalog.status()).toBe(200);
+  expect(catalog.headers()["cache-control"]).toBe("no-store");
+  expect((await catalog.json()).items).toContainEqual({
+    id: fixture.service.categoryId,
+    name: category,
+  });
+  const startsAt = new Date(Date.now() - 86400000);
+  const past = await db.slot.create({
+    data: {
+      branchId: fixture.branch.id,
+      resourceId: fixture.resource.id,
+      serviceId: fixture.service.id,
+      startsAt,
+      endsAt: new Date(+startsAt + 1800000),
+      status: "BOOKED",
+    },
+  });
+  const reviewer = await db.user.create({
+    data: { name: "Public rating test", email: randomUUID() + "@example.test" },
+  });
+  await db.booking.create({
+    data: {
+      slotId: past.id,
+      customerId: reviewer.id,
+      status: "COMPLETED",
+      pricePaise: 20000,
+      commissionPaise: 2000,
+      commissionBps: 1000,
+      review: { create: { rating: 4, body: "Synthetic completed review" } },
+    },
+  });
+  const rated = await request.get(
+    "/api/marketplace?q=" + encodeURIComponent(fixture.business.name),
+  );
+  const [publicOffer] = (await rated.json()).items;
+  expect(publicOffer.rating).toBe(4);
+  expect(publicOffer).not.toHaveProperty("review");
+  const evening = await inventory();
+  const now = new Date();
+  const offset = 14 - now.getUTCHours();
+  const timezone = `Etc/GMT${offset > 0 ? "-" : "+"}${Math.abs(offset)}`;
+  now.setUTCMinutes(0, 0, 0);
+  await db.businessBranch.update({
+    where: { id: evening.branch.id },
+    data: { timezone },
+  });
+  const slots = await Promise.all(
+    [3, 5, 29].map((hours) => {
+      const startsAt = new Date(+now + hours * 3600000);
+      return db.slot.create({
+        data: {
+          resourceId: evening.resource.id,
+          serviceId: evening.service.id,
+          branchId: evening.branch.id,
+          startsAt,
+          endsAt: new Date(+startsAt + 1800000),
+        },
+      });
+    }),
+  );
+  const q = new URLSearchParams({
+    q: evening.business.name,
+    collection: "tonight",
+  });
+  const res = await request.get("/api/marketplace?" + q);
+  expect(res.status()).toBe(200);
+  expect(
+    (await res.json()).items.map((slot: { id: string }) => slot.id),
+  ).toEqual([slots[1].id]);
+});
+
 test("search combines public availability, price, discount, local date and radius with stable pagination", async ({
   request,
 }) => {
@@ -139,6 +214,7 @@ test("search combines public availability, price, discount, local date and radiu
     "location=Custom&lat=91",
     "date=2027-02-30",
     "sort=invalid",
+    "collection=invalid",
     "q=a&q=b",
   ])
     expect((await request.get(path + invalid)).status()).toBe(400);

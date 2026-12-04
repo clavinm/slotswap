@@ -4,8 +4,8 @@ The review follows `Home → Explore → Venue → Slots → Checkout → Confir
 
 | Screen | First viewport | Interaction to review |
 | --- | --- | --- |
-| Home | SlotSwap wordmark, neighbourhood, keyword search, photographed feature and categories | Open Explore with the search field focused, choose a category or tap an opening. |
-| Explore | Sticky search, category rail, result count and photo-first results | Apply sort, date, maximum price or minimum discount. Neighbourhood selection scopes the results. Switch list and grid, clear filters or open a venue on the selected date. |
+| Home | SlotSwap wordmark, neighbourhood, rotating search suggestions, promotional carousel and live category grid | Open Explore with search focused, choose a category or browse a server-backed collection. Pull down to refresh. |
+| Explore | Sticky search, category rail, filter chips, live result count and photo-first results | Apply sort, date, price range, minimum discount or radius. Switch views, clear filters or load another page. An opening shows the branch-local time and price before linking to the matching web venue and slot. |
 | Venue | Immersive photo gallery, venue title and locality, service details | Swipe photos, discover venue details and use the fixed time-selection dock. |
 | Slot selection | Horizontal date rail, resource filter, daypart overview and availability tiles | Choose a date and resource. Only available fixture slots are selectable. Review the amount before continuing. |
 | Checkout | Venue/time summary, test method choices and itemized bill | Select a simulated method and review the labelled demo action. |

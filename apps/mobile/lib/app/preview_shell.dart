@@ -6,6 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../core/config/api_config.dart';
 import '../features/auth/account_session_panel.dart';
 import '../features/discovery/discovery.dart';
+import '../features/discovery/market_explore.dart';
+import '../features/discovery/market_home.dart';
+import '../features/discovery/market_widgets.dart';
+import '../features/discovery/marketplace.dart';
 import '../features/location/location_picker.dart';
 import '../preview/fixtures.dart';
 import '../preview/preview_state.dart';
@@ -123,22 +127,36 @@ class HomeBranch extends ConsumerWidget {
   const HomeBranch({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => HomeScreen(
-    area: ref.watch(previewDiscoveryProvider).area,
-    onArea: () => showAreaPicker(context),
-    onAccount: () => context.go('/account'),
-    onSearch: () {
-      ref.read(previewDiscoveryProvider.notifier).search();
-      context.go('/explore');
-    },
-    onExplore: (category) {
-      ref.read(previewDiscoveryProvider.notifier).browse(category);
-      context.go('/explore');
-    },
-    onVenue: (venue) => context.push(venueLocation('/home', venue)),
-    saved: ref.watch(savedVenuesProvider),
-    toggleSaved: ref.read(savedVenuesProvider.notifier).toggle,
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final location = ref.watch(previewDiscoveryProvider).area;
+    if (ref.watch(liveMarketProvider)) {
+      return MarketHome(
+        location: location,
+        onArea: () => showAreaPicker(context),
+        onAccount: () => context.go('/account'),
+        onExplore: (entry) {
+          ref.read(marketEntryProvider.notifier).open(entry);
+          context.go('/explore');
+        },
+      );
+    }
+    return HomeScreen(
+      area: location,
+      onArea: () => showAreaPicker(context),
+      onAccount: () => context.go('/account'),
+      onSearch: () {
+        ref.read(previewDiscoveryProvider.notifier).search();
+        context.go('/explore');
+      },
+      onExplore: (category) {
+        ref.read(previewDiscoveryProvider.notifier).browse(category);
+        context.go('/explore');
+      },
+      onVenue: (venue) => context.push(venueLocation('/home', venue)),
+      saved: ref.watch(savedVenuesProvider),
+      toggleSaved: ref.read(savedVenuesProvider.notifier).toggle,
+    );
+  }
 }
 
 class ExploreBranch extends ConsumerWidget {
@@ -147,6 +165,13 @@ class ExploreBranch extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final discovery = ref.watch(previewDiscoveryProvider);
+    if (ref.watch(liveMarketProvider)) {
+      return MarketExplore(
+        location: discovery.area,
+        entry: ref.watch(marketEntryProvider),
+        onArea: () => showAreaPicker(context),
+      );
+    }
     return ExploreScreen(
       category: discovery.category,
       area: discovery.area,
@@ -166,18 +191,34 @@ class BookingsBranch extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final receipt = ref.watch(latestReceiptProvider);
+    final live = ref.watch(liveMarketProvider);
+    final origin = ref.watch(apiConfigProvider).origin;
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const _BranchHeading('Bookings'),
+          _BranchHeading('Bookings', preview: !live),
           const SizedBox(height: 16),
           if (receipt == null) ...[
-            const Text('Try a demo booking to see your sample ticket here.'),
+            Text(
+              live
+                  ? 'View and manage existing bookings on SlotSwap web.'
+                  : 'Try a demo booking to see your sample ticket here.',
+            ),
             const SizedBox(height: 12),
             PrimaryAction(
-              'Explore openings',
+              live && origin != null
+                  ? 'Open My bookings on the web'
+                  : 'Explore openings',
               onPressed: () {
+                if (live && origin != null) {
+                  openMarketLink(
+                    context,
+                    ref,
+                    origin.replace(path: '/workspace/customer'),
+                  );
+                  return;
+                }
                 ref.read(previewDiscoveryProvider.notifier).browse(null);
                 context.go('/explore');
               },
@@ -200,11 +241,13 @@ class AccountBranch extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final area = ref.watch(previewDiscoveryProvider).area;
     final saved = ref.watch(savedVenuesProvider);
+    final live = ref.watch(liveMarketProvider);
+    final marketSaved = ref.watch(marketSavedProvider);
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const _BranchHeading('Account'),
+          _BranchHeading('Account', preview: !live),
           const SizedBox(height: 10),
           const AccountSessionPanel(),
           ListTile(
@@ -226,7 +269,17 @@ class AccountBranch extends ConsumerWidget {
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/account/connection'),
             ),
-          if (saved.isNotEmpty) ...[
+          if (live && marketSaved.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text('Saved this session', style: type(19, weight: 800)),
+            const SizedBox(height: 8),
+            for (final offer in marketSaved.values)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: MarketOfferCard(offer, size: MarketCardSize.compact),
+              ),
+          ],
+          if (!live && saved.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text('Saved in this preview', style: type(19, weight: 800)),
             for (final venue in saved)
@@ -243,14 +296,15 @@ class AccountBranch extends ConsumerWidget {
 }
 
 class _BranchHeading extends StatelessWidget {
-  const _BranchHeading(this.title);
+  const _BranchHeading(this.title, {required this.preview});
   final String title;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(child: Text(title, style: type(32, weight: 800))),
-      const PreviewTag(),
+      if (preview) const PreviewTag(),
     ],
   );
 }

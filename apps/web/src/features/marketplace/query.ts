@@ -28,6 +28,7 @@ const schema = z
       .enum(["soonest", "price", "discount", "distance"])
       .default("soonest"),
     view: z.enum(["list", "map"]).default("list"),
+    collection: z.enum(["tonight", "recovered"]).optional(),
     page: z.coerce.number().int().min(1).max(1000000).default(1),
   })
   .refine((f) => f.min === undefined || f.max === undefined || f.min <= f.max, {

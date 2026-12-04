@@ -76,7 +76,8 @@ void main() {
     expect(find.text('Kadri'), findsOneWidget);
     expect(await prefs.getBool('slotswap.onboarding.completed.v1'), isTrue);
     await tapText('Explore');
-    expect(find.text('2 openings in Kadri'), findsOneWidget);
+    expect(find.text('Kadri'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^\d+ openings?$')), findsOneWidget);
 
     await tapText('Account');
     await tapText('Create an account');

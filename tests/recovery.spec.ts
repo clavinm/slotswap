@@ -137,6 +137,7 @@ test("owner configures, previews, publishes and withdraws; the customer sees the
   await expect(withdraw).toBeVisible();
   const [offer] = await results("&min=149.96&max=149.96");
   expect(offer).toMatchObject({ price: 14996, original: 19995, discount: 25 });
+  expect(await results("&collection=recovered")).toEqual([]);
   expect(offer.nextPriceAt).toBeTruthy();
   const client = await browser.newContext({ baseURL: origin });
   try {
@@ -177,6 +178,10 @@ test("owner configures, previews, publishes and withdraws; the customer sees the
     const [replacement] = await results();
     expect(replacement.price).toBe(14996);
     expect(replacement.dealId).not.toBe(offer.dealId);
+    const recovered = await results("&collection=recovered");
+    expect(recovered).toEqual([replacement]);
+    expect(recovered[0]).not.toHaveProperty("sourceBookingId");
+    expect(recovered[0]).not.toHaveProperty("customerId");
     expect(await db.deal.count({ where: { sourceBookingId: b.id } })).toBe(1);
     expect(
       (

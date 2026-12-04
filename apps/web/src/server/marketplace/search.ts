@@ -59,12 +59,27 @@ export async function search(
     where.push(
       Prisma.sql`(s."startsAt" AT TIME ZONE br.timezone)::date=${f.date}::date`,
     );
+  if (f.collection === "tonight")
+    where.push(Prisma.sql`
+      (s."startsAt" AT TIME ZONE br.timezone)::date=(CURRENT_TIMESTAMP AT TIME ZONE br.timezone)::date
+      AND (s."startsAt" AT TIME ZONE br.timezone)::time>=TIME '18:00'
+    `);
+  const recovered =
+    f.collection === "recovered"
+      ? Prisma.sql`AND EXISTS (
+          SELECT 1 FROM "BookingStatusHistory" h
+          WHERE h."bookingId"=deal."sourceBookingId" AND h.status='CANCELLED'
+          AND h.at>=CURRENT_TIMESTAMP-INTERVAL '48 hours'
+        )`
+      : Prisma.empty;
   const gates = [Prisma.sql`discount>=${f.discount}`];
   if (f.min !== undefined)
     gates.push(Prisma.sql`price>=${Math.round(f.min * 100)}`);
   if (f.max !== undefined)
     gates.push(Prisma.sql`price<=${Math.round(f.max * 100)}`);
   if (f.radius !== undefined) gates.push(Prisma.sql`distance<=${f.radius}`);
+  if (f.collection === "recovered")
+    gates.push(Prisma.sql`"dealId" IS NOT NULL`);
   const query = Prisma.sql`WITH offers AS (
     SELECT s.id,s."startsAt",b.id AS "businessId",br.id AS "branchId",b.name AS business,br.name AS branch,
       br.locality,br.timezone,br.latitude,br.longitude,v.name AS service,r.name AS resource,r.capacity,
@@ -84,7 +99,7 @@ export async function search(
       CASE WHEN deal.managed THEN slotswap_quote(b.id,base.original,deal."fixedPricePaise",s."startsAt",CURRENT_TIMESTAMP) ELSE deal."pricePaise" END AS "pricePaise",
       base.original AS "originalPaise"
       FROM "Deal" deal CROSS JOIN LATERAL (SELECT CASE WHEN deal.managed THEN least(deal."originalPaise",coalesce(r."pricePaise",v."pricePaise")) ELSE deal."originalPaise" END AS original) base
-      WHERE deal."slotId"=s.id AND deal.status='ACTIVE' AND deal."cutoffAt">CURRENT_TIMESTAMP ) priced WHERE priced."pricePaise" IS NOT NULL AND (priced."fixedPricePaise" IS NULL OR priced."fixedPricePaise"=priced."pricePaise") ORDER BY priced."pricePaise",priced.id LIMIT 1) d ON TRUE
+      WHERE deal."slotId"=s.id AND deal.status='ACTIVE' AND deal."cutoffAt">CURRENT_TIMESTAMP ${recovered} ) priced WHERE priced."pricePaise" IS NOT NULL AND (priced."fixedPricePaise" IS NULL OR priced."fixedPricePaise"=priced."pricePaise") ORDER BY priced."pricePaise",priced.id LIMIT 1) d ON TRUE
     WHERE ${Prisma.join(where, " AND ")}
   ) SELECT * FROM offers WHERE ${Prisma.join(gates, " AND ")}`;
   const db = database();

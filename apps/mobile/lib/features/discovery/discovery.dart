@@ -32,62 +32,13 @@ class HomeScreen extends StatelessWidget {
         key: const PageStorageKey('home'),
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
         children: [
-          Row(
-            children: [
-              const Expanded(child: Wordmark()),
-              const SizedBox(width: 8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 160),
-                child: TextButton.icon(
-                  onPressed: onArea,
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  icon: const Icon(Icons.place_outlined, size: 19),
-                  label: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (area != 'Mangaluru')
-                              Text(
-                                'Mangaluru',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: type(
-                                  11,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
-                                ),
-                              ),
-                            Text(
-                              area,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: type(14, weight: 800),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 3),
-                      const Icon(Icons.keyboard_arrow_down_rounded, size: 17),
-                    ],
-                  ),
-                ),
-              ),
-              IconButton(
-                onPressed: onAccount,
-                tooltip: 'Open account',
-                icon: const Icon(Icons.person_outline_rounded),
-              ),
-            ],
-          ),
+          HomeMasthead(area: area, onArea: onArea, onAccount: onAccount),
           const SizedBox(height: 10),
           SearchEntry(onTap: onSearch),
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Align(alignment: Alignment.centerLeft, child: PreviewTag()),
+          ),
           const SizedBox(height: 16),
           _HomeFeature(onTap: () => onVenue(nearby.first), venue: nearby.first),
           const SizedBox(height: 23),
@@ -136,8 +87,105 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+class HomeMasthead extends StatelessWidget {
+  const HomeMasthead({
+    super.key,
+    required this.area,
+    required this.onArea,
+    required this.onAccount,
+    this.onAlerts,
+  });
+
+  final String area;
+  final VoidCallback onArea, onAccount;
+  final VoidCallback? onAlerts;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final live = onAlerts != null;
+      final stacked =
+          live &&
+          (constraints.maxWidth < 310 ||
+              MediaQuery.textScalerOf(context).scale(14) > 18);
+      final label = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (area != 'Mangaluru')
+                  Text(
+                    'Mangaluru',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type(
+                      11,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                Text(
+                  area,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type(14, weight: 800),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 3),
+          const Icon(Icons.keyboard_arrow_down_rounded, size: 17),
+        ],
+      );
+      final style = TextButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        padding: EdgeInsets.symmetric(horizontal: live ? 4 : 8),
+      );
+      final location = ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: live && !stacked ? 112 : 168),
+        child: live && !stacked
+            ? TextButton(onPressed: onArea, style: style, child: label)
+            : TextButton.icon(
+                onPressed: onArea,
+                style: style,
+                icon: const Icon(Icons.place_outlined, size: 19),
+                label: label,
+              ),
+      );
+      final header = Row(
+        children: [
+          Expanded(child: Wordmark(compact: live && !stacked)),
+          if (!stacked) ...[const SizedBox(width: 4), location],
+          if (live)
+            IconButton(
+              onPressed: onAlerts,
+              tooltip: 'Notifications',
+              icon: const Icon(Icons.notifications_none_rounded),
+            ),
+          IconButton(
+            onPressed: onAccount,
+            tooltip: 'Open account',
+            icon: const Icon(Icons.person_outline_rounded),
+          ),
+        ],
+      );
+      if (!stacked) return header;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [header, location],
+      );
+    },
+  );
+}
+
 class SearchEntry extends StatelessWidget {
-  const SearchEntry({super.key, required this.onTap});
+  const SearchEntry({
+    super.key,
+    required this.onTap,
+    this.prompt = 'Search courts, salons and more',
+  });
+  final String prompt;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
@@ -159,9 +207,19 @@ class SearchEntry extends StatelessWidget {
               Icon(Icons.search_rounded, color: c.onSurface, size: 22),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  'Search courts, salons and more',
-                  style: type(13, color: c.onSurfaceVariant),
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 150),
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [...previous, if (current != null) current],
+                  ),
+                  child: Text(
+                    prompt,
+                    key: ValueKey(prompt),
+                    style: type(13, color: c.onSurfaceVariant),
+                  ),
                 ),
               ),
               Icon(Icons.arrow_forward_rounded, color: c.primary, size: 18),
