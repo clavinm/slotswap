@@ -2,6 +2,8 @@
 
 SlotSwap helps customers find discounted appointments in Mangaluru. The current implementation includes the landing page, category guide, account registration, sign-in, and database-backed customer, business owner and admin workspaces. The featured court offer and marketplace read current inventory from PostgreSQL. Customers can reserve available appointments, see their hold expiry and cancel from their workspace.
 
+The native Flutter [mobile preview](apps/mobile/README.md) has its own setup and runs with fictional booking data.
+
 ## Run locally
 
 Use Node 26.13.1 and npm 11.20.0 from the repository root. With PostgreSQL 17 (including btree_gist) and Redis installed and their binaries on PATH, run:

@@ -1,0 +1,18 @@
+# SlotSwap mobile design system
+
+SlotSwap helps customers make use of openings at local venues. Photography establishes the venue. Dates and prices establish whether the slot fits. The main action stays within reach.
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| Canvas | #F7F7F3 | #171C18 |
+| Surface | #FFFFFF | #222823 |
+| Main text | #19231D | #F5F4EC |
+| Court green | #122D25 | #122D25 |
+| Action orange | #FC601D | #FF9568 |
+| Availability | #176B4A | #9AD5B8 |
+
+Use Manrope for headings and body text. Display amounts in whole rupees when exact and use tabular figures in the booking dock. Use an 8-point spacing scale, 16 or 24 pixels for page gutters, and a minimum 48-pixel touch area. Venue photos use warm, realistic crops. Compact chips identify filters and status with text. Keep shadows for floating controls and sheets.
+
+Home leads with search and a court photograph, followed by category photographs and nearby openings. Explore presents photos and prices with compact savings indicators. Availability uses a date rail, a short daypart timeline and selectable times with explicit status. Confirmation uses a perforated event ticket with a separate scan area. The dark references inform the onboarding and confirmation treatments. The layouts and ticket styling are original to SlotSwap.
+
+Use Flutter's platform navigation, safe areas and system text scaling. Selection transitions are brief and stop when reduced motion is enabled. The prototype marks its fictional prices, availability and ticket states as preview data. See [photo credits](DESIGN_SYSTEM.md).
