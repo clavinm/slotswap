@@ -5,12 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/config/api_config.dart';
 import '../features/auth/account_session_panel.dart';
-import '../features/auth/auth_session.dart';
-import '../features/checkout/live_checkout_data.dart';
+import '../features/customer/account_screen.dart';
+import '../features/customer/customer_bookings.dart';
 import '../features/discovery/discovery.dart';
 import '../features/discovery/market_explore.dart';
 import '../features/discovery/market_home.dart';
-import '../features/discovery/market_widgets.dart';
 import '../features/discovery/marketplace.dart';
 import '../features/location/location_picker.dart';
 import '../preview/fixtures.dart';
@@ -136,6 +135,8 @@ class HomeBranch extends ConsumerWidget {
         location: location,
         onArea: () => showAreaPicker(context),
         onAccount: () => context.go('/account'),
+        onAlerts: () => context.push('/account/notifications'),
+        onSlotAlerts: () => context.push('/account/alerts'),
         onExplore: (entry) {
           ref.read(marketEntryProvider.notifier).open(entry);
           context.go('/explore');
@@ -192,46 +193,20 @@ class BookingsBranch extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(liveMarketProvider)) return const CustomerBookingsScreen();
     final receipt = ref.watch(latestReceiptProvider);
-    final live = ref.watch(liveMarketProvider);
-    final origin = ref.watch(apiConfigProvider).origin;
-    final customer = ref.watch(authSessionProvider).value;
-    final latest = live && customer != null
-        ? ref.watch(latestCheckoutProvider(customer.id)).value
-        : null;
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          _BranchHeading('Bookings', preview: !live),
+          const _BranchHeading('Bookings', preview: true),
           const SizedBox(height: 16),
-          if (latest != null) ...[
-            PrimaryAction(
-              'Open latest booking',
-              onPressed: () => context.push('/reservation/$latest/details'),
-            ),
-            const SizedBox(height: 12),
-          ],
           if (receipt == null) ...[
-            Text(
-              live
-                  ? 'View and manage existing bookings on SlotSwap web.'
-                  : 'Try a demo booking to see your sample ticket here.',
-            ),
+            const Text('Try a demo booking to see your sample ticket here.'),
             const SizedBox(height: 12),
             PrimaryAction(
-              live && origin != null
-                  ? 'Open My bookings on the web'
-                  : 'Explore openings',
+              'Explore openings',
               onPressed: () {
-                if (live && origin != null) {
-                  openMarketLink(
-                    context,
-                    ref,
-                    origin.replace(path: '/workspace/customer'),
-                  );
-                  return;
-                }
                 ref.read(previewDiscoveryProvider.notifier).browse(null);
                 context.go('/explore');
               },
@@ -254,13 +229,12 @@ class AccountBranch extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final area = ref.watch(previewDiscoveryProvider).area;
     final saved = ref.watch(savedVenuesProvider);
-    final live = ref.watch(liveMarketProvider);
-    final marketSaved = ref.watch(marketSavedProvider);
+    if (ref.watch(liveMarketProvider)) return const CustomerAccountScreen();
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          _BranchHeading('Account', preview: !live),
+          const _BranchHeading('Account', preview: true),
           const SizedBox(height: 10),
           const AccountSessionPanel(),
           ListTile(
@@ -282,24 +256,7 @@ class AccountBranch extends ConsumerWidget {
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/account/connection'),
             ),
-          if (live && marketSaved.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text('Saved this session', style: type(19, weight: 800)),
-            const SizedBox(height: 8),
-            for (final venue in marketSaved.values)
-              ListTile(
-                title: Text(venue.name),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => context.push(
-                  liveVenueLocation(
-                    venue.id,
-                    branch: venue.branch,
-                    slot: venue.slot,
-                  ),
-                ),
-              ),
-          ],
-          if (!live && saved.isNotEmpty) ...[
+          if (saved.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text('Saved in this preview', style: type(19, weight: 800)),
             for (final venue in saved)

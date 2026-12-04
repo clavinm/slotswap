@@ -38,6 +38,7 @@ class LiveCheckout {
       expiresAt = data.optional('expiresAt', _instant),
       observedAt = _instant(data.text('observedAt')),
       startsAt = _instant(data.text('startsAt')),
+      endsAt = _instant(data.text('endsAt')),
       service = data.text('service'),
       category = data.text('category'),
       resource = data.text('resource'),
@@ -58,6 +59,8 @@ class LiveCheckout {
       leadMinutes = data.child('cancellation').amount('leadMinutes'),
       refundBps = data.child('cancellation').amount('refundBps'),
       canCancel = data.flag('canCancel'),
+      venueAvailable = data.flag('venueAvailable'),
+      refunded = data.amount('refundedPaise'),
       simulation = data.flag('simulation'),
       ticket = data.optional('ticket', _token),
       redeemedAt = data.optional('redeemedAt', _instant),
@@ -98,9 +101,9 @@ class LiveCheckout {
       customerEmail;
   final String business, businessId, branchId, branch, locality, timezone;
   final double latitude, longitude;
-  final int original, total, fees, leadMinutes, refundBps;
-  final bool canCancel, simulation;
-  final DateTime startsAt, observedAt;
+  final int original, total, fees, leadMinutes, refundBps, refunded;
+  final bool canCancel, simulation, venueAvailable;
+  final DateTime startsAt, endsAt, observedAt;
   final DateTime? expiresAt, redeemedAt;
   final Uri? image;
   final String? ticket;
@@ -186,11 +189,6 @@ final checkoutStoreProvider = Provider<CheckoutStore>(
     ref.watch(apiConfigProvider).origin,
   ),
 );
-final latestCheckoutProvider = FutureProvider.autoDispose
-    .family<String?, String>(
-      (ref, user) => ref.watch(checkoutStoreProvider).latest(user),
-      retry: (_, _) => null,
-    );
 
 class CheckoutStore {
   CheckoutStore(this._prefs, this._origin);
@@ -200,11 +198,6 @@ class CheckoutStore {
 
   String _key(String user, String field) =>
       'slotswap.checkout.v1.${_origin?.origin}.$user.$field';
-
-  Future<String?> latest(String user) async {
-    final saved = await _prefs.getString(_key(user, 'latest'));
-    return saved != null && venueIdPattern.hasMatch(saved) ? saved : null;
-  }
 
   Future<String> reserve(
     String user,
@@ -246,7 +239,6 @@ class CheckoutStore {
       rethrow;
     }
     try {
-      await _prefs.setString(_key(user, 'latest'), id);
       await _clear(pending, uuid);
     } catch (_) {
       // The confirmed server response still gives the customer access to checkout.

@@ -109,8 +109,8 @@ void main() {
     await tap(find.text('View booking'));
     await waitFor(find.text('Booking confirmed'));
     await tap(find.text('Back to bookings'));
-    await waitFor(find.text('Open latest booking'));
-    await tap(find.text('Open latest booking'));
+    await waitFor(find.text('View ticket'));
+    await tap(find.text('View ticket'));
     await waitFor(find.text('Show check-in QR'));
   });
 }

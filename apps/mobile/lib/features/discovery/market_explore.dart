@@ -183,6 +183,9 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(inventoryRefreshProvider, (_, _) {
+      setState(_resetPages);
+    });
     final result = ref.watch(marketFirstPageProvider(_query));
     final categories = ref.watch(marketCategoriesProvider);
     final page = _additional ?? result.value;

@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/networking/api_failure.dart';
 import '../../shared/design.dart';
 import 'marketplace.dart';
+import '../customer/favourite_button.dart';
 
 List<String> marketCategoryPhotos(String category, [String? identity]) {
   final photos = switch (category) {
@@ -90,11 +91,6 @@ class _MarketOfferCardState extends ConsumerState<MarketOfferCard> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final saved = ref.watch(
-      marketSavedProvider.select(
-        (items) => items.containsKey(offer.businessId),
-      ),
-    );
     final compact = size == MarketCardSize.compact;
     final grid = size == MarketCardSize.grid;
     final cutoff = offer.cutoffAt;
@@ -215,22 +211,12 @@ class _MarketOfferCardState extends ConsumerState<MarketOfferCard> {
           Positioned(
             right: 5,
             top: 5,
-            child: IconButton(
-              tooltip: saved ? 'Remove saved venue' : 'Save venue',
-              icon: Icon(
-                saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                size: 19,
-              ),
+            child: FavouriteButton(
+              offer.businessId,
               style: IconButton.styleFrom(
                 backgroundColor: colors.surface,
                 foregroundColor: colors.primary,
               ),
-              onPressed: () => ref.read(marketSavedProvider.notifier).toggle((
-                id: offer.businessId,
-                name: offer.business,
-                branch: offer.branchId,
-                slot: offer.id,
-              )),
             ),
           ),
         ],

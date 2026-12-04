@@ -9,7 +9,8 @@
 | M4 — Home and marketplace | COMPLETED |
 | M5 — Venue details and slot selection | COMPLETED |
 | M6 — Reservations, checkout and payment simulation | COMPLETED |
-| M7–M11 | NOT_STARTED |
+| M7 — Bookings, favourites and account | COMPLETED |
+| M8–M11 | NOT_STARTED |
 
 ## M0 audit revalidation · 4 December 2026
 
@@ -148,3 +149,18 @@ Verified the M0–M5 records and inspected the booking, pricing, payment and che
 | iPhone 17 Pro simulator, iOS 26.5 | The same live journey passed with a ₹780 slot. The savings strip and bill showed the ₹420 discount from the frozen ₹1,200 original price. Reviewed four native captures. [iPhone captures](docs/mobile/m6/ios-payments.jpg) |
 
 The first simulator runs exposed a reservation cleanup callback that left the app waiting after PostgreSQL had created a hold. A compact layout check also found a clipped wordmark at larger system text sizes. The fixes passed the Flutter suite and both simulator reruns. Verification used isolated loopback PostgreSQL, Redis and the local test gateway. [Screenshot gallery](docs/mobile/m6/README.md)
+
+## M7 bookings, favourites and account · 4 December 2026
+
+Verified the M0–M6 records and inspected the customer workspace, booking, payment, waitlist and notification implementation at baseline `5f78941`. The app adds segmented booking history and detail actions, account-backed favourites, editable Slot Alerts with live matching deals, a native inbox, and profile, location, appearance and delivery settings. Customer reads share the existing Next.js application, database and worker. [API contract](MOBILE_API_CONTRACT.md)
+
+| Check | Actual result |
+| --- | --- |
+| Web production build and static checks | Next.js production build, ESLint, TypeScript and Prettier checks on changed TypeScript files passed. |
+| Backend regression | All 42 Vitest tests passed across eight files. |
+| Browser and API regression | All 49 Playwright tests passed. New tests cover customer and admin scope, history pagination and expiry, favourites persistence, profile updates, atomic alert edits and matching, unread count, read-all and simulated channel preferences. |
+| Flutter formatting, analysis and tests | All 59 Dart files passed formatting, the analyzer reported no issues, and all 37 Flutter tests passed. The additions cover optimistic favourite updates and rollback, as well as validation of native inbox destinations. |
+| Android 15 emulator | Passed the native journey through booking, ticket display, cancellation and simulated refund, favourite removal, profile and theme changes, creating and editing a Slot Alert, opening a match from the inbox, marking the inbox read and signing out. Reviewed seven captures. [Android captures](docs/mobile/m7/android-customer.jpg) |
+| iPhone 17 Pro simulator, iOS 26.5 | Passed the same end-to-end journey, including venue search in the alert form, preference changes, deleting the alert and sign-out. Reviewed seven captures. [iPhone captures](docs/mobile/m7/ios-customer.jpg) |
+
+The first simulator run exposed a Flutter ink-rendering assertion in the new account surfaces. The shared surface now uses a clipped Material. The test runner scrolls to off-screen controls and waits for transient feedback before sign-out. The iPhone rerun used manual locality selection with the simulator’s pending location prompt cleared. Browser, API and device verification used isolated loopback PostgreSQL, Redis and the local simulation worker. [Screenshot gallery](docs/mobile/m7/README.md)

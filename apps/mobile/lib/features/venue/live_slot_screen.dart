@@ -11,6 +11,7 @@ import '../../core/networking/api_failure.dart';
 import '../../shared/design.dart';
 import '../auth/auth_session.dart';
 import '../checkout/live_checkout_data.dart';
+import '../customer/customer_data.dart';
 import '../discovery/market_widgets.dart';
 import '../discovery/marketplace.dart';
 import 'live_venue_data.dart';
@@ -334,7 +335,7 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
         price: quote.price,
       ), ref.read(checkoutRepositoryProvider));
       if (!mounted) return;
-      ref.invalidate(latestCheckoutProvider(user.id));
+      ref.invalidate(bookingHistoryProvider);
       if (ref.read(authSessionProvider).value?.id == user.id) {
         await context.push('/reservation/$id');
       }

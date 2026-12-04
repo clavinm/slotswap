@@ -48,6 +48,7 @@ Map<String, Object?> _checkout() => {
   'expiresAt': '2026-12-06T03:15:00Z',
   'observedAt': '2026-12-06T03:10:00Z',
   'startsAt': '2026-12-06T03:30:00Z',
+  'endsAt': '2026-12-06T04:30:00Z',
   'service': 'Court session',
   'resource': 'Centre Court',
   'category': 'Sports courts',
@@ -65,6 +66,8 @@ Map<String, Object?> _checkout() => {
   'pricePaise': 78000,
   'feesPaise': 0,
   'canCancel': true,
+  'venueAvailable': true,
+  'refundedPaise': 0,
   'simulation': true,
   'cancellation': {'leadMinutes': 60, 'refundBps': 7500},
   'payment': null,
@@ -74,26 +77,20 @@ Map<String, Object?> _checkout() => {
 };
 
 void main() {
-  test(
-    'coalesced reservations settle and persist the booking reference',
-    () async {
-      final store = CheckoutStore(
-        _Preferences(),
-        Uri.https('slotswap.example'),
-      );
-      final repository = _PendingReservation();
-      const quote = (slotId: _id, dealId: null, price: 78000);
-      final first = store.reserve('customer', quote, repository);
-      final second = store.reserve('customer', quote, repository);
-      expect(identical(first, second), isTrue);
-      repository.receipt.complete(_id);
-      expect(await first.timeout(const Duration(seconds: 1)), _id);
-      expect(await second, _id);
-      expect(repository.calls, 1);
-      expect(await store.latest('customer'), _id);
-      expect(await store.latest('another-customer'), isNull);
-    },
-  );
+  test('coalesced reservations settle and clear the pending key', () async {
+    final preferences = _Preferences();
+    final store = CheckoutStore(preferences, Uri.https('slotswap.example'));
+    final repository = _PendingReservation();
+    const quote = (slotId: _id, dealId: null, price: 78000);
+    final first = store.reserve('customer', quote, repository);
+    final second = store.reserve('customer', quote, repository);
+    expect(identical(first, second), isTrue);
+    repository.receipt.complete(_id);
+    expect(await first.timeout(const Duration(seconds: 1)), _id);
+    expect(await second, _id);
+    expect(repository.calls, 1);
+    expect(preferences._values, isEmpty);
+  });
 
   test('checkout keeps the frozen amount and rejects a ticket on an unpaid reservation', () {
     final result = LiveCheckout.decode(_checkout());

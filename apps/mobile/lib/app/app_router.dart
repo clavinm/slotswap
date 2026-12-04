@@ -6,6 +6,10 @@ import '../features/auth/auth_screen.dart';
 import '../features/checkout/checkout.dart';
 import '../features/checkout/live_checkout_screen.dart';
 import '../features/discovery/market_widgets.dart';
+import '../features/customer/account_screen.dart';
+import '../features/customer/customer_bookings.dart';
+import '../features/customer/inbox_screen.dart';
+import '../features/customer/slot_alerts.dart';
 import '../features/location/location_picker.dart';
 import '../features/onboarding/onboarding.dart';
 import '../features/status/connection_status.dart';
@@ -144,6 +148,44 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (_, _) => const AccountBranch(),
                 routes: [
                   venueRoute(),
+                  _materialRoute(
+                    path: 'saved',
+                    parentNavigatorKey: root,
+                    builder: (_, _) => const SavedVenuesScreen(),
+                  ),
+                  _materialRoute(
+                    path: 'alerts',
+                    parentNavigatorKey: root,
+                    builder: (_, _) => const SlotAlertsScreen(),
+                  ),
+                  _materialRoute(
+                    path: 'profile',
+                    parentNavigatorKey: root,
+                    builder: (_, _) => const ProfileScreen(),
+                  ),
+                  _materialRoute(
+                    path: 'help',
+                    parentNavigatorKey: root,
+                    builder: (_, _) => const AccountHelpScreen(),
+                  ),
+                  _materialRoute(
+                    path: 'privacy',
+                    parentNavigatorKey: root,
+                    builder: (_, _) => const AccountHelpScreen(privacy: true),
+                  ),
+                  _materialRoute(
+                    path: 'notifications',
+                    parentNavigatorKey: root,
+                    builder: (_, _) => const InboxScreen(),
+                    routes: [
+                      _materialRoute(
+                        path: 'preferences',
+                        parentNavigatorKey: root,
+                        builder: (_, _) =>
+                            const NotificationPreferencesScreen(),
+                      ),
+                    ],
+                  ),
                   _materialRoute(
                     path: 'onboarding',
                     parentNavigatorKey: root,

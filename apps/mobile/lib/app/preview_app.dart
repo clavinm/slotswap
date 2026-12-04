@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/auth_session.dart';
 import '../shared/design.dart';
+import '../features/customer/account_screen.dart';
 import 'app_router.dart';
 
 class SlotSwapPreview extends ConsumerStatefulWidget {
@@ -35,6 +36,7 @@ class _AppState extends ConsumerState<SlotSwapPreview> {
     debugShowCheckedModeBanner: false,
     theme: slotTheme(Brightness.light),
     darkTheme: slotTheme(Brightness.dark),
+    themeMode: ref.watch(appearanceProvider).value ?? ThemeMode.system,
     routerConfig: ref.watch(routerProvider),
   );
 }

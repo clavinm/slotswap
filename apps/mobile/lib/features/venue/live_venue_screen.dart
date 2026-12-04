@@ -7,6 +7,7 @@ import '../../core/config/api_config.dart';
 import '../../core/networking/api_failure.dart';
 import '../../shared/design.dart';
 import '../discovery/market_widgets.dart';
+import '../customer/favourite_button.dart';
 import '../discovery/marketplace.dart';
 import 'live_venue_data.dart';
 
@@ -89,9 +90,6 @@ class LiveVenueScreen extends ConsumerWidget {
         .take(3)
         .toList();
     final origin = ref.watch(apiConfigProvider).origin;
-    final saved = ref.watch(
-      marketSavedProvider.select((items) => items.containsKey(venue.id)),
-    );
     final currency = marketMoney;
     final theme = Theme.of(context).colorScheme;
     return Scaffold(
@@ -127,18 +125,15 @@ class LiveVenueScreen extends ConsumerWidget {
                           _share(anchor, venue.webUri(origin), venue.name),
                     ),
                   ),
-                _GalleryButton(
-                  tooltip: saved ? 'Remove saved venue' : 'Save venue',
-                  icon: saved
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  onPressed: () =>
-                      ref.read(marketSavedProvider.notifier).toggle((
-                        id: venue.id,
-                        name: venue.name,
-                        branch: venue.branch.id,
-                        slot: venueKey.slot,
-                      )),
+                Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: FavouriteButton(
+                    venue.id,
+                    style: IconButton.styleFrom(
+                      backgroundColor: theme.secondaryContainer,
+                      foregroundColor: theme.onSecondaryContainer,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 8),
               ],

@@ -53,6 +53,7 @@ export async function GET(
             scenario: true,
             status: true,
             dueAt: true,
+            refunds: { select: { amountPaise: true, status: true } },
           },
         },
         slot: {
@@ -72,7 +73,14 @@ export async function GET(
                     timezone: true,
                     latitude: true,
                     longitude: true,
-                    business: { select: { id: true, name: true } },
+                    business: {
+                      select: {
+                        id: true,
+                        name: true,
+                        status: true,
+                        archivedAt: true,
+                      },
+                    },
                   },
                 },
               },
@@ -89,7 +97,8 @@ export async function GET(
       booking.status === "RESERVED" || booking.status === "PAYMENT_PENDING";
     const payment = booking.payments[0];
     const image = URL.parse(slot.resource.imageUrls[0] ?? "");
-    const ticket = await receiptTicket(booking);
+    const ticket = slot.endsAt > now ? await receiptTicket(booking) : null;
+    const { business, ...branch } = slot.service.branch;
     return Response.json(
       {
         id,
@@ -97,7 +106,11 @@ export async function GET(
         expiresAt: booking.expiresAt,
         observedAt: now,
         customer: { name: user.name, email: user.email },
-        branch: slot.service.branch,
+        branch: {
+          ...branch,
+          business: { id: business.id, name: business.name },
+        },
+        venueAvailable: business.status === "APPROVED" && !business.archivedAt,
         service: slot.service.name,
         category: slot.service.category.name,
         resource: slot.resource.name,
@@ -136,6 +149,10 @@ export async function GET(
           : null,
         ticket,
         redeemedAt: booking.checkIn?.redeemedAt ?? null,
+        refundedPaise:
+          payment?.refunds
+            .filter((refund) => refund.status === "SUCCEEDED")
+            .reduce((total, refund) => total + refund.amountPaise, 0) ?? 0,
       },
       { headers },
     );

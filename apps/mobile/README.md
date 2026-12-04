@@ -70,7 +70,9 @@ For the live discovery journey, seed the isolated server and use `--target=integ
 
 For the native venue journey, run `node --env-file=.env.test --import tsx tests/support/seed-native-venue.ts` from the repository root after the regular test seed. Then use `--target=integration_test/venue_journey_test.dart` with the isolated API origin and debug HTTP flags. Add `--dart-define=SLOTSWAP_TEST_LIVE_VENUE=true` on one device to place and release a fictional hold through the loopback test server while the native picker is open. The native share button uses the platform share sheet. [M5 simulator screenshots](../../docs/mobile/m5/README.md) · [Share Plus setup](https://pub.dev/packages/share_plus/versions/13.3.1)
 
-For native checkout, use the same isolated seed, set `PAYMENT_GATEWAY=local-simulation` on the server, and run `--target=integration_test/checkout_journey_test.dart`. Re-run the fixture seed before repeating the journey to provide fresh appointments. In the app, expand **Test outcome** to exercise failure, pending, delayed or duplicate callbacks. **Bookings → Open latest booking** reopens the last reservation created on the device for the signed-in customer. [M6 simulator screenshots](../../docs/mobile/m6/README.md)
+For native checkout, use the same isolated seed, set `PAYMENT_GATEWAY=local-simulation` on the server, and run `--target=integration_test/checkout_journey_test.dart`. Re-run the fixture seed before repeating the journey to provide fresh appointments. In the app, expand **Test outcome** to exercise failure, pending, delayed or duplicate callbacks. **Bookings** opens any booking owned by the signed-in customer. [M6 simulator screenshots](../../docs/mobile/m6/README.md)
+
+The native customer journey uses the local web server and worker with simulated delivery. Seed the fictional venue before running `--target=integration_test/customer_journey_test.dart`. The journey creates a personal account, manages a booking and refund, saves a venue, and checks Slot Alerts, the inbox, appearance and sign-out. [M7 simulator screenshots](../../docs/mobile/m7/README.md)
 
 ## Source and assets
 

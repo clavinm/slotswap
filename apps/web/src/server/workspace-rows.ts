@@ -16,8 +16,11 @@ export type CustomerBooking = {
   id: string;
   status: BookingStatus;
   startsAt: Date;
+  endsAt: Date;
   expiresAt: Date | null;
   venue: string;
+  businessId: string;
+  branchId: string;
   branch: string;
   timezone: string;
   service: string;
@@ -31,9 +34,14 @@ export async function customerBookings(
   userId: string,
   history: BookingHistory,
   page: number,
+  mobilePageSize?: number,
 ): Promise<CustomerBooking[]> {
   const db = database();
   const now = new Date();
+  const size = mobilePageSize ?? bookingsPerPage;
+  const held = {
+    status: { in: ["RESERVED", "PAYMENT_PENDING"] as BookingStatus[] },
+  };
   const bookings = await db.booking.findMany({
     where: {
       customerId: userId,
@@ -54,9 +62,31 @@ export async function customerBookings(
           }
         : {}),
       ...(history === "past" ? { slot: { endsAt: { lte: now } } } : {}),
+      ...(mobilePageSize && history === "completed"
+        ? {
+            status: undefined,
+            OR: [
+              { status: "COMPLETED" },
+              { status: "CONFIRMED", slot: { endsAt: { lte: now } } },
+            ],
+          }
+        : {}),
+      ...(mobilePageSize && history === "cancelled"
+        ? {
+            status: undefined,
+            OR: [
+              {
+                status: {
+                  in: ["CANCELLED", "EXPIRED", "REFUND_PENDING", "REFUNDED"],
+                },
+              },
+              { ...held, expiresAt: { lte: now } },
+            ],
+          }
+        : {}),
     },
-    skip: (page - 1) * bookingsPerPage,
-    take: bookingsPerPage + 1,
+    skip: (page - 1) * size,
+    take: size + 1,
     orderBy:
       history === "upcoming"
         ? [{ slot: { startsAt: "asc" } }, { id: "asc" }]
@@ -70,14 +100,16 @@ export async function customerBookings(
       slot: {
         select: {
           startsAt: true,
+          endsAt: true,
           resource: {
             select: {
               imageUrls: true,
               branch: {
                 select: {
+                  id: true,
                   name: true,
                   timezone: true,
-                  business: { select: { name: true } },
+                  business: { select: { id: true, name: true } },
                 },
               },
             },
@@ -112,9 +144,12 @@ export async function customerBookings(
           status,
           expiresAt: held ? expiresAt : null,
           venue: branch.business.name,
+          businessId: branch.business.id,
           branch: branch.name,
+          branchId: branch.id,
           timezone: branch.timezone,
           startsAt: slot.startsAt,
+          endsAt: slot.endsAt,
           service: slot.service.name,
           category: slot.service.category.name,
           photo: slot.resource.imageUrls[0] ?? null,

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/config/api_config.dart';
 import '../../shared/design.dart';
 import 'discovery.dart';
 import 'market_widgets.dart';
@@ -39,10 +38,12 @@ class MarketHome extends ConsumerWidget {
     required this.location,
     required this.onArea,
     required this.onAccount,
+    required this.onAlerts,
+    required this.onSlotAlerts,
     required this.onExplore,
   });
   final String location;
-  final VoidCallback onArea, onAccount;
+  final VoidCallback onArea, onAccount, onAlerts, onSlotAlerts;
   final ValueChanged<MarketEntry> onExplore;
 
   @override
@@ -79,19 +80,6 @@ class MarketHome extends ConsumerWidget {
     final recoveredItems = ref.watch(recovered).value?.items ?? [];
     final deals = ref.watch(savings).value?.items ?? [];
     final recommendations = ref.watch(recommended).value?.items ?? [];
-    final origin = ref.watch(apiConfigProvider).origin;
-    void customerPage(String section) {
-      if (origin == null) return;
-      openMarketLink(
-        context,
-        ref,
-        origin.replace(
-          path: '/workspace/customer',
-          queryParameters: {'section': section},
-        ),
-      );
-    }
-
     Future<void> refresh() async {
       final updates = [
         ref.refresh(marketCategoriesProvider.future),
@@ -119,7 +107,7 @@ class MarketHome extends ConsumerWidget {
               area: location,
               onArea: onArea,
               onAccount: onAccount,
-              onAlerts: () => customerPage('notifications'),
+              onAlerts: onAlerts,
             ),
             const SizedBox(height: 8),
             _MarketSearch(
@@ -151,13 +139,12 @@ class MarketHome extends ConsumerWidget {
                     action: () =>
                         onExplore(MarketEntry(sort: MarketSort.discount)),
                   ),
-                if (origin != null)
-                  (
-                    headline: 'Waiting for the right slot?',
-                    photo: 'gaming-desk',
-                    label: 'Set a slot alert',
-                    action: () => customerPage('waitlists'),
-                  ),
+                (
+                  headline: 'Waiting for the right slot?',
+                  photo: 'gaming-desk',
+                  label: 'Set a slot alert',
+                  action: onSlotAlerts,
+                ),
               ],
             ),
             if (categories.value case final values? when values.isNotEmpty) ...[
@@ -230,38 +217,37 @@ class MarketHome extends ConsumerWidget {
               deals,
               onMore: () => onExplore(MarketEntry(sort: MarketSort.discount)),
             ),
-            if (origin != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 18),
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  elevation: 0,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Get an alert when a slot opens',
-                          style: type(17, weight: 800),
+            Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: Card(
+                margin: EdgeInsets.zero,
+                elevation: 0,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Get an alert when a slot opens',
+                        style: type(17, weight: 800),
+                      ),
+                      const SizedBox(height: 5),
+                      const Text(
+                        'Pick the activity, area and time that work for you.',
+                      ),
+                      TextButton.icon(
+                        onPressed: onSlotAlerts,
+                        icon: const Icon(
+                          Icons.notifications_outlined,
+                          size: 18,
                         ),
-                        const SizedBox(height: 5),
-                        const Text(
-                          'Pick the activity, area and time that work for you.',
-                        ),
-                        TextButton.icon(
-                          onPressed: () => customerPage('waitlists'),
-                          icon: const Icon(
-                            Icons.notifications_outlined,
-                            size: 18,
-                          ),
-                          label: const Text('Manage slot alerts on the web'),
-                        ),
-                      ],
-                    ),
+                        label: const Text('Manage Slot Alerts'),
+                      ),
+                    ],
                   ),
                 ),
               ),
+            ),
             if (recommendations.isNotEmpty) ...[
               const SizedBox(height: 20),
               Text('Coming up near you', style: type(22, weight: 800)),

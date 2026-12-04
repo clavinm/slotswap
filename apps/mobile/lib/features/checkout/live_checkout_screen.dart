@@ -12,6 +12,9 @@ import '../../core/networking/api_failure.dart';
 import '../../shared/design.dart';
 import '../auth/auth_session.dart';
 import '../discovery/market_widgets.dart';
+import '../discovery/marketplace.dart';
+import '../customer/customer_data.dart';
+import '../venue/live_venue_data.dart';
 import 'live_checkout_data.dart';
 import 'payment_screen.dart';
 
@@ -87,6 +90,7 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
         _lastPoll = _age.elapsed;
         unawaited(_command((api) => api.reconcile(widget.id)));
       } else if ((booking.status == 'PAYMENT_PENDING' ||
+              booking.status == 'REFUND_PENDING' ||
               booking.ticket != null) &&
           (_age.elapsed - _lastPoll).inSeconds >= 10) {
         _lastPoll = _age.elapsed;
@@ -105,6 +109,9 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
           .read(checkoutRepositoryProvider)
           .read(widget.id, cancel: cancel);
       if (!mounted || _read != cancel) return;
+      if (_booking != null && _booking!.status != result.status) {
+        ref.invalidate(bookingHistoryProvider);
+      }
       setState(() {
         _booking = result;
         _error = null;
@@ -190,7 +197,16 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
       ),
     );
     if (mounted && confirmed == true) {
-      await _command((api) => api.cancel(widget.id, _cancelKey));
+      await _command((api) async {
+        await api.cancel(widget.id, _cancelKey);
+        if (!mounted) return;
+        ref.invalidate(bookingHistoryProvider);
+        ref.invalidate(marketFirstPageProvider);
+        ref.invalidate(venueSlotsProvider);
+        ref.invalidate(venueDetailsProvider);
+        ref.invalidate(matchesProvider);
+        ref.read(inventoryRefreshProvider.notifier).afterCancellation();
+      });
     }
   }
 
@@ -334,7 +350,14 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
               onPressed: _busy ? null : _askCancel,
               child: const Text('Cancel reservation'),
             ),
-          if (!booking.held)
+          if (!booking.held && booking.venueAvailable)
+            PrimaryAction(
+              'Book again',
+              onPressed: () => context.push(
+                liveVenueLocation(booking.businessId, branch: booking.branchId),
+              ),
+            )
+          else if (!booking.held)
             PrimaryAction(
               'Find another appointment',
               onPressed: () => context.go('/explore'),
@@ -348,6 +371,7 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
 
   Widget _confirmation(LiveCheckout booking, String? error) {
     final colors = Theme.of(context).colorScheme;
+    final ended = !booking.endsAt.isAfter(booking.observedAt);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.details ? 'Booking details' : 'Confirmation'),
@@ -379,8 +403,8 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
             ),
             const SizedBox(height: 9),
             Text(
-              booking.status == 'COMPLETED'
-                  ? 'Appointment completed'
+              booking.status == 'COMPLETED' || ended
+                  ? 'Appointment ended'
                   : 'Booking confirmed',
               textAlign: TextAlign.center,
               style: type(27, weight: 800),
@@ -452,6 +476,21 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
                   icon: const Icon(Icons.near_me_outlined),
                   label: const Text('Directions'),
                 ),
+                if (booking.venueAvailable)
+                  TextButton.icon(
+                    onPressed: () => context.push(
+                      liveVenueLocation(
+                        booking.businessId,
+                        branch: booking.branchId,
+                      ),
+                    ),
+                    icon: const Icon(Icons.storefront_outlined),
+                    label: Text(
+                      ended || booking.status == 'COMPLETED'
+                          ? 'Book again'
+                          : 'View venue',
+                    ),
+                  ),
                 if (booking.canCancel)
                   TextButton(
                     onPressed: _busy ? null : _askCancel,
@@ -548,6 +587,12 @@ class _ReceiptFacts extends StatelessWidget {
       const SizedBox(height: 7),
       Text('Customer · ${booking.customerName}', style: type(12)),
       Text(booking.customerEmail, style: type(11)),
+      if (booking.status == 'REFUND_PENDING') const Text('Refund pending'),
+      if (booking.refunded > 0)
+        Text(
+          'Refunded ${marketMoney(booking.refunded)}',
+          style: type(12, weight: 800),
+        ),
       if (booking.payment case final payment?) ...[
         const SizedBox(height: 6),
         Text(
