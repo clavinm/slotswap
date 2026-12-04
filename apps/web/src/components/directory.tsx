@@ -8,6 +8,7 @@ import {
   Gamepad2,
   Search,
 } from "lucide-react";
+import { catalog } from "@/features/marketplace/category-rail";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -117,6 +118,20 @@ export function Directory({ names }: { names: string[] }) {
             </DialogContent>
           </Dialog>
         ))}
+        {!query &&
+          catalog
+            .filter(([name]) => !names.includes(name))
+            .map(([name, Icon]) => (
+              <span
+                className="category-off"
+                key={name}
+                aria-disabled="true"
+                title="Not available in this marketplace"
+              >
+                <Icon size={21} />
+                {name}
+              </span>
+            ))}
       </div>
       {matches.length === 0 && (
         <div role="status" className="empty-filter">

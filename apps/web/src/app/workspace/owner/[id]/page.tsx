@@ -1,3 +1,4 @@
+import { Operations } from "@/features/business/operations";
 import { Statement } from "@/features/reports/statement";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -15,6 +16,8 @@ export default async function Page({
     view?: string;
     resource?: string;
     state?: string;
+    person?: string;
+    records?: string;
     from?: string;
     to?: string;
   }>;
@@ -23,12 +26,24 @@ export default async function Page({
   if (!user) redirect("/sign-in");
   if (user.role !== "OWNER") redirect("/workspace");
   const { id } = await params;
-  const { branch, day, view, resource, state, from, to } = await searchParams;
+  const { branch, day, view, resource, state, from, to, person, records } =
+    await searchParams;
   const data = await dashboard(user.id, id, branch, day, view, resource, state);
   if (!data) notFound();
   return (
     <BusinessDesk
       data={data}
+      operations={
+        <Operations
+          userId={user.id}
+          businessId={id}
+          q={typeof person === "string" ? person.slice(0, 100) : ""}
+          page={Math.min(
+            100000,
+            Math.max(1, parseInt(records ?? "1", 10) || 1),
+          )}
+        />
+      }
       report={
         <Statement
           actor={user}

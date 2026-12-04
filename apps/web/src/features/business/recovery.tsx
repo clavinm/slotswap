@@ -24,6 +24,28 @@ export function Recovery({
   return (
     <section className="desk-panel" id="recovery">
       <h2>Cancellation recovery</h2>
+      <section className="pricing-timeline" id="pricing">
+        <h3>Pricing timeline</h3>
+        <p>
+          {business.dynamicPricing ? "Automatic pricing" : "Default pricing"} ·
+          Maximum discount {business.maxDiscountBps / 100}% · Floor{" "}
+          {money(business.minimumPaise)}
+        </p>
+        <ol tabIndex={0} aria-label="Saved pricing thresholds">
+          <li>
+            <b>Default</b>
+            <span>{business.defaultDiscountBps / 100}% off</span>
+          </li>
+          {business.pricingRules.map((rule) => (
+            <li key={rule.id}>
+              <b>{rule.minutesBefore} min before</b>
+              <span>
+                {rule.discountBps / 100}% off · floor {money(rule.floorPaise)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
       <details className="desk-details">
         <summary>Recovery settings and pricing rules</summary>
         <ActionForm
@@ -270,6 +292,7 @@ export function Recovery({
                 {s.status === "AVAILABLE" ? (
                   <ActionForm
                     endpoint={endpoint}
+                    confirmation="The discount will be withdrawn from the marketplace."
                     submit="Withdraw offer"
                     build={() => ({ action: "deal.withdraw", dealId: d.id })}
                   />

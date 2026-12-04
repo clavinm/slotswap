@@ -6,9 +6,22 @@ import { ownerScope } from "./businesses";
 export async function workspaceRows(
   user: NonNullable<Awaited<ReturnType<typeof viewer>>>,
   personal = false,
-  history: "recent" | "upcoming" | "past" | "cancelled" = "recent",
+  history:
+    "recent" | "upcoming" | "completed" | "past" | "cancelled" = "recent",
   page = 1,
-): Promise<{ id: string; text: string; canCancel?: boolean }[]> {
+): Promise<
+  {
+    id: string;
+    text: string;
+    canCancel?: boolean;
+    card?: {
+      name: string;
+      category: string;
+      photo: string | null;
+      status: string;
+    };
+  }[]
+> {
   const db = database();
   if (!personal && user.role === "OWNER") {
     const businesses = await db.business.findMany({
@@ -21,6 +34,7 @@ export async function workspaceRows(
   const bookings = await db.booking.findMany({
     where: {
       customerId: user.id,
+      ...(history === "completed" ? { status: "COMPLETED" as const } : {}),
       ...(history === "cancelled"
         ? { status: { in: ["CANCELLED", "REFUND_PENDING", "REFUNDED"] } }
         : {}),
@@ -52,7 +66,20 @@ export async function workspaceRows(
       expiresAt: true,
       pricePaise: true,
       cancelLeadMinutes: true,
-      slot: { select: { startsAt: true, service: { select: { name: true } } } },
+      slot: {
+        select: {
+          startsAt: true,
+          resource: {
+            select: {
+              imageUrls: true,
+              branch: { select: { business: { select: { name: true } } } },
+            },
+          },
+          service: {
+            select: { name: true, category: { select: { name: true } } },
+          },
+        },
+      },
     },
   });
   return Promise.all(
@@ -74,6 +101,12 @@ export async function workspaceRows(
         const held = status === "RESERVED" || status === "PAYMENT_PENDING";
         return {
           id,
+          card: {
+            name: slot.resource.branch.business.name,
+            photo: slot.resource.imageUrls[0] ?? null,
+            category: slot.service.category.name,
+            status,
+          },
           canCancel:
             held ||
             (status === "CONFIRMED" &&

@@ -99,3 +99,22 @@ export function ResultsMap({
     </section>
   );
 }
+
+export function BranchMap({
+  items,
+  centre,
+}: {
+  items: Offer[];
+  centre: readonly [number, number];
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="branch-map"
+    >
+      <summary>Show branch map</summary>
+      {open && <ResultsMap items={items} centre={centre} />}
+    </details>
+  );
+}

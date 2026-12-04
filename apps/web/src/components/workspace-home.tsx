@@ -1,3 +1,4 @@
+import { Photo } from "@/features/marketplace/photos";
 import { LiveUpdates } from "@/components/live-updates";
 import { CustomerAccount } from "@/features/marketplace/account";
 import { OpenSlots } from "@/features/booking/open-slots";
@@ -17,20 +18,34 @@ export async function WorkspaceHome({
   history = "recent",
   page = 1,
   inboxPage = 1,
+  section,
 }: {
   role: Exclude<Workspace, "admin">;
-  history?: "recent" | "upcoming" | "past" | "cancelled";
+  history?: "recent" | "upcoming" | "completed" | "past" | "cancelled";
   page?: number;
   inboxPage?: number;
+  section?: "saved" | "partner" | "profile" | "notifications";
 }) {
   const user = await viewer(await headers());
-  if (!user) redirect("/sign-in");
+  if (!user) {
+    const target = section ? "/workspace/customer#" + section : undefined;
+    redirect(
+      target ? "/sign-in?returnTo=" + encodeURIComponent(target) : "/sign-in",
+    );
+  }
   const personal = role === "customer" && user.role === "OWNER";
   if (!personal && user.role.toLowerCase() !== role) redirect("/workspace");
   const current = workspaces[role];
   const rows = await workspaceRows(user, personal, history, page);
   return (
-    <main id="main" tabIndex={-1} className="wrap workspace">
+    <main
+      id="main"
+      tabIndex={-1}
+      className={
+        "wrap workspace account-home " +
+        (role === "owner" ? "directory-page" : "customer-page")
+      }
+    >
       <LiveUpdates scope={role === "customer" ? "feed" : "personal"} />
       <Link href="/marketplace">Explore appointments</Link>
       <p className="context">
@@ -45,12 +60,28 @@ export async function WorkspaceHome({
           {personal ? "Your businesses" : "My personal bookings"}
         </Link>
       )}
-      <Card className="my-5 gap-3 p-6">
+      {role === "customer" && (
+        <nav aria-label="Account sections" className="account-sections">
+          {[
+            ["Bookings", "#bookings"],
+            ["Saved", "#saved"],
+            ["Waitlists", "#waitlists"],
+            ["Notifications", "#notifications"],
+            ["Profile", "#profile"],
+          ].map(([l, h]) => (
+            <a key={h} href={h}>
+              {l}
+            </a>
+          ))}
+        </nav>
+      )}
+      <Card id="bookings" className="my-5 gap-3 p-6">
         <h2>
           {role === "owner"
             ? "Your businesses"
             : {
                 recent: "Recent bookings",
+                completed: "Completed bookings",
                 upcoming: "Upcoming appointments",
                 past: "Past appointments",
                 cancelled: "Cancelled bookings",
@@ -58,7 +89,9 @@ export async function WorkspaceHome({
         </h2>
         {role === "customer" && (
           <nav className="branch-tabs" aria-label="Booking history filters">
-            {(["recent", "upcoming", "past", "cancelled"] as const).map((h) => (
+            {(
+              ["recent", "upcoming", "completed", "past", "cancelled"] as const
+            ).map((h) => (
               <Link
                 key={h}
                 aria-current={history === h ? "page" : undefined}
@@ -72,7 +105,7 @@ export async function WorkspaceHome({
         {rows.length ? (
           <ul>
             {(role === "customer" ? rows.slice(0, 20) : rows).map((row) => (
-              <li key={row.id} className="desk-row">
+              <li key={row.id} className="desk-row account-row">
                 {role === "owner" ? (
                   <Link
                     className="underline"
@@ -81,7 +114,23 @@ export async function WorkspaceHome({
                     {row.text}
                   </Link>
                 ) : (
-                  row.text
+                  <>
+                    <div className="booking-thumb">
+                      {row.card && (
+                        <Photo
+                          category={row.card.category}
+                          identity={row.card.name}
+                          src={row.card.photo}
+                          sizes="80px"
+                        />
+                      )}
+                    </div>
+                    <div className="booking-record">
+                      <strong>{row.card?.name}</strong>
+                      <p>{row.text}</p>
+                      <small>Reference {row.id.slice(0, 8)}</small>
+                    </div>
+                  </>
                 )}
                 {role === "customer" && (
                   <Link className="underline" href={"/checkout/" + row.id}>
@@ -99,7 +148,15 @@ export async function WorkspaceHome({
             ))}
           </ul>
         ) : (
-          <p>{role === "owner" ? "No businesses assigned." : current.empty}</p>
+          <p>
+            {role === "owner" ? "No businesses assigned." : current.empty}
+            {role === "customer" && (
+              <>
+                {" "}
+                <Link href="/marketplace">Explore appointments</Link>
+              </>
+            )}
+          </p>
         )}
         {role === "customer" && (page > 1 || rows.length > 20) && (
           <nav className="market-pager" aria-label="Booking history pages">

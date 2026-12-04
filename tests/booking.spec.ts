@@ -61,6 +61,10 @@ test("a customer reserves and cancels from the workspace and only they can read 
   ).toBe(400);
   await page.reload();
   await page.getByRole("button", { name: "Cancel reservation" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirm action" })
+    .click();
   await expect(page.getByText(/ · cancelled · /)).toBeVisible();
   expect((await (await page.request.get(url)).json()).status).toBe("CANCELLED");
   expect(

@@ -67,15 +67,34 @@ export async function Statement({
         {report.todaysBookings} confirmed or completed appointments today ·{" "}
         {report.activeDeals} active offers now
       </p>
-      <dl className="report-metrics">
-        {stats.map(([label, value]) => (
+      <dl className="headline-metrics">
+        {[
+          [
+            businessId ? "Business earnings" : "Platform revenue",
+            money(businessId ? m.earnings : m.commission),
+          ],
+          ["Recovered revenue", money(m.recovered)],
+          ["Occupancy", m.occupancy + "%"],
+          ["Completed bookings", m.completedBookings],
+        ].map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd key={value}>{value}</dd>
+            <dd>{value}</dd>
           </div>
         ))}
       </dl>
       <Trends days={report.daily} />
+      <details className="desk-details">
+        <summary>Revenue breakdown</summary>
+        <dl className="report-metrics">
+          {stats.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd key={value}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
       <p>
         By appointment date in IST. Earnings deduct settled refunds and the
         commission on retained payments. Recovered revenue counts paid
@@ -83,7 +102,12 @@ export async function Statement({
       </p>
       <details className="desk-details">
         <summary>Daily commission statement</summary>
-        <div className="report-table">
+        <div
+          className="report-table"
+          role="region"
+          aria-label="Financial report"
+          tabIndex={0}
+        >
           <table>
             <thead>
               <tr>
@@ -120,7 +144,12 @@ export async function Statement({
       </details>
       <h3>Category performance</h3>
       {report.categories.length ? (
-        <div className="report-table">
+        <div
+          className="report-table"
+          role="region"
+          aria-label="Financial report"
+          tabIndex={0}
+        >
           <table>
             <thead>
               <tr>

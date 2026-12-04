@@ -38,7 +38,7 @@ for (const width of [360, 768, 1440]) {
         name: width === 360 ? "Mobile" : "Primary",
         exact: true,
       });
-      await nav.getByRole("link", { name: "Marketplace" }).click();
+      await nav.getByRole("link", { name: "Explore" }).click();
       await expect(
         page.getByRole("heading", { name: "Explore appointments" }),
       ).toBeVisible();
@@ -95,7 +95,8 @@ for (const width of [360, 768, 1440]) {
         theme === "dark" ? "none" : "confirm-stroke",
       );
       await fits(page);
-      await nav.getByRole("link", { name: "Workspaces" }).click();
+      await page.getByRole("button", { name: "Account menu" }).click();
+      await page.getByRole("menuitem", { name: "Workspaces" }).click();
       await page
         .getByRole("link", { name: new RegExp(business.business.name) })
         .click();

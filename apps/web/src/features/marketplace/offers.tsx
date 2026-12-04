@@ -1,3 +1,6 @@
+import { Photo } from "./photos";
+import { SaveButton } from "./save-button";
+import { Heart, Tag, Star } from "lucide-react";
 import Link from "next/link";
 import {
   Gamepad2,
@@ -18,54 +21,77 @@ export function CategoryMark({ category }: { category: string }) {
         : Volleyball;
   return <Icon aria-hidden size={21} />;
 }
-export function OfferCard({ o }: { o: Offer }) {
+export function DealCard({
+  o,
+  role,
+  rating,
+  saved = false,
+}: {
+  o: Offer;
+  role?: string;
+  rating?: number;
+  saved?: boolean;
+}) {
+  const href = detailHref(o);
   return (
     <li className="offer-card" data-slot-id={o.id}>
-      {o.image?.startsWith("https://") && (
-        // Facility images are hosted by the owner and requested directly by the browser.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          className="offer-photo"
+      <div className="offer-media">
+        <Photo
+          category={o.category}
+          identity={o.businessId}
           src={o.image}
           alt={o.resource + " at " + o.branch}
-          loading="lazy"
-          referrerPolicy="no-referrer"
         />
-      )}
-      <div className="offer-top">
+        {o.discount > 0 && (
+          <span className="discount-stamp">
+            <Tag size={13} />
+            {o.discount}% off
+          </span>
+        )}
+        {role !== "ADMIN" &&
+          (role ? (
+            <SaveButton id={o.businessId} name={o.business} saved={saved} />
+          ) : (
+            <Link
+              href={"/sign-in?returnTo=" + encodeURIComponent(href)}
+              className="save-heart"
+              aria-label={"Sign in to save " + o.business}
+            >
+              <Heart size={19} />
+            </Link>
+          ))}
+      </div>
+      <div className="offer-caption">
         <span>
-          <CategoryMark category={o.category} />
-          {o.category}
+          {o.category} · {o.locality}
         </span>
-        {o.discount > 0 && <b>{o.discount}% off</b>}
+        {rating !== undefined && (
+          <span className="score">
+            <Star size={13} fill="currentColor" />
+            {rating.toFixed(1)}
+          </span>
+        )}
       </div>
       <h3>
-        <Link href={detailHref(o)}>{o.business}</Link>
+        <Link href={href} aria-label={"View slot at " + o.business}>
+          {o.business}
+        </Link>
       </h3>
       <p>
-        {o.branch} · {o.distance.toFixed(1)} km
+        {o.service} · {o.duration} min · {o.distance.toFixed(1)} km
       </p>
       <div className="offer-time">
         <Clock3 size={15} />
         <time dateTime={o.startsAt}>{appointment(o.startsAt, o.timezone)}</time>
       </div>
-      <p>
-        {o.service} · {o.duration} min
-      </p>
       <div className="offer-foot">
         <span>
-          <strong key={o.price} className="quoted-price">
+          <strong className="quoted-price" key={o.price}>
             {money(o.price)}
           </strong>{" "}
-          {o.original > o.price && (
-            <>
-              <s>{money(o.original)}</s> · Save {money(o.original - o.price)}
-            </>
-          )}
+          {o.original > o.price && <s>{money(o.original)}</s>}
         </span>
-        <Link aria-label={"View slot at " + o.business} href={detailHref(o)}>
-          View slot <ArrowUpRight size={15} aria-hidden />
-        </Link>
+        <ArrowUpRight aria-hidden size={17} />
       </div>
       {o.nextPriceAt && <Countdown pricing cutoff={o.nextPriceAt} />}
       {o.cutoffAt && <Countdown cutoff={o.cutoffAt} />}

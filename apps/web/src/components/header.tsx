@@ -1,36 +1,175 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ThemeProvider, useTheme } from "next-themes";
+import { DropdownMenu } from "radix-ui";
 import {
-  ArrowLeftRight,
-  Compass,
-  LayoutGrid,
+  Zap,
   MapPin,
-  Moon,
-  Sun,
+  ChevronDown,
+  Compass,
+  Search,
+  Heart,
+  Bell,
+  UserRound,
+  Ticket,
+  Menu,
+  LayoutDashboard,
+  SunMoon,
 } from "lucide-react";
-import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-
-function ThemeSwitch() {
+import {
+  useEffect,
+  Suspense,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { places } from "@/features/marketplace/query";
+import {
+  Dialog,
+  DialogContent,
+  DialogTrigger,
+  DialogTitle,
+  DialogDescription,
+} from "./ui/dialog";
+export function Wordmark() {
+  return (
+    <Link href="/" className="wordmark" aria-label="SlotSwap home">
+      <span className="logomark">
+        <Zap fill="currentColor" size={18} />
+      </span>
+      slotswap
+      <span className="brand-period" aria-hidden>
+        .
+      </span>
+    </Link>
+  );
+}
+function Location() {
+  const params = useSearchParams();
+  const current = params.get("location") || "Mangaluru";
+  function locationHref(n: string) {
+    const next = new URLSearchParams(params);
+    for (const k of ["lat", "lng", "page"]) next.delete(k);
+    next.set("location", n);
+    next.set("sort", "distance");
+    return "/marketplace?" + next;
+  }
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger className="location-trigger">
+        <MapPin size={15} />
+        {Object.hasOwn(places, current) ? current : "Custom location"}
+        <ChevronDown size={13} />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className="nav-menu" sideOffset={8}>
+          {Object.keys(places).map((n) => (
+            <DropdownMenu.Item asChild key={n}>
+              <Link href={locationHref(n)}>{n}</Link>
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+function UserMenu() {
   const { resolvedTheme, setTheme } = useTheme();
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label="Toggle light or dark theme"
-      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-    >
-      <Moon className="dark:hidden" />
-      <Sun className="hidden dark:block" />
-    </Button>
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger
+        className="account-trigger"
+        aria-label="Account menu"
+      >
+        <Menu size={16} />
+        <UserRound size={19} />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" className="nav-menu" sideOffset={8}>
+          <DropdownMenu.Item asChild>
+            <Link href="/workspace">
+              <LayoutDashboard size={16} />
+              Workspaces
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild>
+            <Link href="/workspace/customer?section=profile#profile">
+              <UserRound size={16} />
+              Account settings
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item
+            onSelect={() =>
+              setTheme(resolvedTheme === "dark" ? "light" : "dark")
+            }
+            aria-label="Toggle light or dark theme"
+          >
+            <SunMoon size={16} />
+            Switch theme
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
+}
+function SearchAccess() {
+  return (
+    <Dialog>
+      <DialogTrigger className="head-icon" aria-label="Search marketplace">
+        <Search size={19} />
+      </DialogTrigger>
+      <DialogContent>
+        <DialogTitle>Find an appointment</DialogTitle>
+        <DialogDescription>
+          Search by business, service or neighbourhood.
+        </DialogDescription>
+        <form action="/marketplace" className="quick-search">
+          <input
+            name="q"
+            aria-label="Search marketplace"
+            placeholder="What would you like to book?"
+            autoComplete="off"
+          />
+          <button>Search</button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+function observeFragment(update: () => void) {
+  window.addEventListener("hashchange", update);
+  window.addEventListener("popstate", update);
+  return () => {
+    window.removeEventListener("hashchange", update);
+    window.removeEventListener("popstate", update);
+  };
 }
 export function Frame({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const workspace = path.startsWith("/workspace");
-  const marketplace = path.startsWith("/marketplace");
+  const fragment = useSyncExternalStore(
+    observeFragment,
+    () => window.location.hash,
+    () => "",
+  );
+  useEffect(() => {
+    if (fragment !== "#main") return;
+    // A streamed route replaces the initially focusable loading landmark.
+    let main = document.getElementById("main");
+    const restore = () => {
+      const next = document.getElementById("main");
+      if (next && document.activeElement === document.body)
+        next.focus({ preventScroll: true });
+      main = next;
+    };
+    restore();
+    const observer = new MutationObserver(() => {
+      if (!main?.isConnected) restore();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [fragment, path]);
+  const operator =
+    path.startsWith("/workspace/admin") || path.startsWith("/workspace/owner");
   return (
     <ThemeProvider
       attribute="class"
@@ -41,56 +180,83 @@ export function Frame({ children }: { children: ReactNode }) {
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <header>
+      <header className={"site-header" + (operator ? " operator-header" : "")}>
         <div className="bar">
-          <Link className="wordmark" href="/">
-            <span className="logomark">
-              <ArrowLeftRight />
+          <Wordmark />
+          {operator ? (
+            <span className="workspace-type">
+              {path.includes("/admin")
+                ? "Platform administration"
+                : "Business workspace"}
             </span>
-            SlotSwap
-          </Link>
+          ) : (
+            <Suspense>
+              <Location />
+            </Suspense>
+          )}
           <nav className="main-nav" aria-label="Primary">
-            <Link aria-current={path === "/" ? "page" : undefined} href="/">
-              Explore
-            </Link>
             <Link
               href="/marketplace"
-              aria-current={marketplace ? "page" : undefined}
+              aria-current={path === "/marketplace" ? "page" : undefined}
             >
-              Marketplace
+              Explore
             </Link>
-            <Link
-              aria-current={workspace ? "page" : undefined}
-              href="/workspace"
-            >
-              Workspaces
+            <Link href="/#categories">Categories</Link>
+            <Link href="/workspace/customer?section=partner#partner">
+              Become a partner
             </Link>
           </nav>
           <div className="tools">
-            <span className="place">
-              <MapPin size={16} /> Mangaluru
-            </span>
-            <ThemeSwitch />
+            <SearchAccess />
+            <Link
+              href="/workspace/customer?section=saved#saved"
+              className="head-icon desktop-tool"
+              aria-label="Saved businesses"
+            >
+              <Heart size={18} />
+            </Link>
+            <Link
+              href="/workspace/customer?section=notifications#notifications"
+              className="head-icon"
+              aria-label="Notifications"
+            >
+              <Bell size={18} />
+            </Link>
+            <UserMenu />
           </div>
         </div>
       </header>
       {children}
       <nav className="mobile-nav" aria-label="Mobile">
-        <Link href="/" aria-current={path === "/" ? "page" : undefined}>
-          <Compass />
-          Explore
-        </Link>
-        <Link
-          href="/marketplace"
-          aria-current={marketplace ? "page" : undefined}
-        >
-          <MapPin />
-          Marketplace
-        </Link>
-        <Link href="/workspace" aria-current={workspace ? "page" : undefined}>
-          <LayoutGrid />
-          Workspaces
-        </Link>
+        {[
+          [Compass, "Explore", "/marketplace"],
+          [Heart, "Saved", "/workspace/customer?section=saved#saved"],
+          [Ticket, "Bookings", "/workspace/customer"],
+          [UserRound, "Profile", "/workspace/customer?section=profile#profile"],
+        ].map(([Icon, label, url]) => {
+          const Glyph = Icon as typeof Compass;
+          return (
+            <a
+              key={String(label)}
+              href={String(url)}
+              aria-current={
+                (label === "Explore" &&
+                  (path === "/" || path.startsWith("/marketplace"))) ||
+                (path === "/workspace/customer" &&
+                  (fragment === "#saved"
+                    ? label === "Saved"
+                    : fragment === "#profile"
+                      ? label === "Profile"
+                      : label === "Bookings"))
+                  ? "page"
+                  : undefined
+              }
+            >
+              <Glyph size={19} />
+              {String(label)}
+            </a>
+          );
+        })}
       </nav>
     </ThemeProvider>
   );

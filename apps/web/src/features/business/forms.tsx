@@ -1,4 +1,11 @@
 "use client";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogClose,
+} from "@/components/ui/dialog";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -38,6 +45,7 @@ export function ActionForm({
   submit,
   go,
   reset = false,
+  confirmation,
 }: {
   endpoint: string;
   build: (values: Values) => object;
@@ -45,16 +53,25 @@ export function ActionForm({
   submit: string;
   go?: (id: string) => string;
   reset?: boolean;
+  confirmation?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false),
     [feedback, setFeedback] = useState(""),
     [failed, setFailed] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null),
+    approved = useRef(false);
+  const [confirming, setConfirming] = useState(false);
   const retry = useRef({ body: "", key: "" }),
     pending = useRef(false);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending.current) return;
+    if (confirmation && !approved.current) {
+      setConfirming(true);
+      return;
+    }
+    approved.current = false;
     const form = event.currentTarget;
     pending.current = true;
     setBusy(true);
@@ -91,18 +108,50 @@ export function ActionForm({
     }
   }
   return (
-    <form className="desk-form" onSubmit={save}>
+    <form ref={formRef} className="desk-form" onSubmit={save}>
       {children}
       <Button disabled={busy} type="submit">
         {busy ? "Saving…" : submit}
       </Button>
+      {confirmation && (
+        <Dialog open={confirming} onOpenChange={setConfirming}>
+          <DialogContent
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              formRef.current
+                ?.querySelector<HTMLButtonElement>("button[type=submit]")
+                ?.focus();
+            }}
+          >
+            <DialogTitle>{submit}?</DialogTitle>
+            <DialogDescription>{confirmation}</DialogDescription>
+            <div className="confirm-actions">
+              <DialogClose asChild>
+                <Button type="button" variant="outline">
+                  Go back
+                </Button>
+              </DialogClose>
+              <Button
+                type="button"
+                onClick={() => {
+                  approved.current = true;
+                  setConfirming(false);
+                  formRef.current?.requestSubmit();
+                }}
+              >
+                Confirm action
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
       {feedback && <span role={failed ? "alert" : "status"}>{feedback}</span>}
     </form>
   );
 }
 export function Register() {
   return (
-    <details className="desk-details">
+    <details id="partner" className="desk-details">
       <summary>Register a business</summary>
       <ActionForm
         endpoint="/api/businesses"
@@ -123,6 +172,11 @@ export function Review({ id }: { id: string }) {
           key={status}
           endpoint={"/api/admin/businesses/" + id + "/review"}
           build={() => ({ status })}
+          confirmation={
+            status === "REJECTED"
+              ? "This application will be marked rejected."
+              : undefined
+          }
           submit={status === "APPROVED" ? "Approve" : "Reject"}
         />
       ))}

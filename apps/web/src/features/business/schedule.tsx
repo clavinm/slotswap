@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Dashboard } from "@/server/management/dashboard";
 import { ActionForm, Field, Select } from "./forms";
 import { Button } from "@/components/ui/button";
@@ -148,6 +148,34 @@ export function Inventory({
     hour: "2-digit",
     minute: "2-digit",
   });
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    const initial = setTimeout(tick, 0),
+      timer = setInterval(tick, 60000);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(timer);
+    };
+  }, []);
+  const today = now
+    ? new Intl.DateTimeFormat("en-CA", {
+        timeZone: branch.timezone,
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      }).format(now)
+    : "";
+  const columns = branch.resources.filter((r) =>
+    slots.some((s) => s.resourceId === r.id),
+  );
+  const times = [...new Set(slots.map((s) => +s.startsAt))].sort(
+    (a, b) => a - b,
+  );
+  const grid = {
+    gridTemplateColumns:
+      "repeat(" + Math.max(1, columns.length) + ",minmax(165px,1fr))",
+  };
   return (
     <section id="inventory" className="desk-panel">
       <div className="desk-heading">
@@ -238,72 +266,116 @@ export function Inventory({
       ) : (
         <p>Add an active resource and service to generate slots.</p>
       )}
+      {now &&
+        today >= date &&
+        Date.parse(today) - Date.parse(date) < (week ? 7 : 1) * 86400000 && (
+          <p className="calendar-now">Current time · {time.format(now)}</p>
+        )}
       {slots.length ? (
-        <ul>
-          {slots.map((s) => (
-            <li key={s.id} className="desk-row">
-              <div>
-                <strong>
-                  {time.format(s.startsAt)} – {time.format(s.endsAt)}
-                </strong>
-                <p>
-                  {s.resource.name} · {s.service.name} · ₹
-                  {(
-                    (s.resource.pricePaise ?? s.service.pricePaise) / 100
-                  ).toLocaleString("en-IN")}
-                </p>
-              </div>
-              <span
-                className={"calendar-state state-" + s.status.toLowerCase()}
+        <div className="calendar-scroll">
+          <div className="calendar-head" style={grid}>
+            {columns.map((r) => (
+              <b key={r.id}>{r.name}</b>
+            ))}
+          </div>
+          <ul className="calendar-grid" style={grid}>
+            {slots.map((s) => (
+              <li
+                key={s.id}
+                className="desk-row"
+                data-state={s.status}
+                style={{
+                  gridColumn:
+                    columns.findIndex((r) => r.id === s.resourceId) + 1,
+                  gridRow: times.indexOf(+s.startsAt) + 1,
+                }}
               >
-                {s.status.toLowerCase()}
-              </span>
-              {s.bookings.length > 0 && (
-                <details>
-                  <summary>Booking details</summary>
-                  {s.bookings.map((b) => (
-                    <div key={b.id}>
-                      <p>
-                        {b.customer.name} · {b.status.toLowerCase()} · ₹
-                        {b.pricePaise / 100}
-                      </p>
-                      {s.upcoming &&
-                        ["RESERVED", "PAYMENT_PENDING", "CONFIRMED"].includes(
-                          b.status,
-                        ) && (
-                          <ActionForm
-                            endpoint={endpoint}
-                            submit="Cancel customer booking"
-                            build={() => ({
-                              action: "booking.cancel",
-                              bookingId: b.id,
-                            })}
-                          />
-                        )}
-                    </div>
-                  ))}
-                </details>
-              )}
-              {s.upcoming &&
-                (s.status === "AVAILABLE" || s.status === "BLOCKED") && (
-                  <ActionForm
-                    endpoint={endpoint}
-                    submit={
-                      s.status === "AVAILABLE" ? "Block slot" : "Reopen slot"
-                    }
-                    build={() => ({
-                      action: "slot.block",
-                      branchId: branch.id,
-                      id: s.id,
-                      blocked: s.status === "AVAILABLE",
-                    })}
-                  />
+                <div>
+                  <strong>
+                    {time.format(s.startsAt)} – {time.format(s.endsAt)}
+                  </strong>
+                  <p>
+                    {s.resource.name} · {s.service.name} · ₹
+                    {(
+                      (s.resource.pricePaise ?? s.service.pricePaise) / 100
+                    ).toLocaleString("en-IN")}
+                  </p>
+                </div>
+                <span
+                  className={"calendar-state state-" + s.status.toLowerCase()}
+                >
+                  {s.status.toLowerCase()}
+                </span>
+                {s.bookings.length > 0 && (
+                  <details>
+                    <summary>Booking details</summary>
+                    {s.bookings.map((b) => (
+                      <div key={b.id}>
+                        <p>
+                          {b.customer.name} · {b.status.toLowerCase()} · ₹
+                          {b.pricePaise / 100}
+                        </p>
+                        {s.upcoming &&
+                          ["RESERVED", "PAYMENT_PENDING", "CONFIRMED"].includes(
+                            b.status,
+                          ) && (
+                            <ActionForm
+                              endpoint={endpoint}
+                              confirmation="The appointment will be released and the booking’s refund policy will apply."
+                              submit="Cancel customer booking"
+                              build={() => ({
+                                action: "booking.cancel",
+                                bookingId: b.id,
+                              })}
+                            />
+                          )}
+                      </div>
+                    ))}
+                  </details>
                 )}
-            </li>
-          ))}
-        </ul>
+                {s.upcoming &&
+                  (s.status === "AVAILABLE" || s.status === "BLOCKED") && (
+                    <ActionForm
+                      endpoint={endpoint}
+                      submit={
+                        s.status === "AVAILABLE" ? "Block slot" : "Reopen slot"
+                      }
+                      build={() => ({
+                        action: "slot.block",
+                        branchId: branch.id,
+                        id: s.id,
+                        blocked: s.status === "AVAILABLE",
+                      })}
+                    />
+                  )}
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : (
         <p>No slots for this date.</p>
+      )}
+      {columns.length > 0 && (
+        <details className="desk-details">
+          <summary>Resource utilization for this view</summary>
+          <ul>
+            {columns.map((r) => {
+              const offered = slots.filter(
+                (s) => s.resourceId === r.id && s.status !== "BLOCKED",
+              );
+              const booked = offered.filter(
+                (s) => s.status === "BOOKED",
+              ).length;
+              return (
+                <li key={r.id}>
+                  {r.name} · {booked} of {offered.length} bookable slots booked{" "}
+                  {offered.length > 0 &&
+                    "(" + Math.round((100 * booked) / offered.length) + "%)"}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
       )}
     </section>
   );

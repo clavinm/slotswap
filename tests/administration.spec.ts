@@ -137,7 +137,12 @@ test("admin directories, suspension, category changes, commission, disputes, aud
     await nav.getByRole("link", { name: "Businesses" }).click();
     await page.getByLabel("Search businesses").fill(f.business.name);
     await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.locator(".row-menu summary").first().click();
     await page.getByRole("button", { name: "Suspend business" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Confirm action" })
+      .click();
     await expect(
       page.getByRole("button", { name: "Reinstate business" }),
     ).toBeVisible();
@@ -152,7 +157,12 @@ test("admin directories, suspension, category changes, commission, disputes, aud
     await nav.getByRole("link", { name: "Users" }).click();
     await page.getByLabel("Search users").fill(u.email);
     await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.locator(".row-menu summary").first().click();
     await page.getByRole("button", { name: "Suspend account" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Confirm action" })
+      .click();
     await expect(
       page.getByRole("button", { name: "Reinstate account" }),
     ).toBeVisible();
@@ -286,6 +296,10 @@ test("owner day and week calendar, resource and status filters, report range and
     await expect(calendar).toContainText(u.name);
     await calendar
       .getByRole("button", { name: "Cancel customer booking" })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Confirm action" })
       .click();
     await expect(calendar.locator("li.desk-row")).toHaveCount(0);
     const range = page.locator("#revenue");

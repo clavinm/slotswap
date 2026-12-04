@@ -51,6 +51,13 @@ export function StatusForm({
   return (
     <ActionForm
       endpoint={endpoint}
+      confirmation={
+        suspended
+          ? undefined
+          : kind === "user"
+            ? "This account will lose access and its sessions will end."
+            : "Customers will no longer be able to discover or reserve this business."
+      }
       submit={
         (suspended ? "Reinstate " : "Suspend ") +
         (kind === "user" ? "account" : "business")

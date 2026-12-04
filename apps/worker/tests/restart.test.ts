@@ -90,12 +90,16 @@ test("a killed delivery and active hold recover on restart; a transient fault ba
   // Keep the worker inside its transaction until the OS stops it. Confirm PostgreSQL actually observed the blocked write.
   await db.$transaction(
     async (tx) => {
-      await tx.$executeRawUnsafe('LOCK TABLE "Notification" IN SHARE MODE');
+      // Only this recipient's foreign-key check should wait. Other pending
+      // deliveries must be free to finish on a reused test database.
+      const [lock] = await tx.$queryRaw<
+        { pid: number }[]
+      >`SELECT pg_backend_pid() AS pid FROM "User" WHERE id=${u.id}::uuid FOR UPDATE`;
       start();
       await until(async () => {
         const [r] = await db.$queryRaw<
           { blocked: boolean }[]
-        >`SELECT EXISTS(SELECT FROM pg_locks WHERE relation='"Notification"'::regclass AND NOT granted) AS blocked`;
+        >`SELECT EXISTS(SELECT FROM pg_stat_activity WHERE ${lock.pid}::int = ANY(pg_blocking_pids(pid)) AND query ILIKE '%INSERT%"Notification"%') AS blocked`;
         return (
           r.blocked &&
           (await redis().hget(

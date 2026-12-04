@@ -10,7 +10,7 @@ export default function Loading() {
       <div className="offer-grid" aria-hidden="true">
         {[0, 1, 2].map((card) => (
           <div className="offer-card" key={card}>
-            <Skeleton className="mb-6 h-4 w-1/3" />
+            <Skeleton className="offer-media mb-3 w-full" />
             <Skeleton className="mb-2 h-8 w-3/4" />
             <Skeleton className="mb-6 h-4 w-1/2" />
             <Skeleton className="h-6 w-1/3" />

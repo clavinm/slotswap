@@ -16,7 +16,7 @@ npm run dev
 
 In a second terminal, run `npm run worker` for waitlist alerts and background processing.
 
-Open [SlotSwap](http://localhost:3000) and select **Workspaces**. Use **Create a customer account** to register. Existing users are directed to their own workspace. Stop the web server with Ctrl+C. Run `npm run local:stop` to stop native data services while retaining their data in the ignored .slotswap-local directory.
+Open [SlotSwap](http://localhost:3000) and open the account menu and select **Workspaces**. Use **Create a customer account** to register. Existing users are directed to their own workspace. Stop the web server with Ctrl+C. Run `npm run local:stop` to stop native data services while retaining their data in the ignored .slotswap-local directory.
 
 After an update changes the Prisma schema, run `npm run db:generate` and `npm run db:migrate`, then restart any running web server and reservation worker. Long-running processes keep their previously loaded Prisma client.
 
@@ -192,6 +192,6 @@ The marketplace accepts `q`, `category`, `min`, `max`, `discount`, `date`, `loca
 
 ## Design system
 
-Global theme, typography and layout tokens live in apps/web/src/app/globals.css. Shared shadcn/ui components use Radix primitives. DM Sans, Barlow Condensed and the [tennis photograph](https://images.unsplash.com/photo-1554068865-24cecd4e34b8) are served locally.
+The web app serves Manrope and its category photographs locally. Theme tokens live in `apps/web/src/app/globals.css`, with responsive layouts in `product.css`. Shared controls use Radix primitives. See the [design system](DESIGN_SYSTEM.md), [component guidelines](COMPONENT_GUIDELINES.md) and [visual QA report](UI_QA_REPORT.md).
 
 See the [project status](PROJECT_STATUS.md), [architecture](ARCHITECTURE.md) and [roadmap](PROJECT_PLAN.md).

@@ -1,139 +1,184 @@
-import { Hero } from "@/components/hero";
 import { headers } from "next/headers";
 import { viewer } from "@/server/auth";
-import { LiveUpdates } from "@/components/live-updates";
+import { database } from "@slotswap/database";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, Clock3, MapPin } from "lucide-react";
-import { database } from "@slotswap/database";
+import { ArrowUpRight, ArrowRight, MapPin, Search, Clock3 } from "lucide-react";
+import { Hero } from "@/components/hero";
 import { Directory } from "@/components/directory";
-import { search } from "@/server/marketplace/search";
+import { LiveUpdates } from "@/components/live-updates";
+import { search, type Offer } from "@/server/marketplace/search";
+import { cardDetails } from "@/server/marketplace/card-details";
+import { DealCard } from "@/features/marketplace/offers";
 import {
   defaults,
-  money,
   detailHref,
+  money,
   appointment,
+  places,
 } from "@/features/marketplace/query";
 export const dynamic = "force-dynamic";
 export default async function Home() {
-  const db = database();
-  const [user, featured, categories, review] = await Promise.all([
+  const [user, offers, nearby, categories] = await Promise.all([
     viewer(await headers()),
-    search({ ...defaults, category: "Sports courts", discount: 1 }, {}, 1),
-    db.category.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
-    db.review.findFirst({
-      where: {
-        booking: {
-          status: "COMPLETED",
-          customer: { isDemo: true },
-          slot: {
-            resource: {
-              branch: { business: { status: "APPROVED", archivedAt: null } },
-            },
-          },
-        },
-      },
-      orderBy: { id: "asc" },
-      select: { body: true, rating: true },
+    search({ ...defaults, discount: 1, sort: "discount" }, {}, 72),
+    search({ ...defaults, sort: "distance" }, {}, 72),
+    database().category.findMany({
+      orderBy: { name: "asc" },
+      select: { name: true },
     }),
   ]);
-  const o = featured.items[0];
+  const seen = new Set<string>();
+  function distinct(items: Offer[]) {
+    const selected: Offer[] = [];
+    for (const o of items) {
+      if (seen.has(o.businessId)) continue;
+      seen.add(o.businessId);
+      selected.push(o);
+      if (selected.length === 4) break;
+    }
+    return selected;
+  }
+  const best = distinct(offers.items);
+  const near = distinct(nearby.items);
+  const featured = offers.items.find((o) => o.category === "Sports courts");
+  const info = await cardDetails([...best, ...near], user);
   return (
-    <main id="main" className="wrap" tabIndex={-1}>
+    <main className="wrap landing" id="main" tabIndex={-1}>
       <LiveUpdates scope={user ? "feed" : "marketplace"} />
       <Hero>
         <div className="intro">
+          <span className="city-label">
+            <MapPin size={14} />
+            Mangaluru, Karnataka
+          </span>
           <h1>
-            Make time for
-            <br />a better deal.
+            Last-minute plans.
+            <br />
+            <em>First-class deals.</em>
           </h1>
           <p>
-            Find last-minute openings at sports courts, salons and gaming
-            centres around Mangaluru.
+            Courts, salon appointments and gaming sessions that just opened up
+            near you.
           </p>
           <div className="hero-links">
             <Link className="hero-action" href="/marketplace">
-              Find an appointment <ArrowUpRight size={17} aria-hidden />
+              Explore deals <ArrowRight size={17} />
             </Link>
-            <a className="hero-secondary" href="#categories">
-              Explore categories <ArrowDown size={15} />
-            </a>
+            <Link
+              className="partner-link"
+              href="/workspace/customer?section=partner#partner"
+            >
+              Become a partner <ArrowUpRight size={15} />
+            </Link>
           </div>
+          <form className="hero-search" action="/marketplace">
+            <Search size={17} />
+            <input
+              name="q"
+              aria-label="Search local experiences"
+              placeholder="Search experiences"
+            />
+            <select aria-label="Search neighbourhood" name="location">
+              {Object.keys(places).map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+            <button aria-label="Search deals">
+              <ArrowRight size={16} />
+            </button>
+          </form>
         </div>
         <figure className="feature">
           <Image
             src="/images/tennis.webp"
-            alt="A tennis player serving on a sunlit clay court"
             fill
             priority
-            sizes="(max-width: 700px) 100vw, 52vw"
+            sizes="(max-width:700px) 95vw, 50vw"
+            alt="A player serving on a sunlit clay tennis court"
           />
-          {o && (
+          {featured && (
             <figcaption>
               <div className="feature-info">
                 <span className="feature-meta">
-                  <Clock3 size={15} />
-                  {appointment(o.startsAt, o.timezone)} · {o.duration} min
+                  <Clock3 size={14} />
+                  {appointment(featured.startsAt, featured.timezone)}
                 </span>
                 <strong>
-                  <Link href={detailHref(o)}>{o.business}</Link>
+                  <Link href={detailHref(featured)}>{featured.business}</Link>
                 </strong>
               </div>
               <span className="pricing">
-                {money(o.price)} <s>{money(o.original)}</s>
+                {money(featured.price)}
+                <s>{money(featured.original)}</s>
               </span>
             </figcaption>
           )}
         </figure>
       </Hero>
       <Directory names={categories.map((c) => c.name)} />
-      <div className="home-guide">
-        <section>
-          <h2>How SlotSwap works</h2>
-          <p>
-            Choose a time and resource, check the price, then reserve the
-            opening. Your booking shows the price and the time your hold ends.
-          </p>
-          <Link href="/marketplace">Browse open slots</Link>
-        </section>
-        <section>
-          <h2>Have a slot to fill?</h2>
-          <p>
-            Register your business to list services, manage opening hours and
-            offer appointments across branches.
-          </p>
-          <Link href="/workspace">Open your workspace</Link>
-        </section>
-      </div>
-      {review && (
-        <blockquote className="home-review">
-          <small>Demo customer review · {review.rating}/5</small>
-          <p>{review.body}</p>
-        </blockquote>
+      {[
+        [best, "Best deals near you", "/marketplace?sort=discount&discount=1"],
+        [near, "More to explore nearby", "/marketplace?sort=distance"],
+      ].map(
+        ([items, title, url]) =>
+          (items as Offer[]).length > 0 && (
+            <section className="deal-shelf" key={String(title)}>
+              <div className="shelf-head">
+                <h2>{String(title)}</h2>
+                <Link href={String(url)}>
+                  See all <ArrowRight size={15} />
+                </Link>
+              </div>
+              <ul className="offer-grid">
+                {(items as Offer[]).map((o) => (
+                  <DealCard
+                    key={o.id}
+                    o={o}
+                    role={user?.role}
+                    {...info.get(o.businessId)}
+                  />
+                ))}
+              </ul>
+            </section>
+          ),
       )}
-      <section className="home-faq">
-        <h2>Common questions</h2>
-        <details>
-          <summary>Can I browse without signing in?</summary>
+      <section className="partner-band">
+        <div>
+          <h2>Turn an empty slot into a booking.</h2>
           <p>
-            Yes. Sign in when you want to save a business or reserve an
-            appointment.
+            Publish an opening, set your price and track the revenue you
+            recover.
           </p>
-        </details>
-        <details>
-          <summary>Can I search without sharing my location?</summary>
-          <p>
-            Choose a neighbourhood or enter coordinates in the marketplace
-            filters.
-          </p>
-        </details>
+          <Link href="/workspace/customer?section=partner#partner">
+            List your business <ArrowUpRight size={16} />
+          </Link>
+        </div>
+        <ol>
+          {[
+            "Empty appointment",
+            "Deal published",
+            "Customer books",
+            "Revenue recovered",
+          ].map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ol>
       </section>
-      <footer>
-        <span>SlotSwap</span>
-        <span>
-          <MapPin size={14} />
-          Mangaluru, Karnataka
-        </span>
+      <footer className="product-footer">
+        <div>
+          <b>slotswap.</b>
+          <p>Good things come last minute.</p>
+        </div>
+        <nav aria-label="Footer">
+          <a href="#categories">Explore categories</a>
+          <Link href="/marketplace">Browse deals</Link>
+          <Link href="/workspace/customer">Bookings & support</Link>
+          <Link href="/workspace/customer?section=partner#partner">
+            Partner registration
+          </Link>
+        </nav>
+        <small>Demo marketplace · Legal terms pending publication</small>
       </footer>
     </main>
   );

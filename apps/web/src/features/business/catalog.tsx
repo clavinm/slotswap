@@ -197,14 +197,14 @@ export function Catalog(props: CatalogProps) {
       <h2>Branch catalog</h2>
       <div className="desk-columns">
         <div>
-          <h3>Services</h3>
+          <h3 id="services">Services</h3>
           {props.branch.services.map((item) => (
             <Editor key={item.id} {...props} kind="service" service={item} />
           ))}
           <Editor {...props} kind="service" />
         </div>
         <div>
-          <h3>Resources</h3>
+          <h3 id="resources">Resources</h3>
           {props.branch.resources.map((item) => (
             <Editor key={item.id} {...props} kind="resource" resource={item} />
           ))}

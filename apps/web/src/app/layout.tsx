@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/dm-sans";
-import "@fontsource/barlow-condensed/700.css";
+import "@fontsource-variable/manrope";
 import "./globals.css";
 import "./marketplace.css";
+import "./product.css";
 import { Frame } from "@/components/header";
 export const metadata: Metadata = {
   title: {

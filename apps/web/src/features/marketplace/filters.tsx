@@ -1,9 +1,21 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { LocateFixed, Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { places, type Filters } from "./query";
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { places, marketHref, detailHref, type Filters } from "./query";
+function subscribe(notify: () => void) {
+  const m = window.matchMedia("(max-width:700px)");
+  m.addEventListener("change", notify);
+  return () => m.removeEventListener("change", notify);
+}
 export function FilterForm({
   f,
   categories,
@@ -11,6 +23,41 @@ export function FilterForm({
   f: Filters;
   categories: string[];
 }) {
+  const narrow = useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia("(max-width:700px)").matches,
+    () => false,
+  );
+  const [query, setQuery] = useState(f.q),
+    [focused, setFocused] = useState(false);
+  const [matches, setMatches] = useState<
+    { id: string; branchId: string; businessId: string; business: string }[]
+  >([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    if (!focused || query.trim().length < 2 || query.trim() === f.q) return;
+    const timer = setTimeout(async () => {
+      try {
+        const r = await fetch(
+          marketHref(f, { q: query.trim(), page: 1 }).replace(
+            "/marketplace",
+            "/api/marketplace",
+          ),
+          { signal: controller.signal },
+        );
+        if (r.ok) {
+          const res = await r.json();
+          if (!controller.signal.aborted) setMatches(res.items.slice(0, 3));
+        }
+      } catch {
+        /* The standard search form remains available. */
+      }
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [f, query, focused]);
   const [location, setLocation] = useState(f.location);
   const [lat, setLat] = useState(f.lat?.toString() ?? ""),
     [lng, setLng] = useState(f.lng?.toString() ?? "");
@@ -37,31 +84,57 @@ export function FilterForm({
       { enableHighAccuracy: false, timeout: 8000 },
     );
   }
-  return (
-    <form
-      action="/marketplace"
-      className="market-filters"
-      aria-label="Marketplace filters"
+  const searchBox = (
+    <div
+      className="search-line"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
+      }}
     >
-      <div className="search-line">
-        <label>
-          <Search size={18} />
-          <span className="sr-only">Search appointments</span>
-          <input
-            name="q"
-            type="search"
-            placeholder="Search a business, service or neighbourhood"
-            maxLength={100}
-            defaultValue={f.q}
-          />
-        </label>
-        <Button type="submit">Search</Button>
-      </div>
+      <label>
+        <Search size={18} />
+        <span className="sr-only">Search appointments</span>
+        <input
+          id="search-appointments"
+          type="search"
+          name="q"
+          value={query}
+          onFocus={() => setFocused(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setFocused(false);
+          }}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setMatches([]);
+            setFocused(true);
+          }}
+          placeholder="Search a business, service or neighbourhood"
+          maxLength={100}
+        />
+      </label>
+      <Button type="submit">Search</Button>
+      {focused && matches.length > 0 && (
+        <ul className="suggestions" aria-label="Matching appointments">
+          {matches.map((m) => (
+            <li key={m.id}>
+              <Link href={detailHref(m)}>{m.business}</Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+  const controls = (
+    <>
       <input type="hidden" name="view" value={f.view} />
       <div className="market-controls">
         <label>
-          Category
-          <select name="category" defaultValue={f.category}>
+          <span id="market-category-label">Category</span>
+          <select
+            aria-labelledby="market-category-label"
+            name="category"
+            defaultValue={f.category}
+          >
             <option value="">All categories</option>
             {categories.map((n) => (
               <option key={n}>{n}</option>
@@ -197,6 +270,40 @@ export function FilterForm({
         </Button>
         <Link href="/marketplace">Reset filters</Link>
       </div>
-    </form>
+    </>
+  );
+  const params = new URL(marketHref(f), "http://local").searchParams;
+  return (
+    <Dialog>
+      <form
+        action="/marketplace"
+        className="market-filters responsive-filters"
+        aria-label="Marketplace filters"
+      >
+        {narrow &&
+          Array.from(params)
+            .filter(([k]) => k !== "q" && k !== "page")
+            .map(([k, v]) => (
+              <input type="hidden" key={k} name={k} value={v} />
+            ))}
+        {searchBox}
+        {!narrow && <div className="desktop-filter-controls">{controls}</div>}
+        <DialogTrigger className="filter-launch" type="button">
+          <SlidersHorizontal size={18} /> Filters
+        </DialogTrigger>
+      </form>
+      {narrow && (
+        <DialogContent className="filter-sheet">
+          <DialogTitle>Filter appointments</DialogTitle>
+          <DialogDescription>
+            Choose the time, price and neighbourhood that work for you.
+          </DialogDescription>
+          <form action="/marketplace" className="market-filters">
+            <input name="q" type="hidden" value={query} />
+            {controls}
+          </form>
+        </DialogContent>
+      )}
+    </Dialog>
   );
 }

@@ -1,6 +1,6 @@
 # SlotSwap project status
 
-**Current milestone:** Phase 11 is COMPLETED. Phase 12 is next. Phase 6’s separate merchant-hosted Juspay verification remains pending.
+**Current milestone:** The expanded Phase 11 redesign is complete. Phase 12 is next. Phase 6’s separate merchant-hosted Juspay verification remains pending.
 
 ## Phase 0 — Repository inspection and planning
 
@@ -462,3 +462,32 @@ The first combined run passed the 33 earlier browser tests. All six new walkthro
 | `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` | 39 of 39 browser tests passed in 43.4 seconds. Both 100-request races produced one persisted hold and 99 conflicts. The isolated data services shut down. |
 
 **Next phase.** Phase 12 covers testing, security and reliability. Browser evidence above covers Chrome. Merchant-hosted Juspay verification remains tracked separately under Phase 6.
+
+
+## Phase 11 redesign — customer experience and operator workspaces
+
+The expanded redesign supersedes the earlier Phase 11 presentation checkpoint above. Reviewed the project plan, architecture, decisions, recorded Phase 0–10 results and the earlier Phase 11 implementation at `16f548f`. Revalidated booking, payments, tenancy, waitlists, live updates and reports through the regression suites. No database migration or external payment activation was required.
+
+### Delivered changes
+
+- Introduced the local Manrope typeface, SlotSwap mark, light and dark semantic colours and six licensed category photographs.
+- Rebuilt the discovery home, marketplace cards, search, mobile filters, venue details, date and resource selection, sticky booking actions, checkout, simulated payment presentation and customer account navigation.
+- Added role-specific operator navigation, a resource calendar, scoped customer and booking records, a saved pricing timeline, searchable administrative records and confirmation for destructive actions.
+- Added [the interface audit](UI_AUDIT.md), [design system](DESIGN_SYSTEM.md), [component guidelines](COMPONENT_GUIDELINES.md) and [visual QA report with 56 screenshots](UI_QA_REPORT.md).
+
+### Verification record
+
+The 14-view Chrome production walkthrough passed all 112 width checks. All 28 mobile/desktop axe scans reported zero violations. Browser console and unhandled page error counts were zero. WebKit passed the guest-to-paid-ticket walkthrough. Firefox’s local profile startup failure and physical-device coverage are recorded in the QA report. Hosted Juspay remains pending the merchant sandbox account.
+
+Early verification found mobile header overflow, a filter form layout shift and a streamed skip-link focus loss. Corrected these and rechecked the production UI. The marketplace tests now use the mobile filter sheet and close the live event stream before stopping the outage-test replica. A repeated worker restart test timed out on a reused database because the test locked the entire notifications table. Changed the test to block its own recipient and observe its blocked insert. The same worker test then passed on that database in 8.19 seconds.
+
+| Final clean verification | Observed result |
+| --- | --- |
+| Locked dependency install and Prisma generation | Passed on a fresh source export with newly generated local test settings. |
+| Migrate twice and seed twice | Ten migrations applied. The second migration run found none pending. Both seeds passed. |
+| Formatting, ESLint, TypeScript and production build | All passed. |
+| Vitest | 41/41 passed in eight files in 13.03 seconds. |
+| Playwright against the production build | 40/40 passed in Chrome in 44.0 seconds, including light and dark modes, reduced motion, reservations, ticket check-in, live updates and owner/admin operations. |
+| Two separate 100-request reservation races | Each returned one success and 99 HTTP 409 conflicts. Each left one persisted hold. |
+
+The isolated verification services were stopped after the run. Phase 12 is next.

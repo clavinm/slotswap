@@ -41,7 +41,11 @@ export default function SignIn() {
         /^\/marketplace\/[a-f0-9-]{36}(?:\?(?:branch|slot)=[a-f0-9-]{36}(?:&slot=[a-f0-9-]{36})?)?$/i;
       router.replace(
         back &&
-          (listing.test(back) || /^\/checkout\/[a-f0-9-]{36}$/i.test(back))
+          (/^\/workspace\/customer#(?:saved|partner|profile|notifications)$/.test(
+            back,
+          ) ||
+            listing.test(back) ||
+            /^\/checkout\/[a-f0-9-]{36}$/i.test(back))
           ? back
           : "/workspace",
       );
@@ -53,8 +57,11 @@ export default function SignIn() {
     }
   }
   return (
-    <main className="wrap workspace" id="main" tabIndex={-1}>
-      <Card className="mx-auto max-w-md gap-5 p-7">
+    <main className="wrap auth-layout" id="main" tabIndex={-1}>
+      <aside className="auth-art">
+        <p>Good things come last minute.</p>
+      </aside>
+      <Card className="auth-form gap-5 p-7">
         <h1 className="text-4xl!">{register ? "Create account" : "Sign in"}</h1>
         <form onSubmit={submit} className="grid gap-4">
           {register && (

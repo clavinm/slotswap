@@ -91,7 +91,7 @@ export function LiveUpdates({
     <aside className="live-notice" aria-label="New notification">
       <span role="status">New notification</span>
       <Link
-        href="/workspace/customer#notifications"
+        href="/workspace/customer?section=notifications#notifications"
         onClick={() => setNotice(false)}
       >
         View inbox

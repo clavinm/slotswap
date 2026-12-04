@@ -119,7 +119,7 @@ export async function CustomerAccount({
         )}
       </Card>
       <Card className="my-5 gap-3 p-6">
-        <h2>Waitlists</h2>
+        <h2 id="waitlists">Waitlists</h2>
         <JoinWaitlist
           categories={categories}
           businesses={businesses}
@@ -191,7 +191,7 @@ export async function CustomerAccount({
           <Preferences enabled={account.alertChannels} />
         </details>
       </Card>
-      <details className="desk-details">
+      <details id="profile" className="desk-details" open>
         <summary>Account settings</summary>
         <p>{user.email}</p>
         <AccountName name={user.name} />

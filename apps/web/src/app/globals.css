@@ -1,31 +1,44 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 :root {
-  --background: #faf9f6;
-  --foreground: #231e2f;
+  --brand: #ff5634;
+  --brand-hover: #e94829;
+  --background: #f7f7f5;
+  --foreground: #141414;
   --card: #fff;
-  --border: #dedbe3;
-  --primary: #5035ad;
-  --primary-foreground: white;
-  --muted: #eeedf2;
-  --muted-foreground: #625e6d;
-  --accent: #eae4fa;
-  --accent-foreground: #39247b;
-  --ring: #8160d9;
+  --border: #deded8;
+  --primary: #aa311b;
+  --primary-foreground: #fff;
+  --muted: #eeeee9;
+  --muted-foreground: #5c5d58;
+  --accent: #fff1ed;
+  --accent-foreground: #94321f;
+  --ring: #b03e25;
+  --success: #126d49;
+  --warning: #935100;
+  --error: #b52929;
+  --radius-control: 10px;
+  --radius-media: 16px;
+  --shadow-float: 0 8px 24px #17151216;
   color-scheme: light;
 }
 .dark {
-  --background: #17151d;
-  --foreground: #f7f4fb;
-  --card: #211f28;
-  --border: #403c49;
-  --primary: #c9b6ff;
-  --primary-foreground: #261747;
-  --muted: #35303f;
-  --muted-foreground: #c1baca;
-  --accent: #383043;
-  --accent-foreground: #f4efff;
-  --ring: #c2a5ff;
+  --brand: #ff825f;
+  --brand-hover: #ff997e;
+  --background: #181917;
+  --foreground: #f9f8f3;
+  --card: #222320;
+  --border: #43443e;
+  --primary: #ffa38a;
+  --primary-foreground: #331710;
+  --muted: #30322d;
+  --muted-foreground: #c4c4ba;
+  --accent: #422c24;
+  --accent-foreground: #ffc1ac;
+  --ring: #ffac90;
+  --success: #8ed7ae;
+  --warning: #ffbe75;
+  --error: #ffa69e;
   color-scheme: dark;
 }
 @theme inline {
@@ -52,7 +65,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: "DM Sans Variable", sans-serif;
+  font-family: "Manrope Variable", sans-serif;
 }
 button {
   cursor: pointer;
@@ -159,7 +172,7 @@ nav a[aria-current="page"] {
 h1,
 h2,
 .feature strong {
-  font-family: "Barlow Condensed", sans-serif;
+  font-family: "Manrope Variable", sans-serif;
   font-weight: 700;
 }
 .intro h1 {

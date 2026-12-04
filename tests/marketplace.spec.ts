@@ -153,6 +153,7 @@ test("map matches the filtered list, handles missing tiles and uses location onl
   await page.goto(
     "/marketplace?q=" + encodeURIComponent(fixture.business.name),
   );
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByText("Price, discount and location", { exact: true }).click();
   await page.getByLabel("Search from").selectOption("Custom");
   await page.getByLabel("Latitude", { exact: true }).fill("12.87");
@@ -186,6 +187,7 @@ test("map matches the filtered list, handles missing tiles and uses location onl
   await expect(
     page.locator(".leaflet-popup-content a").first(),
   ).toHaveAttribute("href", /\/marketplace\/.+slot=/);
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByRole("button", { name: "Use my location" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Approximate location ready" }),
@@ -283,6 +285,10 @@ test("listing selection, saved businesses, scoped history and cancellation persi
     page.getByRole("button", { name: "Cancel reservation" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Cancel reservation" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirm action" })
+    .click();
   await expect(
     page.getByRole("button", { name: "Cancel reservation" }),
   ).toHaveCount(0);
@@ -297,7 +303,10 @@ test("listing selection, saved businesses, scoped history and cancellation persi
     .click();
   await page.reload();
   await expect(page.locator("#saved")).not.toContainText(fixture.business.name);
-  await page.getByText("Account settings", { exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Account sections" })
+    .getByRole("link", { name: "Profile" })
+    .click();
   await page.getByLabel("Display name").fill("Local visitor");
   await page.getByRole("button", { name: "Save name" }).click();
   await expect(page.getByText("Customer · Local visitor")).toBeVisible();
@@ -398,6 +407,8 @@ test("public discovery returns a sanitized retryable error when PostgreSQL is un
       page.getByRole("heading", { name: "Explore appointments" }),
     ).toBeVisible();
   } finally {
+    // Release the live marketplace stream before waiting for graceful shutdown.
+    await page.close();
     await stopReplica();
   }
 });
@@ -533,4 +544,47 @@ test("customers join and leave scoped waitlists, choose channels and keep read s
   );
   await page.getByRole("button", { name: "Leave waitlist" }).click();
   await expect(page.getByText("No active waitlists.")).toBeVisible();
+});
+
+test("mobile discovery sheet, removable filters and photo favourites use persisted inventory", async ({
+  page,
+}) => {
+  await signIn(page.context());
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(
+    "/marketplace?q=" + encodeURIComponent(fixture.business.name),
+  );
+  const card = page.locator("[data-slot-id]").first();
+  await expect(card).toBeVisible();
+  await card
+    .getByRole("button", { name: "Save " + fixture.business.name, exact: true })
+    .click();
+  await expect(
+    card.getByRole("button", {
+      name: "Save " + fixture.business.name,
+      exact: true,
+    }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(
+    card.getByRole("button", {
+      name: "Save " + fixture.business.name,
+      exact: true,
+    }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const launch = page.getByRole("button", { name: "Filters", exact: true });
+  await launch.click();
+  const sheet = page.getByRole("dialog", { name: "Filter appointments" });
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(launch).toBeFocused();
+  await launch.click();
+  await sheet.getByLabel("Category", { exact: true }).selectOption(category);
+  await sheet.getByRole("button", { name: "Apply filters" }).click();
+  const chips = page.getByRole("navigation", { name: "Applied filters" });
+  await chips
+    .getByRole("link", { name: "Remove " + category, exact: true })
+    .click();
+  await expect(page).not.toHaveURL(/category=/);
+  await expect(card).toBeVisible();
 });

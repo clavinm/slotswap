@@ -18,7 +18,7 @@ export default async function Page({
     Object.entries(input).filter(([, v]) => typeof v === "string"),
   );
   return (
-    <main id="main" tabIndex={-1} className="wrap workspace">
+    <main id="main" tabIndex={-1} className="wrap workspace admin-desk">
       <Link href="/marketplace">Explore appointments</Link>
       <p className="context">Platform admin · {actor.name}</p>
       <h1>Platform overview</h1>

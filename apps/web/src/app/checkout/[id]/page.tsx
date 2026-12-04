@@ -1,3 +1,4 @@
+import { Photo } from "@/features/marketplace/photos";
 import { Check } from "lucide-react";
 import { DisputeForm } from "@/features/reports/controls";
 import { LiveUpdates } from "@/components/live-updates";
@@ -20,6 +21,7 @@ import { viewer } from "@/server/auth";
 import { money, appointment } from "@/features/marketplace/query";
 import { BookingAction } from "@/features/booking/action";
 import { PayForm, Refresh, HoldClock } from "@/features/payment/controls";
+export const metadata = { title: "Booking and checkout" };
 export default async function Checkout({
   params,
 }: PageProps<"/checkout/[id]">) {
@@ -72,7 +74,13 @@ export default async function Checkout({
   const lead = b.cancelLeadMinutes ?? cancellationLeadMinutes();
   const confirmed = b.status === "CONFIRMED" || b.status === "COMPLETED";
   return (
-    <main className="wrap workspace" id="main" tabIndex={-1}>
+    <main
+      className={
+        "wrap workspace checkout-page" + (confirmed ? " ticket-page" : "")
+      }
+      id="main"
+      tabIndex={-1}
+    >
       <LiveUpdates scope="personal" />
       <Link href="/workspace/customer">← Booking history</Link>
       <h1 className="receipt-title" aria-live="polite" aria-atomic="true">
@@ -107,7 +115,15 @@ export default async function Checkout({
         </ol>
       )}
       <div className="checkout-layout">
-        <section className="desk-panel space-y-3">
+        <section className="desk-panel order-summary space-y-3">
+          <div className="reservation-photo">
+            <Photo
+              category={b.slot.service.category.name}
+              identity={branch.business.name}
+              src={b.slot.resource.imageUrls[0]}
+              alt={b.slot.resource.name}
+            />
+          </div>
           <h2>{b.slot.service.name}</h2>
           <p>
             {branch.business.name} · {branch.name}, {branch.locality}
@@ -144,6 +160,8 @@ export default async function Checkout({
                 <dd>{money(original - b.pricePaise)}</dd>
               </>
             )}
+            <dt>Additional fees</dt>
+            <dd>{money(0)}</dd>
             <dt>Total</dt>
             <dd>
               <strong>{money(b.pricePaise)}</strong>
@@ -168,7 +186,7 @@ export default async function Checkout({
             />
           )}
         </section>
-        <section className="desk-panel space-y-4">
+        <section className="desk-panel payment-panel space-y-4">
           <h2>
             {ticket
               ? "Your check-in ticket"
@@ -269,6 +287,9 @@ export default async function Checkout({
           {!held && !p && <p>This booking has no payment receipt.</p>}
         </section>
       </div>
+      <Link className="back-to-market" href="/marketplace">
+        Return to marketplace
+      </Link>
       {b.dispute ? (
         <section className="desk-panel">
           <h2>Booking dispute</h2>

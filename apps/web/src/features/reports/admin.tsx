@@ -1,3 +1,5 @@
+import { BusinessStatus, BookingStatus } from "@prisma/client";
+import { PortalNav } from "@/components/portal-nav";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { database } from "@slotswap/database";
@@ -28,6 +30,7 @@ const tabs = {
 type Tab = keyof typeof tabs;
 export type AdminFilters = {
   section?: string;
+  status?: string;
   q?: string;
   page?: string;
   from?: string;
@@ -52,6 +55,19 @@ export async function Administration({
   const db = database(),
     limit = 20,
     slice = { skip: (page - 1) * limit, take: limit + 1 };
+  const choices: string[] =
+    tab === "businesses"
+      ? Object.values(BusinessStatus)
+      : tab === "users"
+        ? ["Active", "Suspended"]
+        : tab === "ledger"
+          ? Object.values(BookingStatus)
+          : tab === "disputes"
+            ? ["Open", "Resolved"]
+            : [];
+  const status = choices.includes(filters.status ?? "")
+    ? filters.status
+    : undefined;
   const search = { contains: q, mode: "insensitive" as const };
   let rows: {
     id: string;
@@ -126,7 +142,11 @@ export async function Administration({
     case "businesses": {
       const data = await db.business.findMany({
         ...slice,
-        where: { archivedAt: null, name: search },
+        where: {
+          archivedAt: null,
+          name: search,
+          status: status as BusinessStatus | undefined,
+        },
         orderBy: [{ name: "asc" }, { id: "asc" }],
         select: { id: true, name: true, status: true },
       });
@@ -150,7 +170,10 @@ export async function Administration({
     case "users": {
       const data = await db.user.findMany({
         ...slice,
-        where: { OR: [{ name: search }, { email: search }] },
+        where: {
+          suspended: status ? status === "Suspended" : undefined,
+          OR: [{ name: search }, { email: search }],
+        },
         orderBy: [{ name: "asc" }, { id: "asc" }],
         select: {
           id: true,
@@ -197,6 +220,12 @@ export async function Administration({
       const data = await db.dispute.findMany({
         ...slice,
         where: {
+          resolvedAt:
+            status === "Open"
+              ? null
+              : status === "Resolved"
+                ? { not: null }
+                : undefined,
           OR: [
             { reason: search },
             { booking: { customer: { email: search } } },
@@ -239,6 +268,7 @@ export async function Administration({
       const data = await db.booking.findMany({
         ...slice,
         where: {
+          status: status as BookingStatus | undefined,
           OR: [
             { customer: { email: search } },
             { slot: { resource: { branch: { business: { name: search } } } } },
@@ -337,54 +367,83 @@ export async function Administration({
     }
   }
   const url = (p: number) =>
-    "?" + new URLSearchParams({ section: tab, page: String(p), q });
+    "?" +
+    new URLSearchParams({
+      section: tab,
+      page: String(p),
+      q,
+      ...(status ? { status } : {}),
+    });
   const list = tab !== "overview" && tab !== "commission";
   return (
     <>
-      <nav className="report-nav" aria-label="Administration">
-        {Object.entries(tabs).map(([key, label]) => (
-          <Link
-            key={key}
-            href={"?section=" + key}
-            aria-current={key === tab ? "page" : undefined}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
-      {tab !== "overview" && <h2>{tabs[tab]}</h2>}
-      {extra}
-      {list && (
-        <section className="desk-panel">
-          <form className="admin-search desk-actions" method="get">
-            <input type="hidden" name="section" value={tab} />
-            <label>
-              Search {tabs[tab].toLowerCase()}{" "}
-              <input name="q" maxLength={120} defaultValue={q} />
-            </label>
-            <button>Search</button>
-          </form>
-          {rows.length ? (
-            <ul>
-              {rows.slice(0, limit).map((r) => (
-                <li key={r.id} className="desk-row">
-                  <div>
-                    <strong>{r.heading}</strong>
-                    <p className="break-words">{r.detail}</p>
-                  </div>
-                  {r.control}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>No matching records.</p>
+      <div className="portal-shell">
+        <PortalNav
+          label="Administration"
+          workspace="Platform operations"
+          links={Object.entries(tabs).map(([key, text]) => ({
+            text,
+            href: "?section=" + key,
+            active: key === tab,
+          }))}
+        />
+        <div className="portal-body">
+          {tab !== "overview" && <h2>{tabs[tab]}</h2>}
+          {extra}
+          {list && (
+            <section className="desk-panel">
+              <form className="admin-search desk-actions" method="get">
+                <input type="hidden" name="section" value={tab} />
+                <label>
+                  Search {tabs[tab].toLowerCase()}{" "}
+                  <input name="q" maxLength={120} defaultValue={q} />
+                </label>
+                {choices.length > 0 && (
+                  <label>
+                    Record status{" "}
+                    <select name="status" defaultValue={status ?? ""}>
+                      <option value="">All statuses</option>
+                      {choices.map((c) => (
+                        <option key={c} value={c}>
+                          {c.toLowerCase().replaceAll("_", " ")}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <button>Search</button>
+              </form>
+              {rows.length ? (
+                <ul>
+                  {rows.slice(0, limit).map((r) => (
+                    <li key={r.id} className="desk-row">
+                      <div>
+                        <strong>{r.heading}</strong>
+                        <p className="break-words">{r.detail}</p>
+                      </div>
+                      {(tab === "users" || tab === "businesses") &&
+                      r.control ? (
+                        <details className="row-menu">
+                          <summary>Manage</summary>
+                          {r.control}
+                        </details>
+                      ) : (
+                        r.control
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>No matching records.</p>
+              )}
+              <nav className="market-pager" aria-label="Record pages">
+                {page > 1 && <Link href={url(page - 1)}>Previous</Link>}
+                {rows.length > limit && <Link href={url(page + 1)}>Next</Link>}
+              </nav>
+            </section>
           )}
-          <nav className="market-pager" aria-label="Record pages">
-            {page > 1 && <Link href={url(page - 1)}>Previous</Link>}
-            {rows.length > limit && <Link href={url(page + 1)}>Next</Link>}
-          </nav>
-        </section>
-      )}
+        </div>
+      </div>{" "}
     </>
   );
 }

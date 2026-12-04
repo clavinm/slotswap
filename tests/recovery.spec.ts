@@ -124,6 +124,10 @@ test("owner configures, previews, publishes and withdraws; the customer sees the
     ).items;
   expect((await results())[0]).toMatchObject({ price: 12500, original: 19995 });
   await withdraw.click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirm action" })
+    .click();
   await expect(
     panel.getByRole("button", { name: "Publish offer" }),
   ).toBeVisible();

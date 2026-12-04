@@ -39,7 +39,7 @@ const orders = {
 };
 export async function search(
   f: Filters,
-  scope: { branchId?: string; slotId?: string } = {},
+  scope: { branchId?: string; slotId?: string; resourceId?: string } = {},
   size = 9,
 ) {
   const [lat, lng] = centre(f);
@@ -48,6 +48,7 @@ export async function search(
     AND b.status='APPROVED' AND b."archivedAt" IS NULL AND r."archivedAt" IS NULL AND v."archivedAt" IS NULL`,
   ];
   if (scope.branchId) where.push(Prisma.sql`br.id=${scope.branchId}::uuid`);
+  if (scope.resourceId) where.push(Prisma.sql`r.id=${scope.resourceId}::uuid`);
   if (scope.slotId) where.push(Prisma.sql`s.id=${scope.slotId}::uuid`);
   if (f.category) where.push(Prisma.sql`c.name=${f.category}`);
   if (f.q)

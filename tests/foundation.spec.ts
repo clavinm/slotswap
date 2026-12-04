@@ -44,18 +44,18 @@ test("theme follows system and persists user selection across routes and reload"
   await page.goto("/");
   const html = page.locator("html");
   await expect(html).toHaveClass(/dark/);
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page
-    .getByRole("button", { name: "Toggle light or dark theme" })
+    .getByRole("menuitem", { name: "Toggle light or dark theme" })
     .click();
   await expect(html).toHaveClass(/light/);
-  await page
-    .getByRole("navigation", { name: "Primary" })
-    .getByText("Workspaces")
-    .click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Workspaces" }).click();
   await page.reload();
   await expect(html).toHaveClass(/light/);
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page
-    .getByRole("button", { name: "Toggle light or dark theme" })
+    .getByRole("menuitem", { name: "Toggle light or dark theme" })
     .click();
   await expect(html).toHaveClass(/dark/);
 });
@@ -70,7 +70,7 @@ for (const width of [360, 768, 1440]) {
     await expect
       .poll(() =>
         page
-          .locator("main img")
+          .locator(".feature img")
           .evaluate((el) => (el as HTMLImageElement).naturalWidth),
       )
       .toBeGreaterThan(0);
@@ -81,11 +81,12 @@ for (const width of [360, 768, 1440]) {
     const overflow = () =>
       page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     expect(await overflow()).toBe(false);
-    await nav.getByText("Workspaces").click();
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await page.getByRole("menuitem", { name: "Workspaces" }).click();
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     expect(await overflow()).toBe(false);
     await nav.getByText("Explore").click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/marketplace$/);
     expect(errors).toEqual([]);
   });
 }

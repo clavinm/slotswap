@@ -6,7 +6,7 @@ export default async function Page({
 }: PageProps<"/workspace/customer">) {
   const q = await searchParams;
   const history = z
-    .enum(["recent", "upcoming", "past", "cancelled"])
+    .enum(["recent", "upcoming", "completed", "past", "cancelled"])
     .catch("recent")
     .parse(q.history);
   const page = z.coerce
@@ -19,6 +19,11 @@ export default async function Page({
   return (
     <WorkspaceHome
       role="customer"
+      section={z
+        .enum(["saved", "partner", "profile", "notifications"])
+        .optional()
+        .catch(undefined)
+        .parse(q.section)}
       history={history}
       page={page}
       inboxPage={z.coerce

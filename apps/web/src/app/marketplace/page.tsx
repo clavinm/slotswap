@@ -1,3 +1,8 @@
+import { cardDetails } from "@/server/marketplace/card-details";
+import {
+  CategoryRail,
+  FilterChips,
+} from "@/features/marketplace/category-rail";
 import { CalendarSearch } from "lucide-react";
 import { headers } from "next/headers";
 import { viewer } from "@/server/auth";
@@ -12,7 +17,7 @@ import {
   type Params,
 } from "@/features/marketplace/query";
 import { search } from "@/server/marketplace/search";
-import { OfferCard, Pager } from "@/features/marketplace/offers";
+import { DealCard, Pager } from "@/features/marketplace/offers";
 import { ResultsMap } from "@/features/marketplace/map";
 export const metadata = { title: "Explore appointments" };
 export default async function Page({
@@ -40,18 +45,23 @@ export default async function Page({
       orderBy: { name: "asc" },
     }),
   ]);
+  const info = await cardDetails(results.items, user);
   return (
     <main id="main" tabIndex={-1} className="wrap market">
       <LiveUpdates scope={user ? "feed" : "marketplace"} />
       <div className="market-title">
         <h1>Explore appointments</h1>
-        <Link href="/workspace/customer#saved">Saved businesses</Link>
+        <Link href="/workspace/customer?section=saved#saved">
+          Saved businesses
+        </Link>
       </div>
+      <CategoryRail f={f} names={categories.map((c) => c.name)} />
       <FilterForm
         key={marketHref(f)}
         f={f}
         categories={categories.map((c) => c.name)}
       />
+      <FilterChips f={f} />
       <div className="market-resultbar">
         <h2>
           {results.total} {results.total === 1 ? "opening" : "openings"}
@@ -74,7 +84,12 @@ export default async function Page({
       {results.total ? (
         <ul className="offer-grid">
           {results.items.map((o) => (
-            <OfferCard key={o.id} o={o} />
+            <DealCard
+              key={o.id}
+              o={o}
+              role={user?.role}
+              {...info.get(o.businessId)}
+            />
           ))}
         </ul>
       ) : (
