@@ -16,6 +16,8 @@ npm run dev
 
 Open [SlotSwap](http://localhost:3000) and select **Workspaces**. Use **Create a customer account** to register. Existing users are directed to their own workspace. Stop the web server with Ctrl+C. Run `npm run local:stop` to stop native data services while retaining their data in the ignored .slotswap-local directory.
 
+After an update changes the Prisma schema, run `npm run db:generate` and `npm run db:migrate`, then restart any running web server and reservation worker. Long-running processes keep their previously loaded Prisma client.
+
 For Docker Compose, replace `npm run local:start` with the following two commands. Use one infrastructure option per environment.
 
 ```sh
@@ -66,13 +68,13 @@ Optional server settings are `BOOKING_HOLD_MINUTES` (default 5, range 1–60), `
 
 ### Test checkout and check-in
 
-Reserve an appointment, open **Checkout and ticket** in your booking history, review the frozen total and accept the terms. Local simulation supports test card and UPI with success, failure, pending, duplicate and delayed outcomes. The delayed callback is due after ten seconds. Use **Check payment status** or leave the worker running. A pending simulated charge also has a manual completion control.
+Reserve an appointment, open **Checkout and ticket** in your booking history, review the frozen total and accept the terms. Select **Open test checkout**, review the venue, appointment and bill, choose a simulated UPI app, card, wallet, bank or online payment, then confirm the displayed amount. The local checkout API also accepts a test scenario for failure, pending, duplicate and delayed callback checks. The delayed callback is due after ten seconds. Use **Check payment status** or leave the worker running. A pending simulated charge also has a manual completion control.
 
 A confirmed booking shows its receipt, directions and a QR code. An assigned owner can scan the QR with a keyboard scanner or paste its code into **Ticket check-in** in the business dashboard. Check-in opens 30 minutes before the appointment and closes at its end. Each ticket can be used once.
 
 ### Juspay HyperCheckout sandbox
 
-1. Use your Juspay **sandbox** merchant account to get the API key, merchant ID and payment page client ID. Put them in the ignored root `.env` as `JUSPAY_API_KEY`, `JUSPAY_MERCHANT_ID` and `JUSPAY_CLIENT_ID`. Set `PAYMENT_GATEWAY=juspay-sandbox`.
+1. Obtain a SlotSwap merchant ID and client ID from Juspay and generate the merchant API key under **Payments → Settings → Security** in the [sandbox dashboard](https://sandbox.portal.juspay.in/). [Juspay integration prerequisites](https://juspay.io/in/docs/hyper-checkout/web/overview/pre-requisites) Put them in the ignored root `.env` as `JUSPAY_API_KEY`, `JUSPAY_MERCHANT_ID` and `JUSPAY_CLIENT_ID`. Set `PAYMENT_GATEWAY=juspay-sandbox`.
 2. Serve the test app on a reachable HTTPS origin. Set `JUSPAY_PUBLIC_ORIGIN` and `BETTER_AUTH_URL` to that origin without a trailing slash. Register the return endpoint `/api/payments/juspay/return` in your merchant setup where required.
 3. Configure the sandbox dashboard to send order and refund webhooks to `/api/payments/webhook` on the same origin. Configure matching HTTP Basic credentials in the dashboard and the server-only `JUSPAY_WEBHOOK_USERNAME` and `JUSPAY_WEBHOOK_PASSWORD` settings. Restart the app and reservation worker after changing settings.
 4. Make a new reservation and choose **Continue to Juspay sandbox**. Use the test instrument supplied for your merchant. After return, check the receipt and booking history. Cancel an eligible test booking and check its refund after the worker runs.

@@ -624,3 +624,12 @@ footer span:first-child {
 .checkout-facts dd {
   text-align: right;
 }
+.payment-terms {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+}
+.payment-terms input {
+  accent-color: var(--primary);
+}

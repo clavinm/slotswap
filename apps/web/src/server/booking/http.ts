@@ -76,8 +76,27 @@ export async function bookingRequest(
       { headers },
     );
   } catch (error) {
-    if (!(error instanceof BookingError))
-      console.error(JSON.stringify({ event: "booking.failure", requestId }));
+    if (!(error instanceof BookingError)) {
+      const prismaCode =
+        error && typeof error === "object" && "code" in error
+          ? String(error.code)
+          : "";
+      const unknownField =
+        error instanceof Error
+          ? /Unknown argument `([A-Za-z][A-Za-z0-9_]*)`/.exec(
+              error.message,
+            )?.[1]
+          : undefined;
+      console.error(
+        JSON.stringify({
+          event: "booking.failure",
+          requestId,
+          action,
+          databaseCode: /^P\d{4}$/.test(prismaCode) ? prismaCode : undefined,
+          unknownField,
+        }),
+      );
+    }
     const failure =
       error instanceof BookingError
         ? error

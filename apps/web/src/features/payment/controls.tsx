@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { DemoScreen, type PaymentSummary } from "./demo-screen";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ActionForm, Field, Select } from "@/features/business/forms";
+import { ActionForm, Field } from "@/features/business/forms";
 
 export function RedeemTicket({ businessId }: { businessId: string }) {
   return (
@@ -63,10 +65,19 @@ export function HoldClock({ expires }: { expires: string }) {
     </p>
   );
 }
-export function PayForm({ id, local }: { id: string; local: boolean }) {
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    router = useRouter();
+export function PayForm({
+  id,
+  local,
+  summary,
+}: {
+  id: string;
+  local: boolean;
+  summary: PaymentSummary;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  const router = useRouter();
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -81,8 +92,7 @@ export function PayForm({ id, local }: { id: string; local: boolean }) {
           action: "start",
           id,
           terms: data.has("terms"),
-          method: data.get("method") ?? "Hosted checkout",
-          scenario: data.get("scenario") ?? "success",
+          method: local ? data.get("method") : "Hosted checkout",
         }),
       });
       const result = await res.json();
@@ -91,6 +101,7 @@ export function PayForm({ id, local }: { id: string; local: boolean }) {
         window.location.assign(result.checkoutUrl);
         return;
       }
+      setOpen(false);
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Retry checkout.");
@@ -98,42 +109,45 @@ export function PayForm({ id, local }: { id: string; local: boolean }) {
       setBusy(false);
     }
   }
+  const terms = (
+    <label className="payment-terms">
+      <input name="terms" type="checkbox" required /> I accept the booking and
+      cancellation terms.
+    </label>
+  );
+  if (!local)
+    return (
+      <form className="desk-form" onSubmit={submit}>
+        <p>Choose your payment method on Juspay’s hosted test checkout.</p>
+        {terms}
+        <Button disabled={busy}>
+          {busy ? "Opening Juspay…" : "Continue to Juspay sandbox"}
+        </Button>
+        {error && <p role="alert">{error}</p>}
+      </form>
+    );
   return (
-    <form className="desk-form" onSubmit={submit}>
-      {local ? (
-        <>
-          <Select label="Simulated payment method" name="method">
-            <option>Test card</option>
-            <option>Test UPI</option>
-          </Select>
-          <Select label="Test outcome" name="scenario">
-            {["success", "failure", "pending", "duplicate", "delayed"].map(
-              (s) => (
-                <option key={s} value={s}>
-                  {s[0].toUpperCase() + s.slice(1)}
-                </option>
-              ),
-            )}
-          </Select>
-        </>
-      ) : (
-        <p>
-          Use your merchant’s test payment details on Juspay’s hosted checkout.
-        </p>
-      )}
-      <label>
-        <input name="terms" type="checkbox" required /> I accept the reservation
-        and cancellation terms for this test payment.
-      </label>
-      <Button disabled={busy}>
-        {busy
-          ? "Opening checkout…"
-          : local
-            ? "Pay with test funds"
-            : "Continue to Juspay sandbox"}
-      </Button>
-      {error && <p role="alert">{error}</p>}
-    </form>
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        if (!busy) {
+          setOpen(v);
+          setError("");
+        }
+      }}
+    >
+      <p>Try a payment with demo funds in SlotSwap.</p>
+      <DialogTrigger asChild>
+        <Button>Open test checkout</Button>
+      </DialogTrigger>
+      <DemoScreen
+        summary={summary}
+        terms={terms}
+        busy={busy}
+        error={error}
+        onSubmit={submit}
+      />
+    </Dialog>
   );
 }
 export function Refresh({

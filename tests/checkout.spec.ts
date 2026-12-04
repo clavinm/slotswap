@@ -89,9 +89,36 @@ test("customer reserves, pays, reopens the QR from history and presents it at th
       })
     ).status(),
   ).toBe(403);
-  await page.getByLabel("Simulated payment method").selectOption("Test UPI");
+  const launch = page.getByRole("button", { name: "Open test checkout" });
+  await launch.click();
+  const sheet = page.getByRole("dialog", { name: "Payments" });
+  await expect(sheet).toContainText("No money is charged");
+  await expect(
+    sheet.getByRole("radio", { name: "Google Pay", exact: true }),
+  ).toBeChecked();
+  await sheet.getByRole("radio", { name: "PhonePe", exact: true }).check();
+  await expect(
+    sheet.getByRole("radio", { name: "PhonePe", exact: true }),
+  ).toBeChecked();
+  await sheet.getByRole("radio", { name: "Wallets", exact: true }).check();
+  await expect(sheet.getByText("SlotSwap demo wallet")).toBeVisible();
+  await sheet.getByRole("radio", { name: "Net banking", exact: true }).check();
+  await expect(sheet.getByText(/Demo savings account/)).toBeVisible();
+  await sheet.getByText("Booking offers", { exact: true }).click();
+  await expect(
+    sheet.getByText("No discount applies to this reservation."),
+  ).toBeVisible();
+  const dock = await sheet
+    .getByRole("button", { name: /^Pay ₹/ })
+    .boundingBox();
+  expect(dock && dock.y + dock.height).toBeLessThanOrEqual(800);
+  await expect(sheet.getByRole("combobox")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(launch).toBeFocused();
+  await launch.click();
+  await sheet.getByRole("radio", { name: /Card/ }).check();
   await page.getByLabel("I accept").check();
-  await page.getByRole("button", { name: "Pay with test funds" }).click();
+  await page.getByRole("button", { name: /^Pay ₹/ }).click();
   await expect(
     page.getByRole("heading", { name: "Booking confirmed" }),
   ).toBeVisible();
@@ -168,4 +195,52 @@ test("customer reserves, pays, reopens the QR from history and presents it at th
       })
     ).status(),
   ).toBe(401);
+});
+
+test("reopening a Juspay order navigates directly to its hosted sandbox session", async ({
+  page,
+}) => {
+  const f = await inventory(),
+    slot = await f.slot();
+  await login(page.context());
+  const reserve = await page.request.post("/api/bookings/reserve", {
+    headers: { origin, "Idempotency-Key": randomUUID() },
+    data: { slotId: slot.id },
+  });
+  expect(reserve.ok()).toBe(true);
+  const b = await reserve.json();
+  const reference = randomUUID().replaceAll("-", "").slice(0, 20);
+  const checkoutUrl = "https://sandbox.juspay.in/checkout/" + reference;
+  await db.$transaction([
+    db.booking.update({
+      where: { id: b.id },
+      data: { status: "PAYMENT_PENDING" },
+    }),
+    db.payment.create({
+      data: {
+        bookingId: b.id,
+        provider: "juspay-sandbox",
+        reference,
+        amountPaise: b.pricePaise,
+        status: "PENDING",
+        checkoutUrl,
+      },
+    }),
+  ]);
+  await page.route(checkoutUrl, (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "text/plain",
+      body: "Hosted session fixture",
+    }),
+  );
+  await page.goto("/checkout/" + b.id);
+  await expect(
+    page.getByRole("button", { name: "Open test checkout" }),
+  ).toHaveCount(0);
+  await page.getByLabel("I accept").check();
+  await page
+    .getByRole("button", { name: "Continue to Juspay sandbox" })
+    .click();
+  await expect(page).toHaveURL(checkoutUrl);
 });

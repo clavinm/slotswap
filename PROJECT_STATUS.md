@@ -270,4 +270,10 @@ During verification, corrected a pre-existing database test that could choose a 
 
 ### Outstanding merchant verification
 
-The sandbox API key, merchant ID, checkout client ID, public HTTPS callback origin and dashboard webhook credentials were absent. A hosted test payment, webhook delivery and merchant refund still require those settings and a sandbox test instrument. Local simulation is available immediately. Production processing is disabled. Phase 7, cancellation marketplace and dynamic pricing, is NOT_STARTED.
+Local follow-up on 2026-12-03: the development web process started before the Phase 6 migration still held an older Prisma client. A demo reservation reproduced HTTP 503 with an unknown `originalPaise` argument despite both health checks passing. After restarting the server, the same reservation flow returned HTTP 200 and RESERVED. Releasing the test hold returned HTTP 200 and CANCELLED. Type checking and lint passed.
+
+The merchant has confirmed they do not yet have a Juspay sandbox account. A hosted test payment, webhook delivery and merchant refund still require merchant credentials, a public HTTPS callback origin and a sandbox test instrument. Production processing is disabled. Phase 7, cancellation marketplace and dynamic pricing, is NOT_STARTED.
+
+The local customer checkout now opens a payment sheet with demo UPI and card options. Outcome selection is available through the test API. After this update, all 29 Vitest tests, both checkout browser tests, type checking, formatting, lint and the production build passed. The browser tests exercised a local test payment through check-in and a redirect to an intercepted hosted-session fixture. Merchant-hosted verification remains outstanding.
+
+The reference-based payment screen adds a booking thumbnail, applied savings, selectable demo UPI apps, card, wallet, net banking, online payment, bill details and a fixed payment button. It uses the stored reservation amount and discount. Verified a ₹519 test appointment with ₹120 savings through a ₹399 simulated PhonePe payment and matching receipt. The screen fit 360 px and 430 px phone viewports and a 1180 px desktop viewport. All 29 Vitest tests and 24 Playwright tests passed. After placing the terms beside the Pay button, rebuilt and reran both checkout browser tests and the three-width preview successfully.

@@ -10,13 +10,15 @@ import {
 import { viewer } from "../auth";
 import { consume } from "../redis";
 
+import { checkoutMethods } from "../../features/payment/demo-methods";
+
 const checkout = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("start"),
     id: z.uuid(),
     terms: z.literal(true),
-    method: z.enum(["Test card", "Test UPI", "Hosted checkout"]),
-    scenario: z.enum(scenarios),
+    method: z.enum(checkoutMethods),
+    scenario: z.enum(scenarios).default("success"),
   }),
   z.strictObject({ action: z.enum(["refresh", "complete"]), id: z.uuid() }),
 ]);

@@ -38,7 +38,12 @@ export default async function Checkout({
       slot: {
         include: {
           resource: true,
-          service: { include: { branch: { include: { business: true } } } },
+          service: {
+            include: {
+              category: { select: { name: true } },
+              branch: { include: { business: true } },
+            },
+          },
         },
       },
     },
@@ -137,7 +142,27 @@ export default async function Checkout({
             <HoldClock expires={b.expiresAt.toISOString()} />
           )}
           {held && (!p || p.provider === JUSPAY) && (
-            <PayForm id={id} local={local} />
+            <PayForm
+              id={id}
+              local={local}
+              summary={{
+                merchant: branch.business.name,
+                service: b.slot.service.name,
+                category: b.slot.service.category.name,
+                photo: b.slot.resource.imageUrls[0] ?? null,
+                location: branch.locality,
+                appointment: appointment(
+                  b.slot.startsAt.toISOString(),
+                  branch.timezone,
+                ),
+                total: money(b.pricePaise),
+                original: money(original),
+                savings:
+                  original > b.pricePaise
+                    ? money(original - b.pricePaise)
+                    : null,
+              }}
+            />
           )}
           {p && (
             <>
