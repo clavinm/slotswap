@@ -17,10 +17,15 @@ const checkout = z.discriminatedUnion("action", [
     action: z.literal("start"),
     id: z.uuid(),
     terms: z.literal(true),
+    simulation: z.literal(true).optional(),
     method: z.enum(checkoutMethods),
     scenario: z.enum(scenarios).default("success"),
   }),
-  z.strictObject({ action: z.enum(["refresh", "complete"]), id: z.uuid() }),
+  z.strictObject({
+    action: z.enum(["refresh", "complete"]),
+    id: z.uuid(),
+    simulation: z.literal(true).optional(),
+  }),
 ]);
 const headers = { "Cache-Control": "no-store" };
 function fail(status: number, code: string, message: string): never {
@@ -78,10 +83,10 @@ export async function mutation(req: Request, checkIn = false) {
     const d = body.data;
     if (d.action === "start")
       return Response.json(
-        await beginCheckout(user.id, d.id, d.method, d.scenario),
+        await beginCheckout(user.id, d.id, d.method, d.scenario, d.simulation),
         { headers },
       );
-    await refreshCheckout(user.id, d.id, d.action === "complete");
+    await refreshCheckout(user.id, d.id, d.action === "complete", d.simulation);
     return Response.json({ message: "Payment status checked." }, { headers });
   } catch (e) {
     return failure(e);

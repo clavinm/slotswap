@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/config/api_config.dart';
 import '../../core/networking/api_failure.dart';
 import '../../shared/design.dart';
+import '../auth/auth_session.dart';
+import '../checkout/live_checkout_data.dart';
 import '../discovery/market_widgets.dart';
 import '../discovery/marketplace.dart';
 import 'live_venue_data.dart';
@@ -85,6 +87,7 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
   Object? _error;
   bool _loading = true;
   bool _adding = false;
+  bool _reserving = false;
   bool _appendFailed = false;
   bool _refreshPending = false;
   bool _active = true;
@@ -294,25 +297,71 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
     if (mounted && date != null && date != _date) _change(date: date);
   }
 
-  Future<void> _handoff() async {
-    final origin = ref.read(apiConfigProvider).origin;
+  Future<void> _reserve() async {
     final selected = _selection;
-    if (origin == null ||
-        selected == null ||
+    final quote = selected?.quote;
+    if (selected == null ||
+        quote == null ||
         _loading ||
         _adding ||
+        _reserving ||
         _error != null) {
       return;
     }
-    final refreshed = await _load();
-    if (!mounted ||
-        !refreshed ||
-        _loading ||
-        _selection?.id != selected.id ||
-        _selection?.quote != selected.quote) {
-      return;
+    setState(() {
+      _reserving = true;
+      _notice = null;
+    });
+    try {
+      var user = ref.read(authSessionProvider).value;
+      if (user == null) {
+        await context.push('/booking-sign-in');
+        if (!mounted) return;
+        user = ref.read(authSessionProvider).value;
+      }
+      if (user == null ||
+          _selection?.id != selected.id ||
+          _selection?.quote != quote) {
+        return;
+      }
+      if (user.role == 'ADMIN') {
+        setState(() => _notice = 'Use a personal booking account to reserve.');
+        return;
+      }
+      final id = await ref.read(checkoutStoreProvider).reserve(user.id, (
+        slotId: selected.id,
+        dealId: quote.dealId,
+        price: quote.price,
+      ), ref.read(checkoutRepositoryProvider));
+      if (!mounted) return;
+      ref.invalidate(latestCheckoutProvider(user.id));
+      if (ref.read(authSessionProvider).value?.id == user.id) {
+        await context.push('/reservation/$id');
+      }
+    } on ApiFailure catch (issue) {
+      if (!mounted) return;
+      if (issue.kind == ApiFailureKind.conflict ||
+          issue.kind == ApiFailureKind.notFound) {
+        setState(() {
+          _selection = null;
+          _notice = switch (issue.code) {
+            'PRICE_CHANGED' => 'The price changed. Select the time again to accept the new price.',
+            'DEAL_UNAVAILABLE' =>
+              'That offer ended. Review the current price before selecting.',
+            _ => 'That time is unavailable. Choose another opening.',
+          };
+        });
+        await _load();
+      } else {
+        setState(() => _notice = issue.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _notice = 'Could not open checkout. Try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _reserving = false);
     }
-    await openMarketLink(context, ref, venue.webUri(origin, slot: selected.id));
   }
 
   @override
@@ -330,7 +379,8 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
     final colors = Theme.of(context).colorScheme;
     final selected = _selection;
     final quote = selected?.quote;
-    final ready = quote != null && !_loading && !_adding && _error == null;
+    final ready =
+        quote != null && !_loading && !_adding && !_reserving && _error == null;
     final days =
         <DateTime>{
               for (var n = 0; n < 7; n++)
@@ -535,8 +585,8 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
         subtitle: selected == null
             ? 'Your appointment'
             : '${DateFormat('h:mm a').format(marketLocalTime(selected.startsAt, venue.timezone))} · ${selected.resource}',
-        action: 'Continue on web',
-        onPressed: ready ? _handoff : null,
+        action: _reserving ? 'Reserving…' : 'Reserve and pay',
+        onPressed: ready ? _reserve : null,
       ),
     );
   }

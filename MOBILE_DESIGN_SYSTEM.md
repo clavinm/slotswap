@@ -21,6 +21,8 @@ Live Home uses a swipeable editorial banner, photos for supported categories and
 
 Live venue pages lead with a swipeable gallery, the branch name and directions. The time picker groups openings into three dayparts and shows a compact daily availability strip. Time cards use labels for held, booked and unavailable states and place original and current prices together when a deal applies. The sticky selection summary stays visible as customers scroll or change the date or resource.
 
+Native checkout follows the web Payments screen with a warm paper surface, photo booking card, green savings strip, expandable method rows, fixed demo UPI choices, booking offers and a bill. A sticky orange Pay action follows the test consent control. On confirmation, show the frozen total, reference, directions and a customer-owned check-in QR on demand.
+
 Startup centres the wordmark on court green and transitions as soon as initialization finishes. Sign-in and registration use the paper surface, Manrope and the shared orange action. The forms keep validation close to each field and put guest browsing within reach. The neighbourhood picker uses searchable place rows, an optional current-location action and a recent section when the device has saved choices.
 
 Use Flutter's platform navigation, safe areas and system text scaling. Selection transitions are brief and stop when reduced motion is enabled. The prototype marks its fictional prices, availability and ticket states as preview data. See [photo credits](DESIGN_SYSTEM.md).

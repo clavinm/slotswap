@@ -68,6 +68,13 @@ function closed(): never {
     "This reservation is no longer available for checkout.",
   );
 }
+function simulationRequired(): never {
+  throw new BookingError(
+    409,
+    "SIMULATION_UNAVAILABLE",
+    "SlotSwap test payment is unavailable for this booking.",
+  );
+}
 const options = { maxWait: 20000, timeout: 20000 };
 async function order(reference: string) {
   const p = await database().payment.findUnique({
@@ -85,9 +92,11 @@ export async function beginCheckout(
   id: string,
   method: string,
   scenario: Scenario,
+  simulationOnly = false,
 ) {
   const provider = configuredProvider(),
     db = database();
+  if (simulationOnly && provider !== LOCAL) simulationRequired();
   const payment = await db.$transaction(async (tx) => {
     const owned = await tx.booking.findFirst({
       where: { customerId, id },
@@ -101,6 +110,8 @@ export async function beginCheckout(
     const existing = await tx.payment.findFirst({
       where: { bookingId: id, provider: { in: [JUSPAY, LOCAL] } },
     });
+    if (simulationOnly && existing && existing.provider !== LOCAL)
+      simulationRequired();
     if (existing && existing.status !== "PENDING") return existing;
     if (business.status !== "APPROVED" || business.archivedAt) return null;
     if (existing && b.status === "PAYMENT_PENDING") return existing;
@@ -337,6 +348,7 @@ export async function refreshCheckout(
   customerId: string,
   bookingId: string,
   finishPending = false,
+  simulationOnly = false,
 ) {
   const db = database();
   const p = await db.payment.findFirst({
@@ -348,6 +360,7 @@ export async function refreshCheckout(
   });
   if (!p) missing();
   if (p.provider === JUSPAY) {
+    if (simulationOnly) simulationRequired();
     if (finishPending) closed();
     await verifyJuspay(p.reference);
   } else {

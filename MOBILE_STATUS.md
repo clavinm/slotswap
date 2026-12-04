@@ -8,7 +8,8 @@
 | M3 — Authentication and onboarding | COMPLETED |
 | M4 — Home and marketplace | COMPLETED |
 | M5 — Venue details and slot selection | COMPLETED |
-| M6–M11 | NOT_STARTED |
+| M6 — Reservations, checkout and payment simulation | COMPLETED |
+| M7–M11 | NOT_STARTED |
 
 ## M0 audit revalidation · 4 December 2026
 
@@ -132,3 +133,18 @@ The two new public reads expose approved venues and a 45-day availability window
 | Android 15 emulator | Passed the same native journey. A second customer placed a real hold through the isolated server, and the open picker changed the selected slot to Held and disabled Continue on web without a manual refresh. The test released the hold. Reviewed eight captures. [Android captures](docs/mobile/m5/android-venue.jpg) |
 
 The first native test used a query identical to the venue name, so its text finder tapped the search field. The corrected test opens the actual result. A retired-slot fixture also needed to satisfy the existing database rule that retired inventory is blocked. The reruns passed. [Screenshot gallery](docs/mobile/m5/README.md)
+
+## M6 checkout and payment simulation · 4 December 2026
+
+Verified the M0–M5 records and inspected the booking, pricing, payment and check-in flows at baseline `81e101d`. The live mobile flow reserves the selected quote through the existing booking engine. The Payments screen follows SlotSwap web with a venue photograph, hold timer, savings, method picker, bill and sticky Pay button. Test payments use canned choices and run through the existing simulator. The receipt uses the frozen amount, server-issued check-in QR and reopens from Bookings on the same device.
+
+| Check | Actual result |
+| --- | --- |
+| Web production build and static checks | Next.js production build, ESLint, TypeScript and changed-file Prettier checks passed. |
+| Backend regression | All 42 Vitest tests passed across 8 files, including the simulation-only provider guard. |
+| Browser and API regression | All 47 Playwright tests passed. The new cases covered the frozen quote, stable reservation retry, conflicting quote, customer scope, duplicate settlement, one-time check-in, pending completion, delayed settlement, failed payment, cancellation and hold expiry. Existing browser and contention tests also passed. |
+| Flutter formatting, analyzer and tests | All 50 Dart files passed the formatting check. The analyzer reported no issues. All 35 tests passed, including payment selection and consent at 320×568 and 390×844, invalid checkout payloads and coalesced reservation completion. |
+| Android 15 emulator | The live journey passed with a ₹1,500 slot. It created a reservation, submitted a simulated card payment, revealed the QR and reopened the booking. Reviewed four native captures. [Android captures](docs/mobile/m6/android-payments.jpg) |
+| iPhone 17 Pro simulator, iOS 26.5 | The same live journey passed with a ₹780 slot. The savings strip and bill showed the ₹420 discount from the frozen ₹1,200 original price. Reviewed four native captures. [iPhone captures](docs/mobile/m6/ios-payments.jpg) |
+
+The first simulator runs exposed a reservation cleanup callback that left the app waiting after PostgreSQL had created a hold. A compact layout check also found a clipped wordmark at larger system text sizes. The fixes passed the Flutter suite and both simulator reruns. Verification used isolated loopback PostgreSQL, Redis and the local test gateway. [Screenshot gallery](docs/mobile/m6/README.md)

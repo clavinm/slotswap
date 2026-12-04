@@ -46,6 +46,36 @@ const start = (
   id: string,
   scenario: "success" | "failure" | "pending" | "duplicate" | "delayed",
 ) => beginCheckout(customer, id, "Test UPI", scenario);
+test("simulation-only checkout rejects hosted configurations and existing hosted orders", async () => {
+  const booking = await hold();
+  vi.stubEnv("PAYMENT_GATEWAY", JUSPAY);
+  try {
+    await expect(
+      beginCheckout(customer, booking.id, "Test UPI", "success", true),
+    ).rejects.toMatchObject({ code: "SIMULATION_UNAVAILABLE" });
+    expect((await getBooking(customer, booking.id)).status).toBe("RESERVED");
+    expect(await db.payment.count({ where: { bookingId: booking.id } })).toBe(
+      0,
+    );
+  } finally {
+    vi.unstubAllEnvs();
+  }
+  await db.payment.create({
+    data: {
+      bookingId: booking.id,
+      amountPaise: booking.pricePaise,
+      provider: JUSPAY,
+      reference: randomUUID().replaceAll("-", "").slice(0, 20),
+      status: "PENDING",
+    },
+  });
+  await expect(
+    beginCheckout(customer, booking.id, "Test UPI", "success", true),
+  ).rejects.toMatchObject({ code: "SIMULATION_UNAVAILABLE" });
+  await expect(
+    refreshCheckout(customer, booking.id, false, true),
+  ).rejects.toMatchObject({ code: "SIMULATION_UNAVAILABLE" });
+});
 test("duplicate callbacks preserve offer snapshot, one commission and one single-use, tenant-scoped QR", async () => {
   const slot = await f.slot();
   const deal = await db.deal.create({

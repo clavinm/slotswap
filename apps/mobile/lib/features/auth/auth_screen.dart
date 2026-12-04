@@ -8,8 +8,12 @@ import '../../shared/design.dart';
 import 'auth_session.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
-  const AuthScreen({super.key, this.registration = false});
-  final bool registration;
+  const AuthScreen({
+    super.key,
+    this.registration = false,
+    this.returnToCaller = false,
+  });
+  final bool registration, returnToCaller;
 
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -24,7 +28,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool busy = false;
   String? message;
 
-  bool get registration => widget.registration;
+  late bool registration = widget.registration;
+
+  void _exit(String destination) {
+    if (widget.returnToCaller && context.canPop()) {
+      context.pop();
+    } else {
+      context.go(destination);
+    }
+  }
 
   @override
   void dispose() {
@@ -52,7 +64,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       if (!mounted) return;
       TextInput.finishAutofillContext(shouldSave: false);
       password.clear();
-      context.go('/account');
+      _exit('/account');
     } on ApiFailure catch (error) {
       if (!mounted) return;
       if (error.kind == ApiFailureKind.signIn &&
@@ -89,7 +101,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Back to account',
-          onPressed: busy ? null : () => context.go('/account'),
+          onPressed: busy ? null : () => _exit('/account'),
           icon: const Icon(Icons.arrow_back),
         ),
       ),
@@ -216,6 +228,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           ? null
                           : () {
                               password.clear();
+                              if (widget.returnToCaller) {
+                                setState(() {
+                                  registration = !registration;
+                                  message = null;
+                                  visible = false;
+                                });
+                                return;
+                              }
                               context.pushReplacement(
                                 registration
                                     ? '/account/sign-in'
@@ -229,7 +249,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       ),
                     ),
                     TextButton(
-                      onPressed: busy ? null : () => context.go('/home'),
+                      onPressed: busy ? null : () => _exit('/home'),
                       child: const Text('Continue as guest'),
                     ),
                   ],

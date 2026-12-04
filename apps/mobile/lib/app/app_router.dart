@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/auth_screen.dart';
 import '../features/checkout/checkout.dart';
+import '../features/checkout/live_checkout_screen.dart';
 import '../features/discovery/market_widgets.dart';
 import '../features/location/location_picker.dart';
 import '../features/onboarding/onboarding.dart';
@@ -229,6 +230,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       _materialRoute(
+        path: '/booking-sign-in',
+        builder: (_, _) => const AuthScreen(returnToCaller: true),
+      ),
+      _materialRoute(
+        path: '/reservation/:id',
+        builder: (_, state) => _checkout(state),
+        routes: [
+          _materialRoute(
+            path: 'details',
+            builder: (_, state) => _checkout(state, details: true),
+          ),
+        ],
+      ),
+      _materialRoute(
         path: '/checkout',
         builder: (context, state) {
           final booking = state.extra;
@@ -323,4 +338,14 @@ void _back(BuildContext context, String fallback) {
   } else {
     context.go(fallback);
   }
+}
+
+Widget _checkout(GoRouterState state, {bool details = false}) {
+  final id = state.pathParameters['id'];
+  return id != null && venueIdPattern.hasMatch(id)
+      ? LiveCheckoutScreen(id, details: details)
+      : const _RouteUnavailable(
+          recovery: '/bookings',
+          action: 'Back to bookings',
+        );
 }

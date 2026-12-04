@@ -108,7 +108,7 @@ void main() {
     await tap(find.text('1:00 PM'));
     expect(find.text('Selected'), findsOneWidget);
     expect(
-      find.widgetWithText(FilledButton, 'Continue on web'),
+      find.widgetWithText(FilledButton, 'Reserve and pay'),
       findsOneWidget,
     );
     await capture('05-selection');

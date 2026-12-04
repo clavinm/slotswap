@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slotswap_mobile/core/config/api_config.dart';
 import 'package:slotswap_mobile/core/networking/api_client.dart';
-import 'package:slotswap_mobile/features/discovery/market_widgets.dart';
 import 'package:slotswap_mobile/features/venue/live_slot_screen.dart';
 import 'package:slotswap_mobile/features/venue/live_venue_data.dart';
 import 'package:slotswap_mobile/features/venue/venue_live_updates.dart';
@@ -130,95 +129,82 @@ void main() {
     },
   );
 
-  testWidgets(
-    'live refresh clears held selections and handoff rechecks the exact quote',
-    (tester) async {
-      final endpoint = Uri.parse('https://slotswap.example.test');
-      final adapter = _InventoryAdapter();
-      final client = ApiClient(
-        endpoint,
-        cookies: CookieJar(),
-        onSessionExpired: () {},
-        adapter: adapter,
-      );
-      final events = StreamController<void>();
-      Uri? destination;
-      addTearDown(client.close);
-      addTearDown(events.close);
-      final venue = _venue();
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiClientProvider.overrideWithValue(client),
-            apiConfigProvider.overrideWithValue(
-              ApiConfig.fromValue(endpoint.toString()),
-            ),
-            venueLiveUpdatesProvider.overrideWithValue(() => events.stream),
-            marketLinkLauncherProvider.overrideWithValue((uri) async {
-              destination = uri;
-              return true;
-            }),
-          ],
-          child: MaterialApp(
-            theme: slotTheme(Brightness.light),
-            home: LiveSlotScreen(
-              venue: venue,
-              date: venue.preferredDate!,
-              preferredSlot: _slot,
-              onBack: () {},
-            ),
+  testWidgets('live refresh clears held selections and changed quotes', (
+    tester,
+  ) async {
+    final endpoint = Uri.parse('https://slotswap.example.test');
+    final adapter = _InventoryAdapter();
+    final client = ApiClient(
+      endpoint,
+      cookies: CookieJar(),
+      onSessionExpired: () {},
+      adapter: adapter,
+    );
+    final events = StreamController<void>();
+    addTearDown(client.close);
+    addTearDown(events.close);
+    final venue = _venue();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(client),
+          apiConfigProvider.overrideWithValue(
+            ApiConfig.fromValue(endpoint.toString()),
+          ),
+          venueLiveUpdatesProvider.overrideWithValue(() => events.stream),
+        ],
+        child: MaterialApp(
+          theme: slotTheme(Brightness.light),
+          home: LiveSlotScreen(
+            venue: venue,
+            date: venue.preferredDate!,
+            preferredSlot: _slot,
+            onBack: () {},
           ),
         ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Selected'), findsOneWidget);
-      final action = find.widgetWithText(FilledButton, 'Continue on web');
-      expect(tester.widget<FilledButton>(action).onPressed, isNotNull);
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Selected'), findsOneWidget);
+    final action = find.widgetWithText(FilledButton, 'Reserve and pay');
+    expect(tester.widget<FilledButton>(action).onPressed, isNotNull);
 
-      adapter.status = 'HELD';
-      events.add(null);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('That time is unavailable. Choose another opening.'),
-        findsOneWidget,
-      );
-      expect(find.text('Held'), findsOneWidget);
-      expect(tester.widget<FilledButton>(action).onPressed, isNull);
+    adapter.status = 'HELD';
+    events.add(null);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('That time is unavailable. Choose another opening.'),
+      findsOneWidget,
+    );
+    expect(find.text('Held'), findsOneWidget);
+    expect(tester.widget<FilledButton>(action).onPressed, isNull);
 
-      adapter.status = 'AVAILABLE';
-      events.add(null);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('9:00 AM'));
-      await tester.pumpAndSettle();
-      adapter.price = 82000;
-      await tester.tap(action);
-      await tester.pumpAndSettle();
-      expect(destination, isNull);
-      expect(
-        find.text(
-          'The price changed. Select the time again to accept the new price.',
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('9:00 AM'));
-      await tester.pumpAndSettle();
-      await tester.tap(action);
-      await tester.pumpAndSettle();
-      expect(destination?.queryParameters, {'branch': _branch, 'slot': _slot});
-      expect(destination?.fragment, 'reservation');
-      expect(adapter.filters.last['slot'], _slot);
-
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Mon 7'));
-      await tester.pumpAndSettle();
-      expect(find.text('No times on this date'), findsOneWidget);
-      expect(tester.widget<FilledButton>(action).onPressed, isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-      expect(events.hasListener, isFalse);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    adapter.status = 'AVAILABLE';
+    events.add(null);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('9:00 AM'));
+    await tester.pumpAndSettle();
+    adapter.price = 82000;
+    events.add(null);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'The price changed. Select the time again to accept the new price.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Mon 7'));
+    await tester.pumpAndSettle();
+    expect(find.text('No times on this date'), findsOneWidget);
+    expect(tester.widget<FilledButton>(action).onPressed, isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(events.hasListener, isFalse);
+    expect(tester.takeException(), isNull);
+  });
 }

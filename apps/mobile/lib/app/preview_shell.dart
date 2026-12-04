@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/config/api_config.dart';
 import '../features/auth/account_session_panel.dart';
+import '../features/auth/auth_session.dart';
+import '../features/checkout/live_checkout_data.dart';
 import '../features/discovery/discovery.dart';
 import '../features/discovery/market_explore.dart';
 import '../features/discovery/market_home.dart';
@@ -193,12 +195,23 @@ class BookingsBranch extends ConsumerWidget {
     final receipt = ref.watch(latestReceiptProvider);
     final live = ref.watch(liveMarketProvider);
     final origin = ref.watch(apiConfigProvider).origin;
+    final customer = ref.watch(authSessionProvider).value;
+    final latest = live && customer != null
+        ? ref.watch(latestCheckoutProvider(customer.id)).value
+        : null;
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           _BranchHeading('Bookings', preview: !live),
           const SizedBox(height: 16),
+          if (latest != null) ...[
+            PrimaryAction(
+              'Open latest booking',
+              onPressed: () => context.push('/reservation/$latest/details'),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (receipt == null) ...[
             Text(
               live
