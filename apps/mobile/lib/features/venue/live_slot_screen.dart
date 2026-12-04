@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -9,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/networking/api_failure.dart';
 import '../../shared/design.dart';
+import '../../shared/motion.dart';
 import '../auth/auth_session.dart';
 import '../checkout/live_checkout_data.dart';
 import '../customer/customer_data.dart';
@@ -500,7 +500,11 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
                   child: Text(notice, style: type(13, color: colors.primary)),
                 ),
               ),
-            if (_loading && _slots.isEmpty) const MarketLoading(),
+            if (_loading && _slots.isEmpty)
+              const MarketLoading(
+                layout: LoadingLayout.slots,
+                label: 'Loading appointment times',
+              ),
             if (_loading && _slots.isNotEmpty)
               const LinearProgressIndicator(semanticsLabel: 'Refreshing times'),
             if (_error case final error?)
@@ -540,6 +544,7 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
                       children: [
                         for (final slot in group)
                           SizedBox(
+                            key: ValueKey(slot.id),
                             width: width,
                             child: _SlotTile(
                               slot: slot,
@@ -551,11 +556,8 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
                                       _error != null
                                   ? null
                                   : () {
-                                      if (!MediaQuery.disableAnimationsOf(
-                                        context,
-                                      )) {
-                                        HapticFeedback.selectionClick();
-                                      }
+                                      if (selected?.id == slot.id) return;
+                                      selectionFeedback(context);
                                       setState(() {
                                         _selection = slot;
                                         _notice = null;
@@ -600,6 +602,7 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
     final selected = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      sheetAnimationStyle: sheetMotion(context),
       useSafeArea: true,
       builder: (context) => SafeArea(
         top: false,
@@ -755,9 +758,7 @@ class _SlotTile extends StatelessWidget {
       selected: selected,
       enabled: onSelect != null,
       child: AnimatedContainer(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 150),
+        duration: motionDuration(context, responseMotion),
         decoration: BoxDecoration(
           color: selected ? colors.primaryContainer : colors.surface,
           border: Border.all(
@@ -788,9 +789,12 @@ class _SlotTile extends StatelessWidget {
                       spacing: 5,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(
-                          marketMoney(quote.price),
-                          style: type(15, weight: 800),
+                        MotionValue(
+                          child: Text(
+                            marketMoney(quote.price),
+                            key: ValueKey(quote.price),
+                            style: type(15, weight: 800),
+                          ),
                         ),
                         if (quote.price < quote.original)
                           Text(

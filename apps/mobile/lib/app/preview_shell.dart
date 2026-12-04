@@ -15,6 +15,7 @@ import '../features/location/location_picker.dart';
 import '../preview/fixtures.dart';
 import '../preview/preview_state.dart';
 import '../shared/design.dart';
+import '../shared/motion.dart';
 import 'app_router.dart';
 
 class PreviewShell extends StatelessWidget {
@@ -24,7 +25,6 @@ class PreviewShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
-    final reduced = MediaQuery.disableAnimationsOf(context);
     final tab = navigation.currentIndex;
     return PopScope(
       canPop: tab == 0,
@@ -76,9 +76,11 @@ class PreviewShell extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               AnimatedContainer(
-                                duration: reduced
-                                    ? Duration.zero
-                                    : const Duration(milliseconds: 150),
+                                duration: motionDuration(
+                                  context,
+                                  responseMotion,
+                                ),
+                                curve: motionCurve,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 11,
                                   vertical: 4,
@@ -89,12 +91,16 @@ class PreviewShell extends StatelessWidget {
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: Icon(
-                                  i == tab ? item.$3 : item.$2,
-                                  size: 21,
-                                  color: i == tab
-                                      ? c.primary
-                                      : c.onSurfaceVariant,
+                                child: MotionValue(
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    i == tab ? item.$3 : item.$2,
+                                    key: ValueKey(i == tab),
+                                    size: 21,
+                                    color: i == tab
+                                        ? c.primary
+                                        : c.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 2),

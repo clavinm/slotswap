@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/config/api_config.dart';
 import '../../core/networking/api_failure.dart';
 import '../../shared/design.dart';
+import '../../shared/motion.dart';
 import '../discovery/market_widgets.dart';
 import '../customer/favourite_button.dart';
 import '../discovery/marketplace.dart';
@@ -44,12 +45,15 @@ class LiveVenueScreen extends ConsumerWidget {
                 leading: BackButton(onPressed: onBack),
                 expandedHeight: 238,
                 flexibleSpace: FlexibleSpaceBar(
-                  background: Hero(
-                    tag: seed.heroTag,
-                    child: MarketImage(
-                      seed.offer.category,
-                      uri: seed.offer.image,
-                      identity: seed.offer.businessId,
+                  background: HeroMode(
+                    enabled: !MediaQuery.disableAnimationsOf(context),
+                    child: Hero(
+                      tag: seed.heroTag,
+                      child: MarketImage(
+                        seed.offer.category,
+                        uri: seed.offer.image,
+                        identity: seed.offer.businessId,
+                      ),
                     ),
                   ),
                 ),
@@ -429,7 +433,9 @@ class _VenueGalleryState extends State<_VenueGallery> {
                     uri: images.elementAtOrNull(index),
                     identity: venue.id,
                   );
-            return index == 0 && entry != null
+            return index == 0 &&
+                    entry != null &&
+                    !MediaQuery.disableAnimationsOf(context)
                 ? Hero(tag: entry.heroTag, child: image)
                 : image;
           },
@@ -554,38 +560,47 @@ class VenueDock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(title, style: type(18, weight: 800)),
+        MotionValue(
+          child: Text(
+            title,
+            key: ValueKey(title),
+            style: type(18, weight: 800),
+          ),
+        ),
         Text(subtitle, style: type(12, color: colors.onSurfaceVariant)),
       ],
     );
     final button = PrimaryAction(action, onPressed: onPressed);
-    return Material(
-      color: colors.surface,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: colors.outlineVariant)),
-        ),
-        child: SafeArea(
-          top: false,
-          minimum: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 320 ||
-                  MediaQuery.textScalerOf(context).scale(14) > 18) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [summary, const SizedBox(height: 9), button],
+    return MotionEntrance(
+      duration: responseMotion,
+      child: Material(
+        color: colors.surface,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: colors.outlineVariant)),
+          ),
+          child: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 320 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 18) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [summary, const SizedBox(height: 9), button],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: summary),
+                    const SizedBox(width: 10),
+                    button,
+                  ],
                 );
-              }
-              return Row(
-                children: [
-                  Expanded(child: summary),
-                  const SizedBox(width: 10),
-                  button,
-                ],
-              );
-            },
+              },
+            ),
           ),
         ),
       ),

@@ -1,5 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+
+import 'motion.dart';
 
 const orange = Color(0xfffc601d);
 const court = Color(0xff122d25);
@@ -22,6 +26,12 @@ ThemeData slotTheme(Brightness brightness) {
   return ThemeData(
     colorScheme: color,
     useMaterial3: true,
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final entry in const PageTransitionsTheme().builders.entries)
+          entry.key: AccessiblePageTransition(entry.value),
+      },
+    ),
     fontFamily: 'Manrope',
     scaffoldBackgroundColor: dark ? const Color(0xff171c18) : paper,
     dividerColor: color.outlineVariant,
@@ -55,6 +65,24 @@ final _rupees = NumberFormat.decimalPattern('en_IN');
 String money(int rupees) =>
     "${rupees < 0 ? '-' : ''}₹${_rupees.format(rupees.abs())}";
 
+int photoDecodeWidth(
+  BoxConstraints size,
+  double density, {
+  bool bundled = false,
+}) {
+  final width = size.hasBoundedWidth ? size.maxWidth : 0;
+  final height = size.hasBoundedHeight ? size.maxHeight : 0;
+  final pixels = math.max(width, height * 4 / 3) * density;
+  // Nearby layout sizes share a cache key across cards, sheets and thumbnails.
+  final widths = bundled
+      ? (width >= 600 ? const [320, 640, 848, 1250] : const [320, 640, 848])
+      : const [256, 512, 768, 1024, 1536];
+  return widths.firstWhere(
+    (width) => width >= pixels,
+    orElse: () => widths.last,
+  );
+}
+
 class Photo extends StatelessWidget {
   const Photo(
     this.name, {
@@ -67,16 +95,26 @@ class Photo extends StatelessWidget {
   final BoxFit fit;
 
   @override
-  Widget build(BuildContext context) => Image.asset(
-    'assets/images/$name.webp',
-    fit: fit,
-    alignment: alignment,
-    width: double.infinity,
-    height: double.infinity,
-    excludeFromSemantics: true,
-    errorBuilder: (context, error, stackTrace) => const ColoredBox(
-      color: court,
-      child: Icon(Icons.sports_tennis_rounded, color: cream),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, size) => Image(
+      image: ResizeImage(
+        AssetImage('assets/images/$name.webp'),
+        width: photoDecodeWidth(
+          size,
+          MediaQuery.devicePixelRatioOf(context),
+          bundled: true,
+        ),
+        policy: ResizeImagePolicy.fit,
+      ),
+      fit: fit,
+      alignment: alignment,
+      width: double.infinity,
+      height: double.infinity,
+      excludeFromSemantics: true,
+      errorBuilder: (context, error, stackTrace) => const ColoredBox(
+        color: court,
+        child: Icon(Icons.sports_tennis_rounded, color: cream),
+      ),
     ),
   );
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../preview/fixtures.dart';
 import '../../shared/design.dart';
+import '../../shared/motion.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -422,6 +423,7 @@ class _ExploreState extends State<ExploreScreen> {
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
+      sheetAnimationStyle: sheetMotion(context),
       builder: (context) => StatefulBuilder(
         builder: (context, update) => SafeArea(
           top: false,

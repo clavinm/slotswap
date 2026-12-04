@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../preview/fixtures.dart';
 import '../../shared/design.dart';
+import '../../shared/motion.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen(this.booking, {super.key, required this.onPaid});
@@ -225,7 +226,6 @@ class ConfirmationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = receipt.booking;
-    final staticMotion = MediaQuery.disableAnimationsOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -279,28 +279,10 @@ class ConfirmationScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  Align(
-                    child: TweenAnimationBuilder<double>(
-                      duration: staticMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 300),
-                      curve: Curves.easeOutBack,
-                      tween: Tween(begin: .78, end: 1),
-                      builder: (context, scale, child) =>
-                          Transform.scale(scale: scale, child: child),
-                      child: Container(
-                        width: 54,
-                        height: 54,
-                        decoration: const BoxDecoration(
-                          color: orange,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.check_rounded,
-                          size: 29,
-                          color: ink,
-                        ),
-                      ),
+                  const Align(
+                    child: ConfirmationMark(
+                      background: orange,
+                      foreground: ink,
                     ),
                   ),
                   const SizedBox(height: 11),

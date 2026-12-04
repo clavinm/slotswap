@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/networking/api_failure.dart';
 import '../../shared/design.dart';
+import '../../shared/motion.dart';
 import 'marketplace.dart';
 import '../customer/favourite_button.dart';
 
@@ -38,16 +39,21 @@ class MarketImage extends StatelessWidget {
         : Photo(asset);
     final source = uri;
     if (source == null) return fallback;
-    return Image.network(
-      source.toString(),
-      width: double.infinity,
-      height: double.infinity,
-      cacheWidth: (480 * MediaQuery.devicePixelRatioOf(context)).round(),
-      fit: BoxFit.cover,
-      excludeFromSemantics: true,
-      frameBuilder: (_, child, frame, synchronous) =>
-          frame != null || synchronous ? child : fallback,
-      errorBuilder: (_, _, _) => fallback,
+    return LayoutBuilder(
+      builder: (context, size) => Image(
+        image: ResizeImage(
+          NetworkImage(source.toString()),
+          width: photoDecodeWidth(size, MediaQuery.devicePixelRatioOf(context)),
+          policy: ResizeImagePolicy.fit,
+        ),
+        width: double.infinity,
+        height: double.infinity,
+        fit: BoxFit.cover,
+        excludeFromSemantics: true,
+        frameBuilder: (_, child, frame, synchronous) =>
+            frame != null || synchronous ? child : fallback,
+        errorBuilder: (_, _, _) => fallback,
+      ),
     );
   }
 }
@@ -98,12 +104,15 @@ class _MarketOfferCardState extends ConsumerState<MarketOfferCard> {
     final artwork = Stack(
       fit: StackFit.expand,
       children: [
-        Hero(
-          tag: _heroTag,
-          child: MarketImage(
-            offer.category,
-            uri: offer.image,
-            identity: offer.businessId,
+        HeroMode(
+          enabled: !MediaQuery.disableAnimationsOf(context),
+          child: Hero(
+            tag: _heroTag,
+            child: MarketImage(
+              offer.category,
+              uri: offer.image,
+              identity: offer.businessId,
+            ),
           ),
         ),
         if (!compact && offer.discount > 0)
@@ -234,7 +243,13 @@ class MarketPrice extends StatelessWidget {
     spacing: 7,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      Text(marketMoney(offer.price), style: type(17, weight: 800)),
+      MotionValue(
+        child: Text(
+          marketMoney(offer.price),
+          key: ValueKey(offer.price),
+          style: type(17, weight: 800),
+        ),
+      ),
       if (offer.savings > 0)
         Text(
           marketMoney(offer.original),
@@ -306,30 +321,94 @@ class MarketStatus extends StatelessWidget {
 String marketError(Object? error) =>
     error is ApiFailure ? error.message : 'Check the connection and try again.';
 
+enum LoadingLayout { listings, grid, slots, rows }
+
 class MarketLoading extends StatelessWidget {
-  const MarketLoading({super.key});
+  const MarketLoading({
+    super.key,
+    this.layout = LoadingLayout.rows,
+    this.label = 'Loading',
+  });
+  final LoadingLayout layout;
+  final String label;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Loading openings',
-    liveRegion: true,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 22),
-      child: Column(
-        children: [
-          const LinearProgressIndicator(),
-          const SizedBox(height: 14),
-          for (var i = 0; i < 2; i++)
-            Container(
-              height: 90,
-              margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-        ],
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    final grid = layout == LoadingLayout.grid || layout == LoadingLayout.slots;
+    final picture =
+        layout == LoadingLayout.listings || layout == LoadingLayout.grid;
+    return Semantics(
+      label: label,
+      liveRegion: true,
+      child: MotionEntrance(
+        duration: responseMotion,
+        travel: 0,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Wrap(
+            spacing: 9,
+            runSpacing: 9,
+            children: [
+              for (var index = 0; index < (grid ? 4 : 2); index++)
+                FractionallySizedBox(
+                  widthFactor: grid ? .46 : 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (picture) ...[
+                            _Placeholder(color, height: grid ? 104 : 156),
+                            const SizedBox(height: 9),
+                          ],
+                          FractionallySizedBox(
+                            widthFactor: .68,
+                            child: _Placeholder(color, height: 13),
+                          ),
+                          const SizedBox(height: 8),
+                          FractionallySizedBox(
+                            widthFactor: .43,
+                            child: _Placeholder(color, height: 9),
+                          ),
+                          const SizedBox(height: 9),
+                          FractionallySizedBox(
+                            widthFactor: .33,
+                            child: _Placeholder(color, height: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _Placeholder extends StatelessWidget {
+  const _Placeholder(this.color, {required this.height});
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: height,
+    width: double.infinity,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(6),
     ),
   );
 }

@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/config/api_config.dart';
 import '../../core/networking/api_failure.dart';
 import '../../shared/design.dart';
+import '../../shared/motion.dart';
 import '../auth/auth_session.dart';
 import '../discovery/market_widgets.dart';
 import '../discovery/marketplace.dart';
@@ -30,6 +31,7 @@ class LiveCheckoutScreen extends ConsumerStatefulWidget {
 class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
   late final AppLifecycleListener _lifecycle;
   final Stopwatch _age = Stopwatch();
+  final _holdSeconds = ValueNotifier<int>(0);
   final String _cancelKey = const Uuid().v4();
   Timer? _tick;
   CancelToken? _read;
@@ -74,9 +76,10 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
     _tick?.cancel();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       final booking = _booking;
-      if (booking == null || _busy || _read != null) return;
+      if (booking == null) return;
+      if (booking.held) _syncHold();
+      if (_busy || _read != null) return;
       final due = booking.payment?.dueAt;
-      if (booking.held) setState(() {});
       if (booking.held &&
           _remaining <= Duration.zero &&
           (_age.elapsed - _lastPoll).inSeconds >= 3) {
@@ -123,6 +126,7 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
           ..reset()
           ..start();
       });
+      _syncHold();
     } catch (error) {
       if (!mounted || _read != cancel || cancel.isCancelled) return;
       setState(() {
@@ -211,11 +215,9 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
     }
   }
 
-  String get _holdLabel {
-    final seconds = _remaining.isNegative
-        ? 0
-        : (_remaining.inMilliseconds / 1000).ceil();
-    return 'Hold ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+  void _syncHold() {
+    final milliseconds = _remaining.inMilliseconds;
+    _holdSeconds.value = milliseconds <= 0 ? 0 : (milliseconds + 999) ~/ 1000;
   }
 
   @override
@@ -223,6 +225,7 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
     _tick?.cancel();
     _read?.cancel();
     _lifecycle.dispose();
+    _holdSeconds.dispose();
     super.dispose();
   }
 
@@ -252,9 +255,9 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
         booking.simulation) {
       return NativePaymentScreen(
         booking: booking,
-        holdLabel: _holdLabel,
+        holdSeconds: _holdSeconds,
         busy: _busy,
-        canPay: _remaining > Duration.zero && !_unverified,
+        canPay: !_unverified,
         onCheck: _unverified && !_busy ? _refresh : null,
         error: error,
         onPay: (method, outcome) =>
@@ -267,10 +270,9 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
       return Scaffold(
         appBar: AppBar(title: const Text('Checkout')),
         body: error == null
-            ? const Center(
-                child: CircularProgressIndicator(
-                  semanticsLabel: 'Loading checkout',
-                ),
+            ? const Padding(
+                padding: EdgeInsets.all(16),
+                child: MarketLoading(label: 'Loading checkout'),
               )
             : Center(
                 child: MarketStatus(
@@ -311,7 +313,8 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
         children: [
           CheckoutOrder(booking),
           const SizedBox(height: 16),
-          if (booking.held) Text(_holdLabel, style: type(16, weight: 800)),
+          if (booking.held)
+            CheckoutHoldLabel(_holdSeconds, style: type(16, weight: 800)),
           if (pending) ...[
             Text(
               delayed
@@ -336,8 +339,7 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
                 child: const Text('Complete simulated payment'),
               ),
           ],
-          if (_busy)
-            const LinearProgressIndicator(semanticsLabel: 'Updating checkout'),
+          if (_busy) const MotionProgress('Updating checkout'),
           if (error != null) Text(error),
           if (booking.failed) const Text('Your reservation was released.'),
           if (booking.held && !booking.simulation && origin != null)
@@ -386,23 +388,10 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(18, 6, 18, 20),
           children: [
-            Center(
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: .75, end: 1),
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 250),
-                builder: (_, scale, child) =>
-                    Transform.scale(scale: scale, child: child),
-                child: const CircleAvatar(
-                  radius: 26,
-                  backgroundColor: Color(0xffdff3e6),
-                  child: Icon(
-                    Icons.check_rounded,
-                    color: Color(0xff176b4a),
-                    size: 28,
-                  ),
-                ),
+            const Center(
+              child: ConfirmationMark(
+                background: Color(0xffdff3e6),
+                foreground: Color(0xff176b4a),
               ),
             ),
             const SizedBox(height: 9),

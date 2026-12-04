@@ -119,12 +119,14 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
         addTearDown(tester.view.resetPhysicalSize);
         (String, TestOutcome)? submitted;
+        final hold = ValueNotifier(299);
+        addTearDown(hold.dispose);
         await tester.pumpWidget(
           MaterialApp(
             theme: slotTheme(Brightness.light),
             home: NativePaymentScreen(
               booking: LiveCheckout.decode(_checkout()),
-              holdLabel: 'Hold 4:59',
+              holdSeconds: hold,
               busy: false,
               canPay: true,
               onCancel: () {},
@@ -152,9 +154,52 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(pay);
         expect(submitted, ('Test UPI · PhonePe', TestOutcome.success));
+        hold.value = 0;
+        await tester.pump();
+        expect(tester.widget<FilledButton>(pay).onPressed, isNull);
+        await tester.drag(find.byType(ListView), const Offset(0, 450));
+        await tester.pumpAndSettle();
+        expect(find.text('Hold 0:00'), findsOneWidget);
         expect(find.byType(TextField), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
   }
+
+  testWidgets('switching payment methods settles with reduced motion', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(402, 874);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final hold = ValueNotifier(299);
+    addTearDown(hold.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: slotTheme(Brightness.light),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: NativePaymentScreen(
+          booking: LiveCheckout.decode(_checkout()),
+          holdSeconds: hold,
+          busy: false,
+          canPay: true,
+          onCancel: () {},
+          onPay: (_, _) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final cards = find.text('Cards');
+    if (cards.hitTestable().evaluate().isEmpty) {
+      await tester.scrollUntilVisible(cards, 110);
+    }
+    await tester.tap(cards.hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('Demo debit card •••• 4242'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/config/api_config.dart';
 import '../../preview/preview_state.dart';
 import '../../shared/design.dart';
+import '../../shared/motion.dart';
 import '../auth/account_session_panel.dart';
 import '../auth/auth_repository.dart';
 import '../auth/auth_session.dart';
@@ -198,6 +199,7 @@ class CustomerAccountScreen extends ConsumerWidget {
     final choice = await showModalBottomSheet<ThemeMode>(
       context: context,
       showDragHandle: true,
+      sheetAnimationStyle: sheetMotion(context),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

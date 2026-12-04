@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../preview/preview_state.dart';
 import '../../shared/design.dart';
+import '../../shared/motion.dart';
 import '../discovery/market_widgets.dart';
 import '../discovery/marketplace.dart';
 import 'customer_data.dart';
@@ -50,6 +51,7 @@ class _AlertsState extends ConsumerState<_Alerts> {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
+      sheetAnimationStyle: sheetMotion(context),
       builder: (_) => _AlertForm(alert),
     );
     if (changed == true && mounted) {
@@ -425,6 +427,7 @@ class _AlertFormState extends ConsumerState<_AlertForm> {
     final list = await showModalBottomSheet<NamedChoice>(
       context: context,
       showDragHandle: true,
+      sheetAnimationStyle: sheetMotion(context),
       builder: (_) => Consumer(
         builder: (context, ref, _) {
           final options = ref.watch(marketCategoriesProvider);
@@ -467,6 +470,7 @@ class _AlertFormState extends ConsumerState<_AlertForm> {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
+      sheetAnimationStyle: sheetMotion(context),
       builder: (_) => _AlertVenuePicker(
         category: _category!.id,
         locality: _locality.text.trim(),

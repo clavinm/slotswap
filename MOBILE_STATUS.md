@@ -11,7 +11,8 @@
 | M6 — Reservations, checkout and payment simulation | COMPLETED |
 | M7 — Bookings, favourites and account | COMPLETED |
 | M8 — Real-time updates and notifications | COMPLETED |
-| M9–M11 | NOT_STARTED |
+| M9 — Animations and performance | COMPLETED |
+| M10–M11 | NOT_STARTED |
 
 ## M0 audit revalidation · 4 December 2026
 
@@ -181,3 +182,18 @@ Verified the M0–M7 records at baseline `a9277b2` and inspected the existing Ne
 | Installed app link smoke check | A cold Android launch through `slotswap://open/notifications` opened the inbox. On iPhone the OS resolved the registered scheme to SlotSwap and showed its confirmation prompt. The iPhone integration journey exercised link routing through Flutter's route information provider. |
 
 The first Android run exposed a byte-stream type mismatch. The client now converts Dio chunks to a stream type the UTF-8 decoder accepts. The initial iPhone runs reached the receipt or encountered a consumed fixture slot. The final rerun used freshly seeded inventory and exercised the Flutter platform lifecycle channel. Verification used the existing backend with isolated loopback PostgreSQL, Redis and simulated delivery. Foreground banners are opt-in and the verified notification scope is in-app. [Screenshot gallery](docs/mobile/m8/README.md)
+
+## M9 animations and performance · 4 December 2026
+
+Verified M0–M8 at baseline `26fb56f`. The Flutter app now uses shared motion settings for selection, sheets, price updates, loading, checkout and confirmation. Reduced motion keeps the same controls and displays their final states immediately. Home categories are built lazily, image decode sizes follow the viewport, and the hold timer updates only its label and pay control. The existing Next.js API and worker continue to own bookings and payment results.
+
+| Check | Actual result |
+| --- | --- |
+| Android 15 profile comparison | Three preview booking passes per build. Baseline sampled 809 frames and M9 sampled 812. The 95th-percentile raster time fell from 18.27 ms to 17.33 ms. Frames over the 16.67 ms raster budget fell from 311 to 144. The decoded cache rose from 11.88 MiB to 13.40 MiB, and the longest total frame span increased from 137.91 ms to 164.25 ms. [Profile results](docs/mobile/m9/README.md) |
+| Flutter DevTools Performance | Connected to the Pixel 6 profile build and exercised Explore through payment and confirmation. DevTools flagged raster jank in the selected slow frame with 21.7 ms of raster work and 0.1 ms of UI work. [Frame analysis](docs/mobile/m9/android-devtools.jpg) |
+| iPhone 17 Pro visual review | The preview journey passed with default and reduced motion. Reviewed six rendered screens covering slot selection, checkout, and confirmation. [iPhone captures](docs/mobile/m9/ios-motion.jpg) |
+| iPhone 17 Pro and Pixel 6 native checkout | Both reduced-motion journeys passed against the isolated local backend. Verified reservation, UPI and card selection, the simulated charge, receipt, server-issued check-in QR and reopening the ticket. Reviewed four screenshots on each platform. [Checkout captures](docs/mobile/m9/README.md#simulator-captures) |
+| Flutter static checks and tests | Formatting passed across 69 Dart files. Analysis passed. All 50 Flutter tests passed, including image decode tiers, motion and haptics, the reduced-motion iOS back swipe, payment method changes and disabling Pay at hold expiry. |
+| Backend and browser regression | All 42 Vitest tests and 49 Playwright checks passed against isolated PostgreSQL and Redis with local payment simulation. The Next.js production build, ESLint and TypeScript checks passed. |
+
+The initial iPhone checkout run caught a layout exception when switching to Cards under reduced motion. The payment panel now skips its resize animation entirely in that mode. A widget regression test and both native checkout reruns passed.

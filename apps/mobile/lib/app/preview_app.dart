@@ -10,6 +10,7 @@ import '../features/discovery/marketplace.dart';
 import '../features/live/foreground_alerts.dart';
 import '../features/live/mobile_live.dart';
 import '../shared/design.dart';
+import '../shared/motion.dart';
 import 'app_router.dart';
 
 class SlotSwapPreview extends ConsumerStatefulWidget {
@@ -20,6 +21,8 @@ class SlotSwapPreview extends ConsumerStatefulWidget {
 }
 
 class _AppState extends ConsumerState<SlotSwapPreview> {
+  static final _lightTheme = slotTheme(Brightness.light);
+  static final _darkTheme = slotTheme(Brightness.dark);
   late final AppLifecycleListener _lifecycle;
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _notifications = NoticeSnapshot();
@@ -104,6 +107,13 @@ class _AppState extends ConsumerState<SlotSwapPreview> {
             },
           ),
         ),
+        snackBarAnimationStyle:
+            MediaQuery.disableAnimationsOf(_messenger.currentContext!)
+            ? AnimationStyle.noAnimation
+            : const AnimationStyle(
+                duration: responseMotion,
+                reverseDuration: responseMotion,
+              ),
       );
     });
   }
@@ -121,8 +131,8 @@ class _AppState extends ConsumerState<SlotSwapPreview> {
       title: 'SlotSwap',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: _messenger,
-      theme: slotTheme(Brightness.light),
-      darkTheme: slotTheme(Brightness.dark),
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
       themeMode: ref.watch(appearanceProvider).value ?? ThemeMode.system,
       routerConfig: ref.watch(routerProvider),
     );

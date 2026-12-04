@@ -1,10 +1,12 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:slotswap_mobile/features/auth/auth_session.dart';
 import 'package:slotswap_mobile/main.dart' as app;
 import 'package:uuid/uuid.dart';
 
@@ -13,15 +15,35 @@ void main() {
   testWidgets('live reservation, simulated payment and server-issued ticket', (
     tester,
   ) async {
+    final previousErrorHandler = FlutterError.onError;
+    final frameworkErrors = <String>[];
+    FlutterError.onError = (details) {
+      frameworkErrors.add(details.exceptionAsString());
+      previousErrorHandler?.call(details);
+    };
+    addTearDown(() => FlutterError.onError = previousErrorHandler);
     expect(const String.fromEnvironment('SLOTSWAP_API_ORIGIN'), isNotEmpty);
     final prefs = SharedPreferencesAsync();
     await prefs.setBool('slotswap.onboarding.completed.v1', true);
     await prefs.setStringList('slotswap.neighbourhoods.v1', ['Mangaluru']);
+    if (const bool.fromEnvironment('SLOTSWAP_REDUCED_MOTION')) {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+    }
     app.main();
     await tester.pumpAndSettle();
     if (Platform.isAndroid) {
       await binding.convertFlutterSurfaceToImage();
       await tester.pumpAndSettle();
+    }
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    );
+    if (await scope.read(authSessionProvider.future) != null) {
+      await scope.read(authSessionProvider.notifier).logout();
     }
 
     Future<void> tap(Finder finder) async {
@@ -45,7 +67,11 @@ void main() {
 
     Future<void> capture(String name) async {
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: frameworkErrors.join('\n'),
+      );
       await binding.takeScreenshot(name);
     }
 

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/networking/api_failure.dart';
 import 'customer_data.dart';
+import '../../shared/motion.dart';
 
 final _favouriteBatch = Provider<_FavouriteBatch>((ref) {
   final customer = ref.watch(customerIdProvider);
@@ -108,12 +109,12 @@ class FavouriteButton extends ConsumerWidget {
         (current.isReloading ? null : current.value) ??
         knownSaved ??
         false;
-    final reduced = MediaQuery.disableAnimationsOf(context);
     return IconButton(
       tooltip: saved ? 'Remove saved venue' : 'Save venue',
       style: style,
       icon: AnimatedSwitcher(
-        duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
+        duration: motionDuration(context, responseMotion),
+        switchInCurve: motionCurve,
         transitionBuilder: (child, animation) =>
             ScaleTransition(scale: animation, child: child),
         child: Icon(
@@ -139,6 +140,7 @@ class FavouriteButton extends ConsumerWidget {
                     ref.read(customerIdProvider) != customer) {
                   return;
                 }
+                selectionFeedback(context);
                 await ref
                     .read(_favouriteChanges.notifier)
                     .change(id, !original);

@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/design.dart';
+import '../../shared/motion.dart';
 import '../discovery/market_widgets.dart';
 import '../discovery/marketplace.dart';
 import 'live_checkout_data.dart';
@@ -51,7 +53,7 @@ class NativePaymentScreen extends StatefulWidget {
   const NativePaymentScreen({
     super.key,
     required this.booking,
-    required this.holdLabel,
+    required this.holdSeconds,
     required this.busy,
     required this.canPay,
     required this.onPay,
@@ -60,7 +62,7 @@ class NativePaymentScreen extends StatefulWidget {
     this.onCheck,
   });
   final LiveCheckout booking;
-  final String holdLabel;
+  final ValueListenable<int> holdSeconds;
   final bool busy, canPay;
   final void Function(String, TestOutcome) onPay;
   final VoidCallback? onCancel, onCheck;
@@ -119,16 +121,19 @@ class _NativePaymentState extends State<NativePaymentScreen> {
             children: [
               Expanded(child: Text('Payments', style: type(27, weight: 800))),
               Flexible(
-                child: Text(
-                  widget.holdLabel,
-                  textAlign: TextAlign.end,
+                child: CheckoutHoldLabel(
+                  widget.holdSeconds,
                   style: type(12, weight: 800, color: accent),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          CheckoutOrder(booking),
+          MotionEntrance(
+            duration: responseMotion,
+            travel: 3,
+            child: CheckoutOrder(booking),
+          ),
           if (widget.error case final error?)
             Semantics(
               liveRegion: true,
@@ -189,140 +194,151 @@ class _NativePaymentState extends State<NativePaymentScreen> {
                   side: BorderSide(color: _method == method ? accent : line),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    Semantics(
-                      selected: _method == method,
-                      button: true,
-                      child: ListTile(
-                        dense: true,
-                        minTileHeight: 49,
-                        horizontalTitleGap: 9,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
+                child: MotionResize(
+                  child: Column(
+                    children: [
+                      Semantics(
+                        selected: _method == method,
+                        button: true,
+                        child: ListTile(
+                          dense: true,
+                          minTileHeight: 49,
+                          horizontalTitleGap: 9,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                          ),
+                          leading: Icon(method.icon, color: accent, size: 23),
+                          title: Text(
+                            method.label,
+                            style: type(14, weight: 800),
+                          ),
+                          subtitle: Text(
+                            method.detail,
+                            style: type(11, color: colors.onSurfaceVariant),
+                          ),
+                          trailing: Icon(
+                            _method == method
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_off,
+                            size: 19,
+                            color: _method == method
+                                ? accent
+                                : colors.onSurfaceVariant,
+                          ),
+                          onTap: widget.busy
+                              ? null
+                              : () {
+                                  if (_method == method) return;
+                                  selectionFeedback(context);
+                                  setState(() => _method = method);
+                                },
                         ),
-                        leading: Icon(method.icon, color: accent, size: 23),
-                        title: Text(method.label, style: type(14, weight: 800)),
-                        subtitle: Text(
-                          method.detail,
-                          style: type(11, color: colors.onSurfaceVariant),
-                        ),
-                        trailing: Icon(
-                          _method == method
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_off,
-                          size: 19,
-                          color: _method == method
-                              ? accent
-                              : colors.onSurfaceVariant,
-                        ),
-                        onTap: widget.busy
-                            ? null
-                            : () => setState(() => _method = method),
                       ),
-                    ),
-                    if (_method == method && method == DemoMethod.upi)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                        child: Column(
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 5,
-                              children: [
-                                for (final (logo, name, color) in _apps)
-                                  Expanded(
-                                    child: _UpiApp(
-                                      logo: logo,
-                                      name: name,
-                                      color: color,
-                                      selected: _app == name,
-                                      accent: accent,
-                                      onTap: widget.busy
-                                          ? null
-                                          : () => setState(() => _app = name),
+                      if (_method == method && method == DemoMethod.upi)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                          child: Column(
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 5,
+                                children: [
+                                  for (final (logo, name, color) in _apps)
+                                    Expanded(
+                                      child: _UpiApp(
+                                        logo: logo,
+                                        name: name,
+                                        color: color,
+                                        selected: _app == name,
+                                        accent: accent,
+                                        onTap: widget.busy
+                                            ? null
+                                            : () => setState(() => _app = name),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Row(
+                                children: [
+                                  const Expanded(child: Divider()),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    child: Text('or', style: type(11)),
+                                  ),
+                                  const Expanded(child: Divider()),
+                                ],
+                              ),
+                              Semantics(
+                                selected: _app == 'Demo UPI ID',
+                                button: true,
+                                child: ListTile(
+                                  dense: true,
+                                  minTileHeight: 46,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    side: BorderSide(
+                                      color: _app == 'Demo UPI ID'
+                                          ? accent
+                                          : line,
                                     ),
                                   ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Row(
-                              children: [
-                                const Expanded(child: Divider()),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
+                                  tileColor: colors.surface,
+                                  leading: Icon(
+                                    Icons.bolt_rounded,
+                                    color: accent,
+                                    size: 18,
                                   ),
-                                  child: Text('or', style: type(11)),
-                                ),
-                                const Expanded(child: Divider()),
-                              ],
-                            ),
-                            Semantics(
-                              selected: _app == 'Demo UPI ID',
-                              button: true,
-                              child: ListTile(
-                                dense: true,
-                                minTileHeight: 46,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                  side: BorderSide(
-                                    color: _app == 'Demo UPI ID'
-                                        ? accent
-                                        : line,
+                                  horizontalTitleGap: 6,
+                                  title: Text(
+                                    'Use demo ID · slotswap@demo',
+                                    style: type(11),
                                   ),
+                                  trailing: Icon(
+                                    _app == 'Demo UPI ID'
+                                        ? Icons.radio_button_checked
+                                        : Icons.radio_button_off,
+                                    color: accent,
+                                    size: 17,
+                                  ),
+                                  onTap: widget.busy
+                                      ? null
+                                      : () => setState(
+                                          () => _app = 'Demo UPI ID',
+                                        ),
                                 ),
-                                tileColor: colors.surface,
-                                leading: Icon(
-                                  Icons.bolt_rounded,
-                                  color: accent,
-                                  size: 18,
-                                ),
-                                horizontalTitleGap: 6,
-                                title: Text(
-                                  'Use demo ID · slotswap@demo',
-                                  style: type(11),
-                                ),
-                                trailing: Icon(
-                                  _app == 'Demo UPI ID'
-                                      ? Icons.radio_button_checked
-                                      : Icons.radio_button_off,
-                                  color: accent,
-                                  size: 17,
-                                ),
-                                onTap: widget.busy
-                                    ? null
-                                    : () =>
-                                          setState(() => _app = 'Demo UPI ID'),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    if (_method == method && method != DemoMethod.upi)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.verified_user_outlined,
-                              size: 17,
-                              color: accent,
-                            ),
-                            const SizedBox(width: 7),
-                            Expanded(
-                              child: Text(method.instrument, style: type(12)),
-                            ),
-                          ],
+                      if (_method == method && method != DemoMethod.upi)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.verified_user_outlined,
+                                size: 17,
+                                color: accent,
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(method.instrument, style: type(12)),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           const SizedBox(height: 4),
           _PayCard(
             child: ExpansionTile(
+              expansionAnimationStyle: sheetMotion(context),
               tilePadding: const EdgeInsets.symmetric(horizontal: 12),
               leading: Icon(Icons.confirmation_number_outlined, color: accent),
               title: Text('Booking offers', style: type(14, weight: 800)),
@@ -368,6 +384,7 @@ class _NativePaymentState extends State<NativePaymentScreen> {
           const SizedBox(height: 8),
           _PayCard(
             child: ExpansionTile(
+              expansionAnimationStyle: sheetMotion(context),
               title: Text('Test outcome', style: type(14, weight: 800)),
               subtitle: Text(_outcome.label, style: type(12)),
               childrenPadding: const EdgeInsets.all(8),
@@ -448,41 +465,58 @@ class _NativePaymentState extends State<NativePaymentScreen> {
                 const SizedBox(height: 7),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xffe95e0b),
-                      foregroundColor: const Color(0xff201207),
-                      disabledBackgroundColor: dark
-                          ? const Color(0xff593520)
-                          : const Color(0xffffdcc5),
-                      disabledForegroundColor: dark
-                          ? const Color(0xffffd2ae)
-                          : const Color(0xff77340d),
-                      minimumSize: const Size(0, 48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                    ),
-                    onPressed: paymentable
-                        ? () => widget.onPay(
-                            _method == DemoMethod.upi
-                                ? 'Test UPI · $_app'
-                                : _method.value,
-                            _outcome,
-                          )
-                        : null,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          widget.busy
-                              ? 'Processing…'
-                              : 'Pay ${marketMoney(booking.total)}',
-                          style: type(17, weight: 800),
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: widget.holdSeconds,
+                    builder: (_, seconds, child) => FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xffe95e0b),
+                        foregroundColor: const Color(0xff201207),
+                        disabledBackgroundColor: dark
+                            ? const Color(0xff593520)
+                            : const Color(0xffffdcc5),
+                        disabledForegroundColor: dark
+                            ? const Color(0xffffd2ae)
+                            : const Color(0xff77340d),
+                        minimumSize: const Size(0, 48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
                         ),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.arrow_forward_rounded, size: 19),
-                      ],
+                      ),
+                      onPressed: paymentable && seconds > 0
+                          ? () => widget.onPay(
+                              _method == DemoMethod.upi
+                                  ? 'Test UPI · $_app'
+                                  : _method.value,
+                              _outcome,
+                            )
+                          : null,
+                      child: child,
+                    ),
+                    child: MotionValue(
+                      alignment: Alignment.center,
+                      child: Row(
+                        key: ValueKey(widget.busy),
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              widget.busy
+                                  ? 'Processing…'
+                                  : 'Pay ${marketMoney(booking.total)}',
+                              textAlign: TextAlign.center,
+                              style: type(17, weight: 800),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (widget.busy)
+                            const MotionProgress(
+                              'Processing test payment',
+                              compact: true,
+                            )
+                          else
+                            const Icon(Icons.arrow_forward_rounded, size: 19),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -493,6 +527,22 @@ class _NativePaymentState extends State<NativePaymentScreen> {
       ),
     );
   }
+}
+
+class CheckoutHoldLabel extends StatelessWidget {
+  const CheckoutHoldLabel(this.seconds, {super.key, required this.style});
+  final ValueListenable<int> seconds;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: seconds,
+    builder: (_, value, _) => Text(
+      'Hold ${value ~/ 60}:${(value % 60).toString().padLeft(2, '0')}',
+      textAlign: TextAlign.end,
+      style: style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+    ),
+  );
 }
 
 class _PaymentBrand extends StatelessWidget {

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/storage/setup_preferences.dart';
 import '../../preview/preview_state.dart';
 import '../../shared/design.dart';
+import '../../shared/motion.dart';
 
 class LocationIssue implements Exception {
   const LocationIssue(this.message);
@@ -95,6 +96,7 @@ class FirstLocationScreen extends ConsumerWidget {
 Future<void> showAreaPicker(BuildContext context) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,
+  sheetAnimationStyle: sheetMotion(context),
   isScrollControlled: true,
   useSafeArea: true,
   builder: (context) => Consumer(

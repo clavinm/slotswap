@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/design.dart';
+import '../../shared/motion.dart';
 import 'market_home.dart';
 import 'market_widgets.dart';
 import 'marketplace.dart';
@@ -163,6 +164,7 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
+      sheetAnimationStyle: sheetMotion(context),
       builder: (_) =>
           _MarketFilterSheet(filters: _filters, area: widget.location),
     );
@@ -274,21 +276,30 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
                 child: Row(
                   children: [
                     ChoiceChip(
+                      chipAnimationStyle: chipMotion(context),
                       label: const Text('All'),
                       selected: _category == null,
-                      onSelected: (_) => _change(() => _category = null),
+                      onSelected: (_) {
+                        if (_category == null) return;
+                        selectionFeedback(context);
+                        _change(() => _category = null);
+                      },
                     ),
                     for (final item in categories.value ?? <MarketCategory>[])
                       Padding(
                         padding: const EdgeInsets.only(left: 8),
                         child: ChoiceChip(
+                          chipAnimationStyle: chipMotion(context),
                           label: Text(item.name),
                           selected: _category == item.name,
-                          onSelected: (_) => _change(
-                            () => _category = _category == item.name
-                                ? null
-                                : item.name,
-                          ),
+                          onSelected: (_) {
+                            selectionFeedback(context);
+                            _change(
+                              () => _category = _category == item.name
+                                  ? null
+                                  : item.name,
+                            );
+                          },
                         ),
                       ),
                   ],
@@ -378,10 +389,15 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
               ),
             ),
             if (result.isLoading && page == null)
-              const SliverToBoxAdapter(
+              SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: MarketLoading(),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: MarketLoading(
+                    layout: _grid && textScale <= 1.5
+                        ? LoadingLayout.grid
+                        : LoadingLayout.listings,
+                    label: 'Loading openings',
+                  ),
                 ),
               ),
             if (result.hasError)
@@ -418,14 +434,17 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
                         ),
                         itemBuilder: (_, index) => MarketOfferCard(
                           cards[index],
+                          key: ValueKey(cards[index].id),
                           size: MarketCardSize.grid,
                         ),
                       )
                     : SliverList.separated(
                         itemCount: cards.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (_, index) =>
-                            MarketOfferCard(cards[index]),
+                        itemBuilder: (_, index) => MarketOfferCard(
+                          cards[index],
+                          key: ValueKey(cards[index].id),
+                        ),
                       ),
               ),
             if (page != null && page.page < page.pages)
@@ -437,9 +456,7 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
                       if (_moreError case final error?)
                         Text(marketError(error)),
                       if (_moreRequest != null)
-                        const LinearProgressIndicator(
-                          semanticsLabel: 'Loading more openings',
-                        )
+                        const MotionProgress('Loading more openings')
                       else
                         OutlinedButton(
                           onPressed: () => _loadMore(page),

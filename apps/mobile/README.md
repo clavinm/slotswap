@@ -82,6 +82,21 @@ Use `slotswap://open/notifications` for the inbox or `slotswap://open/checkout/<
 
 For the native live journey, seed the fictional venue in the isolated local database. Start the existing worker and web server with `BETTER_AUTH_URL=http://127.0.0.1:3485`, then start `node tests/support/mobile-live-proxy.mjs 3485 3486` from the root with the web server bound to port 3486. Run `--target=integration_test/realtime_journey_test.dart` against port 3485. Add `--dart-define=SLOTSWAP_TEST_STREAM_OUTAGE=true` on one device to close its event streams while an external test customer releases its appointment. The app reconnects and reads the current quote. The test proxy binds to loopback. [Simulator screenshots](../../docs/mobile/m8/README.md)
 
+## Motion and performance
+
+The profile journey repeats the preview flow from Explore through the venue, slot picker, checkout and confirmation. Run it with the same emulator, resolution and system settings before and after a change.
+
+```sh
+SLOTSWAP_MOTION_OUTPUT=build/motion-profile flutter drive --profile \
+  --driver=test_driver/motion_driver.dart \
+  --target=integration_test/motion_journey_test.dart \
+  -d <android-device-id>
+```
+
+The driver writes Flutter frame build, raster and total timings in microseconds and the decoded image-cache size. For a visual check use the same driver with a debug simulator build and add `--dart-define=SLOTSWAP_CAPTURE_MOTION=true`. This compares the normal and reduced-motion booking states. Screenshot capture runs separately from profiling. iOS simulator builds use debug mode. [Verification and measurement notes](../../docs/mobile/m9/README.md)
+
+For per-frame inspection, start `flutter run --profile -d <android-device-id>` with the preview data and open the terminal's local DevTools link. In **Performance**, follow the same booking path and select a slow frame to inspect its UI and raster work.
+
 ## Source and assets
 
 `lib/features` contains presentation for the priority screens. `lib/shared/design.dart` holds shared interface primitives. `lib/preview/fixtures.dart` contains only fictional venue, time and price data. The photos reuse the [licensed web assets](../../DESIGN_SYSTEM.md). Manrope is bundled under the [SIL Open Font License](assets/fonts/OFL.txt).
