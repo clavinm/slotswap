@@ -7,9 +7,11 @@ import '../core/storage/setup_preferences.dart';
 import '../features/auth/auth_session.dart';
 import '../preview/preview_state.dart';
 import '../shared/design.dart';
+import 'links.dart';
 
 class LaunchScreen extends ConsumerStatefulWidget {
-  const LaunchScreen({super.key});
+  const LaunchScreen({super.key, this.link});
+  final String? link;
 
   @override
   ConsumerState<LaunchScreen> createState() => _LaunchScreenState();
@@ -35,7 +37,19 @@ class _LaunchScreenState extends ConsumerState<LaunchScreen> {
       await restoring;
       if (!mounted) return;
       ref.read(previewDiscoveryProvider.notifier).chooseArea(setup.area);
-      context.go(setup.completed ? '/home' : '/welcome');
+      final destination = incomingDestination(widget.link);
+      if (setup.completed) {
+        context.go(destination ?? '/home');
+      } else {
+        context.go(
+          Uri(
+            path: '/welcome',
+            queryParameters: destination == null
+                ? null
+                : {'link': widget.link!},
+          ).toString(),
+        );
+      }
     } catch (_) {
       if (mounted) setState(() => failed = true);
     }

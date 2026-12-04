@@ -74,6 +74,14 @@ For native checkout, use the same isolated seed, set `PAYMENT_GATEWAY=local-simu
 
 The native customer journey uses the local web server and worker with simulated delivery. Seed the fictional venue before running `--target=integration_test/customer_journey_test.dart`. The journey creates a personal account, manages a booking and refund, saves a venue, and checks Slot Alerts, the inbox, appearance and sign-out. [M7 simulator screenshots](../../docs/mobile/m7/README.md)
 
+## Live updates and deep links
+
+The debug app keeps a public marketplace stream and an authenticated personal stream while it is in the foreground. Each stream reloads its views after a successful reconnect. A booking or deal signal refreshes live REST data, and a new notification refreshes the inbox and Home badge. Enable **Account → Notification preferences → Live banners** for an in-app notice while SlotSwap is open. The simulator uses the existing in-app worker delivery. Email and WhatsApp use simulated delivery.
+
+Use `slotswap://open/notifications` for the inbox or `slotswap://open/checkout/<booking-id>` for booking details. The same installed-app scheme accepts `/bookings` and `/marketplace/<business-id>?branch=<branch-id>&slot=<slot-id>`. Booking links use the signed-in customer's server access. The mobile app resumes a valid link after first-run setup.
+
+For the native live journey, seed the fictional venue in the isolated local database. Start the existing worker and web server with `BETTER_AUTH_URL=http://127.0.0.1:3485`, then start `node tests/support/mobile-live-proxy.mjs 3485 3486` from the root with the web server bound to port 3486. Run `--target=integration_test/realtime_journey_test.dart` against port 3485. Add `--dart-define=SLOTSWAP_TEST_STREAM_OUTAGE=true` on one device to close its event streams while an external test customer releases its appointment. The app reconnects and reads the current quote. The test proxy binds to loopback. [Simulator screenshots](../../docs/mobile/m8/README.md)
+
 ## Source and assets
 
 `lib/features` contains presentation for the priority screens. `lib/shared/design.dart` holds shared interface primitives. `lib/preview/fixtures.dart` contains only fictional venue, time and price data. The photos reuse the [licensed web assets](../../DESIGN_SYSTEM.md). Manrope is bundled under the [SIL Open Font License](assets/fonts/OFL.txt).

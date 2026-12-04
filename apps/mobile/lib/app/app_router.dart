@@ -6,6 +6,7 @@ import '../features/auth/auth_screen.dart';
 import '../features/checkout/checkout.dart';
 import '../features/checkout/live_checkout_screen.dart';
 import '../features/discovery/market_widgets.dart';
+import '../features/discovery/marketplace.dart';
 import '../features/customer/account_screen.dart';
 import '../features/customer/customer_bookings.dart';
 import '../features/customer/inbox_screen.dart';
@@ -21,6 +22,7 @@ import '../preview/fixtures.dart';
 import '../preview/preview_state.dart';
 import '../shared/design.dart';
 import 'launch_screen.dart';
+import 'links.dart';
 import 'preview_shell.dart';
 
 String venueLocation(String branch, Venue venue, [int day = 0]) => Uri(
@@ -69,21 +71,44 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     navigatorKey: root,
     initialLocation: '/launch',
+    redirect: (_, state) {
+      final uri = state.uri;
+      if (!uri.hasScheme && !uri.hasAuthority) return null;
+      if (!ref.read(liveMarketProvider) ||
+          incomingDestination(uri.toString()) == null) {
+        return '/launch';
+      }
+      return Uri(
+        path: '/launch',
+        queryParameters: {'link': uri.toString()},
+      ).toString();
+    },
     errorPageBuilder: (_, state) => MaterialPage<void>(
       key: state.pageKey,
       child: const _RouteUnavailable(),
     ),
     routes: [
       GoRoute(path: '/', redirect: (_, _) => '/launch'),
-      _materialRoute(path: '/launch', builder: (_, _) => const LaunchScreen()),
+      _materialRoute(
+        path: '/launch',
+        builder: (_, state) =>
+            LaunchScreen(link: state.uri.queryParameters['link']),
+      ),
       _materialRoute(
         path: '/welcome',
-        builder: (context, _) =>
-            OnboardingPreview(onDone: () => context.push('/welcome/location')),
+        builder: (context, state) => OnboardingPreview(
+          onDone: () => context.push(
+            state.uri.replace(path: '/welcome/location').toString(),
+          ),
+        ),
         routes: [
           _materialRoute(
             path: 'location',
-            builder: (_, _) => const FirstLocationScreen(),
+            builder: (_, state) => FirstLocationScreen(
+              destination: incomingDestination(
+                state.uri.queryParameters['link'],
+              ),
+            ),
           ),
         ],
       ),

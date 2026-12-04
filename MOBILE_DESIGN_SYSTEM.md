@@ -23,7 +23,7 @@ Live venue pages lead with a swipeable gallery, the branch name and directions. 
 
 Native checkout follows the web Payments screen with a warm paper surface, photo booking card, green savings strip, expandable method rows, fixed demo UPI choices, booking offers and a bill. A sticky orange Pay action follows the test consent control. On confirmation, show the frozen total, reference, directions and a customer-owned check-in QR on demand.
 
-Booking history pairs venue photos with a clear status and amount. Account uses a court-green identity card above grouped settings. Saved venues use the same heart control as discovery. The inbox uses a tinted row for unread notices, and Slot Alerts uses sheets for selecting categories and venues.
+Booking history pairs venue photos with a clear status and amount. Account uses a court-green identity card above grouped settings. Saved venues use the same heart control as discovery. The inbox uses a tinted row for unread notices, and Slot Alerts uses sheets for selecting categories and venues. The Home bell shows the live unread count. Opt-in banners use a short message and an Open inbox action. Connection diagnostics shows when live updates are reconnecting.
 
 Startup centres the wordmark on court green and transitions as soon as initialization finishes. Sign-in and registration use the paper surface, Manrope and the shared orange action. The forms keep validation close to each field and put guest browsing within reach. The neighbourhood picker uses searchable place rows, an optional current-location action and a recent section when the device has saved choices.
 

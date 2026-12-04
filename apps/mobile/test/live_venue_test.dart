@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slotswap_mobile/core/config/api_config.dart';
 import 'package:slotswap_mobile/core/networking/api_client.dart';
+import 'package:slotswap_mobile/core/networking/live_stream.dart';
 import 'package:slotswap_mobile/features/venue/live_slot_screen.dart';
 import 'package:slotswap_mobile/features/venue/live_venue_data.dart';
 import 'package:slotswap_mobile/features/venue/venue_live_updates.dart';
@@ -113,21 +114,19 @@ void main() {
     );
   });
 
-  test(
-    'SSE accepts only complete public availability and sync events',
-    () async {
-      final frames = Stream<List<int>>.fromIterable([
-        utf8.encode(': heartbeat\r\nevent: avai'),
-        utf8.encode(
-          'lability.changed\r\ndata: {}\r\n\r\nevent: booking.updated\ndata: {}\n\nevent: sync\ndata: {}\n\nevent: deal.updated',
-        ),
-      ]);
-      expect(await venueEventNames(frames).toList(), [
-        'availability.changed',
-        'sync',
-      ]);
-    },
-  );
+  test('SSE parses split CRLF frames and ignores incomplete events', () async {
+    final frames = Stream<List<int>>.fromIterable([
+      utf8.encode(': heartbeat\r\nevent: avai'),
+      utf8.encode(
+        'lability.changed\r\ndata: {}\r\n\r\nevent: booking.updated\ndata: {}\n\nevent: sync\ndata: {}\n\nevent: deal.updated',
+      ),
+    ]);
+    expect(await liveFrames(frames).map((frame) => frame.signal).toList(), [
+      LiveSignal.marketplace,
+      LiveSignal.bookings,
+      LiveSignal.sync,
+    ]);
+  });
 
   testWidgets('live refresh clears held selections and changed quotes', (
     tester,

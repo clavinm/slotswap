@@ -60,6 +60,34 @@ class ApiClient {
   final Dio _dio;
   late final SessionCookies _session;
 
+  Future<Stream<List<int>>> eventStream({
+    required bool personal,
+    required CancelToken cancel,
+  }) async {
+    try {
+      final response = await _dio.get<ResponseBody>(
+        '/api/events',
+        queryParameters: {'scope': personal ? 'personal' : 'marketplace'},
+        cancelToken: cancel,
+        options: Options(
+          responseType: ResponseType.stream,
+          receiveTimeout: const Duration(seconds: 35),
+          headers: {'Accept': 'text/event-stream'},
+          extra: {omitSessionCookie: !personal},
+        ),
+      );
+      final type = response.headers.value(Headers.contentTypeHeader);
+      if (type?.split(';').first.trim() != 'text/event-stream' ||
+          response.data == null) {
+        cancel.cancel();
+        throw const ApiFailure(ApiFailureKind.invalidResponse);
+      }
+      return response.data!.stream;
+    } on DioException catch (error) {
+      throw ApiFailure.fromDio(error);
+    }
+  }
+
   Future<T> get<T>(
     String path,
     T Function(Object?) decode, {

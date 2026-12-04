@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/design.dart';
 import 'discovery.dart';
+import '../customer/customer_data.dart';
 import 'market_widgets.dart';
 import 'marketplace.dart';
 
@@ -74,6 +75,10 @@ class MarketHome extends ConsumerWidget {
     );
     final savings = marketFirstPageProvider(query(sort: MarketSort.discount));
     final recommended = marketFirstPageProvider(query());
+    final inbox = ref.watch(customerIdProvider) == null
+        ? null
+        : ref.watch(inboxProvider(1));
+    final unread = inbox?.isReloading == false ? inbox?.value?.unread ?? 0 : 0;
     final categories = ref.watch(marketCategoriesProvider);
     final near = ref.watch(nearby);
     final tonightItems = ref.watch(tonight).value?.items ?? [];
@@ -108,6 +113,7 @@ class MarketHome extends ConsumerWidget {
               onArea: onArea,
               onAccount: onAccount,
               onAlerts: onAlerts,
+              unreadAlerts: unread,
             ),
             const SizedBox(height: 8),
             _MarketSearch(

@@ -10,7 +10,8 @@
 | M5 — Venue details and slot selection | COMPLETED |
 | M6 — Reservations, checkout and payment simulation | COMPLETED |
 | M7 — Bookings, favourites and account | COMPLETED |
-| M8–M11 | NOT_STARTED |
+| M8 — Real-time updates and notifications | COMPLETED |
+| M9–M11 | NOT_STARTED |
 
 ## M0 audit revalidation · 4 December 2026
 
@@ -164,3 +165,19 @@ Verified the M0–M6 records and inspected the customer workspace, booking, paym
 | iPhone 17 Pro simulator, iOS 26.5 | Passed the same end-to-end journey, including venue search in the alert form, preference changes, deleting the alert and sign-out. Reviewed seven captures. [iPhone captures](docs/mobile/m7/ios-customer.jpg) |
 
 The first simulator run exposed a Flutter ink-rendering assertion in the new account surfaces. The shared surface now uses a clipped Material. The test runner scrolls to off-screen controls and waits for transient feedback before sign-out. The iPhone rerun used manual locality selection with the simulator’s pending location prompt cleared. Browser, API and device verification used isolated loopback PostgreSQL, Redis and the local simulation worker. [Screenshot gallery](docs/mobile/m7/README.md)
+
+## M8 real-time updates and notifications · 4 December 2026
+
+Verified the M0–M7 records at baseline `a9277b2` and inspected the existing Next.js route, PostgreSQL listener, outbox worker and mobile venue listener. The native application shares a public marketplace subscription and opens a separate personal subscription for the signed-in customer. Reconnects reload the affected REST views. Availability, booking status, the inbox and the unread badge use those authoritative reads. Optional in-app banners link to the inbox. Registered native links open venues, booking details, booking history and notifications. [API contract](MOBILE_API_CONTRACT.md)
+
+| Check | Actual result |
+| --- | --- |
+| Web production build and static checks | Next.js production build, ESLint and TypeScript checks passed. |
+| Backend regression | All 42 Vitest tests passed across eight files. |
+| Browser and API regression | All 49 Playwright tests passed, including live availability, deal changes, reconnect recovery, recipient delivery, private stream access and reservation contention. |
+| Flutter formatting, analysis and tests | All 65 Dart files passed formatting. The analyzer reported no issues and all 44 tests passed. The new cases cover cold-link onboarding, destination validation, stream cookie scope, retry hints, clean disconnect, private access loss and foreground banner deduplication. |
+| Android 15 emulator | Passed the native journey. A second customer held the selected slot, the test proxy disconnected the stream, and the app reloaded the released slot and its quote after reconnecting. Verified live booking confirmation, the notification banner and inbox link, and refund reconciliation after the app returned to the foreground. Reviewed seven captures. [Android captures](docs/mobile/m8/android-live.jpg) |
+| iPhone 17 Pro simulator, iOS 26.5 | Passed the native journey for live slot changes, booking confirmation, the banner and inbox link, and refund reconciliation after foregrounding. Reviewed six captures. [iPhone captures](docs/mobile/m8/ios-live.jpg) |
+| Installed app link smoke check | A cold Android launch through `slotswap://open/notifications` opened the inbox. On iPhone the OS resolved the registered scheme to SlotSwap and showed its confirmation prompt. The iPhone integration journey exercised link routing through Flutter's route information provider. |
+
+The first Android run exposed a byte-stream type mismatch. The client now converts Dio chunks to a stream type the UTF-8 decoder accepts. The initial iPhone runs reached the receipt or encountered a consumed fixture slot. The final rerun used freshly seeded inventory and exercised the Flutter platform lifecycle channel. Verification used the existing backend with isolated loopback PostgreSQL, Redis and simulated delivery. Foreground banners are opt-in and the verified notification scope is in-app. [Screenshot gallery](docs/mobile/m8/README.md)

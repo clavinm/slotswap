@@ -70,7 +70,8 @@ String nearestSupportedArea(double latitude, double longitude) {
 }
 
 class FirstLocationScreen extends ConsumerWidget {
-  const FirstLocationScreen({super.key});
+  const FirstLocationScreen({super.key, this.destination});
+  final String? destination;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
@@ -84,7 +85,7 @@ class FirstLocationScreen extends ConsumerWidget {
           if (!context.mounted) return;
           ref.read(previewDiscoveryProvider.notifier).chooseArea(area);
           ref.invalidate(setupPreferencesProvider);
-          context.go('/home');
+          context.go(destination ?? '/home');
         },
       ),
     ),

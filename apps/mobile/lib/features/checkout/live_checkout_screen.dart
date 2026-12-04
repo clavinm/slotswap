@@ -15,6 +15,7 @@ import '../discovery/market_widgets.dart';
 import '../discovery/marketplace.dart';
 import '../customer/customer_data.dart';
 import '../venue/live_venue_data.dart';
+import '../live/mobile_live.dart';
 import 'live_checkout_data.dart';
 import 'payment_screen.dart';
 
@@ -205,7 +206,7 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
         ref.invalidate(venueSlotsProvider);
         ref.invalidate(venueDetailsProvider);
         ref.invalidate(matchesProvider);
-        ref.read(inventoryRefreshProvider.notifier).afterCancellation();
+        ref.read(inventoryRefreshProvider.notifier).changed();
       });
     }
   }
@@ -227,6 +228,9 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(bookingSignalProvider, (_, _) {
+      if (!_busy) unawaited(_refresh());
+    });
     ref.listen(authSessionProvider, (before, after) {
       if (after.isLoading) return;
       if (before?.value?.id != after.value?.id || after.value == null) {

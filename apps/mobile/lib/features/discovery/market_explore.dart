@@ -94,12 +94,12 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
     _filters = defaultMarketFilters;
   }
 
-  void _resetPages() {
+  void _resetPages({bool scrollToTop = true}) {
     _moreRequest?.cancel();
     _moreRequest = null;
     _additional = null;
     _moreError = null;
-    if (_scroll.hasClients) _scroll.jumpTo(0);
+    if (scrollToTop && _scroll.hasClients) _scroll.jumpTo(0);
   }
 
   void _change(VoidCallback change) => setState(() {
@@ -184,7 +184,7 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
   @override
   Widget build(BuildContext context) {
     ref.listen(inventoryRefreshProvider, (_, _) {
-      setState(_resetPages);
+      setState(() => _resetPages(scrollToTop: false));
     });
     final result = ref.watch(marketFirstPageProvider(_query));
     final categories = ref.watch(marketCategoriesProvider);

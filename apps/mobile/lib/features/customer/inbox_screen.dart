@@ -7,6 +7,8 @@ import '../discovery/market_widgets.dart';
 import '../discovery/marketplace.dart';
 import 'customer_data.dart';
 import 'customer_widgets.dart';
+import '../live/foreground_alerts.dart';
+import '../../app/links.dart';
 
 class InboxScreen extends StatelessWidget {
   const InboxScreen({super.key});
@@ -234,6 +236,7 @@ class _PreferencesState extends ConsumerState<_Preferences> {
   @override
   Widget build(BuildContext context) {
     final provider = inboxProvider(1);
+    final banners = ref.watch(foregroundBannersProvider);
     return ref
         .watch(provider)
         .when(
@@ -270,6 +273,30 @@ class _PreferencesState extends ConsumerState<_Preferences> {
                       ? null
                       : () => _save(values),
                   child: Text(_busy ? 'Saving…' : 'Save preferences'),
+                ),
+                const SizedBox(height: 16),
+                CustomerSurface(
+                  child: SwitchListTile(
+                    title: const Text('Live banners'),
+                    subtitle: const Text(
+                      'Show new in-app alerts while SlotSwap is open.',
+                    ),
+                    value: banners.value ?? false,
+                    onChanged:
+                        banners.isLoading || !data.channels.contains('in_app')
+                        ? null
+                        : (enabled) async {
+                            try {
+                              await ref
+                                  .read(foregroundBannersProvider.notifier)
+                                  .setEnabled(enabled);
+                            } catch (error) {
+                              if (context.mounted) {
+                                customerMessage(context, error);
+                              }
+                            }
+                          },
+                  ),
                 ),
               ],
             );

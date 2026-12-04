@@ -5,7 +5,6 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/networking/api_client.dart';
 import '../auth/auth_session.dart';
-import '../venue/live_venue_data.dart';
 
 enum BookingHistory { upcoming, completed, cancelled }
 
@@ -314,32 +313,6 @@ class CustomerRepository {
         authenticated: true,
         idempotencyKey: key ?? const Uuid().v4(),
       );
-}
-
-String? notificationDestination(String? href) {
-  final uri = href == null ? null : Uri.tryParse(href);
-  if (uri == null || uri.hasScheme || uri.hasAuthority || uri.hasFragment) {
-    return null;
-  }
-  final parts = uri.pathSegments;
-  if (parts.length != 2 || !venueIdPattern.hasMatch(parts.last)) return null;
-  if (parts.first == 'checkout' && !uri.hasQuery) {
-    return '/reservation/${parts.last}/details';
-  }
-  if (parts.first != 'marketplace') return null;
-  final branch = uri.queryParameters['branch'];
-  final slot = uri.queryParameters['slot'];
-  if ((branch != null && !venueIdPattern.hasMatch(branch)) ||
-      (slot != null && !venueIdPattern.hasMatch(slot))) {
-    return null;
-  }
-  return Uri(
-    path: '/venues/${parts.last}',
-    queryParameters: {
-      if (branch != null) 'branch': branch,
-      if (slot != null) 'slot': slot,
-    },
-  ).toString();
 }
 
 CustomerPage<T> _page<T>(Object? json, T Function(_Object) parse) {

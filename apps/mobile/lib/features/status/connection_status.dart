@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/networking/api_client.dart';
 import '../../core/networking/api_failure.dart';
+import '../../core/networking/live_stream.dart';
 import '../../shared/design.dart';
+import '../discovery/marketplace.dart';
+import '../live/mobile_live.dart';
 
 class HealthV1 {
   const HealthV1({required this.postgres, required this.redis});
@@ -34,45 +37,64 @@ class ConnectionStatusScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final health = ref.watch(healthProvider);
+    final enabled = ref.watch(liveMarketProvider);
+    final live = ref.watch(liveConnectionProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Connection diagnostics')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
-          children: health.when(
-            loading: () => const [
-              Center(
-                child: CircularProgressIndicator(
-                  semanticsLabel: 'Checking connection',
+          children: [
+            if (enabled) ...[
+              Text('Live updates', style: type(20, weight: 800)),
+              Semantics(
+                liveRegion: true,
+                child: Text(switch (live) {
+                  LiveConnection.connected => 'Live updates connected',
+                  LiveConnection.connecting => 'Connecting live updates',
+                  LiveConnection.reconnecting => 'Reconnecting live updates',
+                  LiveConnection.inactive => 'Live updates paused',
+                }),
+              ),
+              const SizedBox(height: 18),
+            ],
+            ...health.when(
+              loading: () => const [
+                Center(
+                  child: CircularProgressIndicator(
+                    semanticsLabel: 'Checking connection',
+                  ),
                 ),
-              ),
-            ],
-            error: (error, _) => [
-              Text(
-                error is ApiFailure
-                    ? error.message
-                    : 'Could not check the connection.',
-              ),
-              const SizedBox(height: 12),
-              PrimaryAction(
-                'Retry',
-                onPressed: () => ref.invalidate(healthProvider),
-              ),
-            ],
-            data: (status) => [
-              Text('Server responding', style: type(24, weight: 800)),
-              const SizedBox(height: 12),
-              Text(
-                status.postgres ? 'Database connected' : 'Database unavailable',
-              ),
-              Text(status.redis ? 'Redis connected' : 'Redis unavailable'),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () => ref.invalidate(healthProvider),
-                child: const Text('Check again'),
-              ),
-            ],
-          ),
+              ],
+              error: (error, _) => [
+                Text(
+                  error is ApiFailure
+                      ? error.message
+                      : 'Could not check the connection.',
+                ),
+                const SizedBox(height: 12),
+                PrimaryAction(
+                  'Retry',
+                  onPressed: () => ref.invalidate(healthProvider),
+                ),
+              ],
+              data: (status) => [
+                Text('Server responding', style: type(24, weight: 800)),
+                const SizedBox(height: 12),
+                Text(
+                  status.postgres
+                      ? 'Database connected'
+                      : 'Database unavailable',
+                ),
+                Text(status.redis ? 'Redis connected' : 'Redis unavailable'),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () => ref.invalidate(healthProvider),
+                  child: const Text('Check again'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

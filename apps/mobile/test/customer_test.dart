@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slotswap_mobile/core/networking/api_failure.dart';
+import 'package:slotswap_mobile/app/links.dart';
 import 'package:slotswap_mobile/features/customer/customer_data.dart';
 import 'package:slotswap_mobile/features/customer/favourite_button.dart';
 import 'package:slotswap_mobile/shared/design.dart';

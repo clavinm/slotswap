@@ -94,11 +94,13 @@ class HomeMasthead extends StatelessWidget {
     required this.onArea,
     required this.onAccount,
     this.onAlerts,
+    this.unreadAlerts = 0,
   });
 
   final String area;
   final VoidCallback onArea, onAccount;
   final VoidCallback? onAlerts;
+  final int unreadAlerts;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -160,8 +162,14 @@ class HomeMasthead extends StatelessWidget {
           if (live)
             IconButton(
               onPressed: onAlerts,
-              tooltip: 'Notifications',
-              icon: const Icon(Icons.notifications_none_rounded),
+              tooltip: unreadAlerts > 0
+                  ? 'Notifications, $unreadAlerts unread'
+                  : 'Notifications',
+              icon: Badge.count(
+                count: unreadAlerts,
+                isLabelVisible: unreadAlerts > 0,
+                child: const Icon(Icons.notifications_none_rounded),
+              ),
             ),
           IconButton(
             onPressed: onAccount,

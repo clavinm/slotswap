@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'api_failure.dart';
 
 const sessionRequired = 'slotswap.sessionRequired';
+const omitSessionCookie = 'slotswap.omitSessionCookie';
 
 class SessionCookies extends Interceptor {
   SessionCookies(this.origin, this.jar, this.onExpired);
@@ -41,6 +42,10 @@ class SessionCookies extends Interceptor {
           error: const ApiFailure(ApiFailureKind.configuration),
         ),
       );
+      return;
+    }
+    if (options.extra[omitSessionCookie] == true) {
+      handler.next(options);
       return;
     }
     try {

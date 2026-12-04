@@ -283,5 +283,5 @@ final inventoryRefreshProvider = NotifierProvider<InventoryRefresh, int>(
 class InventoryRefresh extends Notifier<int> {
   @override
   int build() => 0;
-  void afterCancellation() => state++;
+  void changed() => state++;
 }

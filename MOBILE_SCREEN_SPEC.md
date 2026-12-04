@@ -13,7 +13,7 @@ The live review follows `Home → Explore → Venue → Slots → Payments → C
 | My bookings | Upcoming, Completed and Cancelled segments with compact photo cards with status, time, amount and reference | Open an existing ticket, cancel an eligible booking, follow the refund state or rebook a venue. |
 | Saved venues | Venue thumbnails and animated heart controls | Remove a favourite and reopen the list from another signed-in device. |
 | Slot Alerts | Active alerts and matching deals | Set category, venue, date, time window and budget. Edit or delete alerts. |
-| Notifications | Read and unread activity with a preferences action | Open a related booking or venue, mark one or all as read and save delivery choices. |
+| Notifications | Read and unread activity with a preferences action | Open a related booking or venue, mark one or all as read, and set delivery or foreground banner preferences. |
 | Account | Profile identity and grouped settings | Edit the name, choose a location or appearance, get help and sign out. |
 
 A separate three-page onboarding preview uses licensed photographs for discovery, savings and booking. It supports swipe, next and skip. Local persistence and session restoration belong to M3. Verify compact and large viewports, dark mode, system text scaling, keyboard, modal dismissal and reduced motion. Record delivered coverage in [MOBILE_STATUS.md](MOBILE_STATUS.md).

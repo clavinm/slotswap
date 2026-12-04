@@ -310,7 +310,12 @@ void main() {
       );
       await tester.tap(find.widgetWithText(ChoiceChip, 'Sports courts'));
       await tester.pumpAndSettle();
-      expect(adapter.seen.last.queryParameters['category'], 'Sports courts');
+      expect(
+        adapter.seen
+            .lastWhere((request) => request.path == '/api/marketplace')
+            .queryParameters['category'],
+        'Sports courts',
+      );
       final scroll = find
           .descendant(
             of: find.byType(CustomScrollView),
