@@ -205,3 +205,9 @@ Multi-word search now matches across catalogue fields in any order. Explore sugg
 Flutter analysis reported no issues and all 52 Flutter tests passed, including multi-word discovery and typo suggestions. All 42 backend tests and all 10 marketplace Playwright checks passed. The web production build and TypeScript checks passed. [Motion specifications and visual verification](MOBILE_MOTION_DESIGN.md)
 
 The two native customer API tests also passed, including the authenticated booking timeline. Reviewed the rendered iPhone and Android screens and saved three recordings. Both native simulated checkout outcomes passed. The final Android profile measured 325 of 335 raster frames over 16.67 ms, so the 60 fps performance target remains open. [Screenshots, recordings and frame measurements](MOBILE_MOTION_DESIGN.md)
+
+## Campaign redesign and two-step checkout · 4 December 2026
+
+Added the campaign masthead and pinned search, a dedicated search route with clearable local history, a redesigned light and dark palette, new launcher art, original navigation icons, and distinct review and payment screens. Booking, expiry, settlement, history, and check-in still use the server's existing contracts.
+
+Flutter passed all 56 tests. The backend passed 42 Vitest and 50 Playwright tests. Native journeys verified successful and declined simulated payments on Pixel and a pending payment that settled on iPhone. Reviewed the rendered Pixel screens in both themes and recorded the discovery flow. The Pixel emulator still exceeded the 60 fps frame budget. [Mobile redesign QA](MOBILE_UI_QA_REPORT.md)

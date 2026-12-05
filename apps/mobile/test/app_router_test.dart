@@ -31,7 +31,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Good things come\nlast minute.'), findsOneWidget);
+    expect(find.text('Big plans.\nSmall prices.'), findsOneWidget);
   });
 
   testWidgets(
@@ -57,7 +57,7 @@ void main() {
       expect(find.text('Page unavailable'), findsOneWidget);
       await tester.tap(find.text('Back to home'));
       await tester.pumpAndSettle();
-      expect(find.text('Good things come\nlast minute.'), findsOneWidget);
+      expect(find.text('Big plans.\nSmall prices.'), findsOneWidget);
     },
   );
 }

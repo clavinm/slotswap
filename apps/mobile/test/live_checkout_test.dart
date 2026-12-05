@@ -135,16 +135,20 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Payments'), findsOneWidget);
-        expect(find.text('Saved ₹420'), findsOneWidget);
+        expect(find.text('Review your booking'), findsOneWidget);
+        expect(find.text('Saving ₹420 on this booking'), findsOneWidget);
+        await tester.tap(find.text('Proceed to payment'));
+        await tester.pumpAndSettle();
+        expect(find.text('Payment options'), findsOneWidget);
         expect(find.textContaining('No money is charged'), findsOneWidget);
         final pay = find.widgetWithText(FilledButton, 'Pay ₹780');
         expect(tester.widget<FilledButton>(pay).onPressed, isNull);
         final phonePe = find.text('PhonePe');
         if (phonePe.hitTestable().evaluate().isEmpty) {
-          await Scrollable.ensureVisible(
-            tester.element(phonePe),
-            alignment: .5,
+          await tester.scrollUntilVisible(
+            phonePe,
+            70,
+            scrollable: find.byType(Scrollable).first,
           );
           await tester.pumpAndSettle();
         }
@@ -161,6 +165,17 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Hold 0:00'), findsOneWidget);
         expect(find.byType(TextField), findsNothing);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(find.text('Review your booking'), findsOneWidget);
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Proceed to payment'),
+              )
+              .onPressed,
+          isNull,
+        );
         expect(tester.takeException(), isNull);
       },
     );
@@ -192,6 +207,8 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Proceed to payment'));
     await tester.pumpAndSettle();
     final cards = find.text('Cards');
     if (cards.hitTestable().evaluate().isEmpty) {

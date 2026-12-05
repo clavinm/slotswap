@@ -46,7 +46,7 @@ void main() {
     }
 
     final count = find.textContaining(RegExp(r'^\d+ openings?$'));
-    expect(find.text('Find your thing'), findsOneWidget);
+    expect(find.text("What's your plan today?"), findsOneWidget);
     expect(find.text('Sports courts'), findsOneWidget);
     await capture('01-home');
     await tap(find.text('Explore'));

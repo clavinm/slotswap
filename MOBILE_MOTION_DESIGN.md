@@ -1,5 +1,7 @@
 # SlotSwap mobile design and motion
 
+The Campaign redesign section describes the latest release. Earlier sections record the preceding motion upgrade and its measurements.
+
 ## Discovery and search
 
 The Home header leads with the selected neighbourhood. Its ticket mark, search field and three category illustrations share the same shapes in light and dark mode. Venue photography fills the promotion carousel and opening cards. Sports, salon and gaming categories use original vector drawings. Other categories retain the existing catalogue imagery.
@@ -38,3 +40,11 @@ Expanded booking cards show the customer's recorded status changes with local ap
 The final Android 15 emulator profile repeated the preview booking journey three times after the other native builds finished. Flutter reported 335 frames. Median build time was 0.75 ms and 95th-percentile build time was 8.75 ms. Median raster time was 37.53 ms and 95th-percentile raster time was 71.29 ms. Raster time exceeded 16.67 ms on 325 frames, and build time exceeded it on eight. The decoded image cache contained nine entries using 12.82 MiB. The DevTools Performance view also showed repeated slow frames during the run. [DevTools frame chart](docs/mobile/upgrade/android-frame-chart.jpg).
 
 An earlier run during simultaneous builds sampled 104 frames with a 639.21 ms 95th-percentile raster time. Host load and emulator rendering affect both samples. The 60 fps target remains unmet on this emulator. Physical-device and high-refresh performance remain unverified.
+
+## Campaign redesign
+
+The system launch uses the orange brand surface. Flutter assembles two fragments of the ticket, reveals the bolt, then fades in the wordmark and tagline over up to 980 ms. Startup routing advances as soon as preferences and session restoration finish. The Home placeholder moves vertically every 2.8 seconds while Home is active. The app stops the cycle in the background and uses a fixed accessible label. The pinned field shares its geometry with the search route as it opens. Home campaign pages swipe manually and use an expanding position indicator.
+
+Booking review and payment options share the server hold and bill. The payment overlay shows a ring around the ticket until the server replies. Design changes use the existing state transitions and idempotency checks. A short success seal precedes the staggered ticket reveal. A failed payment keeps the current reservation status visible and offers a fresh booking when available. The QR stays available on demand through the existing authorization checks.
+
+[Visual checks and performance results](MOBILE_UI_QA_REPORT.md)

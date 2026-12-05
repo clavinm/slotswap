@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -135,6 +136,21 @@ class _AppState extends ConsumerState<SlotSwapPreview> {
       darkTheme: _darkTheme,
       themeMode: ref.watch(appearanceProvider).value ?? ThemeMode.system,
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) {
+        final theme = Theme.of(context);
+        final dark = theme.brightness == Brightness.dark;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+              .copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: theme.colorScheme.surface,
+                systemNavigationBarIconBrightness: dark
+                    ? Brightness.light
+                    : Brightness.dark,
+              ),
+          child: child!,
+        );
+      },
     );
   }
 }

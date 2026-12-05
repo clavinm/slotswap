@@ -17,6 +17,7 @@ import '../preview/preview_state.dart';
 import '../shared/design.dart';
 import '../shared/motion.dart';
 import 'app_router.dart';
+import 'navigation_icon.dart';
 
 class PreviewShell extends StatelessWidget {
   const PreviewShell(this.navigation, {super.key});
@@ -33,30 +34,21 @@ class PreviewShell extends StatelessWidget {
       },
       child: Scaffold(
         body: navigation,
-        bottomNavigationBar: SafeArea(
-          top: false,
-          minimum: const EdgeInsets.fromLTRB(12, 4, 12, 5),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: c.surface,
-              border: Border.all(color: c.outlineVariant),
-              borderRadius: BorderRadius.circular(23),
-            ),
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.surface,
+            border: Border(top: BorderSide(color: c.outlineVariant)),
+          ),
+          child: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(8, 3, 8, 3),
             child: Row(
               children: [
                 for (final (i, item) in [
-                  ('Home', Icons.home_outlined, Icons.home_rounded),
-                  ('Explore', Icons.explore_outlined, Icons.explore_rounded),
-                  (
-                    'Bookings',
-                    Icons.confirmation_number_outlined,
-                    Icons.confirmation_number_rounded,
-                  ),
-                  (
-                    'Account',
-                    Icons.person_outline_rounded,
-                    Icons.person_rounded,
-                  ),
+                  'Home',
+                  'Explore',
+                  'Bookings',
+                  'Account',
                 ].indexed)
                   Expanded(
                     child: Semantics(
@@ -94,10 +86,10 @@ class PreviewShell extends StatelessWidget {
                                 ),
                                 child: MotionValue(
                                   alignment: Alignment.center,
-                                  child: Icon(
-                                    i == tab ? item.$3 : item.$2,
+                                  child: SlotNavIcon(
+                                    SlotTab.values[i],
+                                    selected: i == tab,
                                     key: ValueKey(i == tab),
-                                    size: 21,
                                     color: i == tab
                                         ? c.primary
                                         : c.onSurfaceVariant,
@@ -106,7 +98,7 @@ class PreviewShell extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                item.$1,
+                                item,
                                 textAlign: TextAlign.center,
                                 style: type(
                                   11,
@@ -145,6 +137,10 @@ class HomeBranch extends ConsumerWidget {
         onAlerts: () => context.push('/account/notifications'),
         onSlotAlerts: () => context.push('/account/alerts'),
         onExplore: (entry) {
+          if (entry.focusSearch) {
+            context.push('/home/search');
+            return;
+          }
           ref.read(marketEntryProvider.notifier).open(entry);
           context.go('/explore');
         },
@@ -155,8 +151,8 @@ class HomeBranch extends ConsumerWidget {
       onArea: () => showAreaPicker(context),
       onAccount: () => context.go('/account'),
       onSearch: () {
-        ref.read(previewDiscoveryProvider.notifier).search();
-        context.go('/explore');
+        ref.read(previewDiscoveryProvider.notifier).browse(null);
+        context.push('/home/search');
       },
       onExplore: (category) {
         ref.read(previewDiscoveryProvider.notifier).browse(category);
@@ -170,7 +166,9 @@ class HomeBranch extends ConsumerWidget {
 }
 
 class ExploreBranch extends ConsumerWidget {
-  const ExploreBranch({super.key});
+  const ExploreBranch({super.key, this.dedicatedSearch = false});
+  final bool dedicatedSearch;
+  static final _searchEntry = MarketEntry(focusSearch: true);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -178,17 +176,20 @@ class ExploreBranch extends ConsumerWidget {
     if (ref.watch(liveMarketProvider)) {
       return MarketExplore(
         location: discovery.area,
-        entry: ref.watch(marketEntryProvider),
+        entry: dedicatedSearch ? _searchEntry : ref.watch(marketEntryProvider),
+        dedicatedSearch: dedicatedSearch,
         onArea: () => showAreaPicker(context),
       );
     }
     return ExploreScreen(
       category: discovery.category,
+      dedicatedSearch: dedicatedSearch,
       area: discovery.area,
-      searchRequests: discovery.searchRequests,
+      searchRequests: dedicatedSearch ? 1 : discovery.searchRequests,
       onCategory: ref.read(previewDiscoveryProvider.notifier).browse,
-      onVenue: (venue, day) =>
-          context.push(venueLocation('/explore', venue, day)),
+      onVenue: (venue, day) => context.push(
+        venueLocation(dedicatedSearch ? '/home' : '/explore', venue, day),
+      ),
       saved: ref.watch(savedVenuesProvider),
       toggleSaved: ref.read(savedVenuesProvider.notifier).toggle,
     );
@@ -236,6 +237,7 @@ class AccountBranch extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final area = ref.watch(previewDiscoveryProvider).area;
     final saved = ref.watch(savedVenuesProvider);
+    final appearance = ref.watch(appearanceProvider).value ?? ThemeMode.system;
     if (ref.watch(liveMarketProvider)) return const CustomerAccountScreen();
     return SafeArea(
       child: ListView(
@@ -255,6 +257,13 @@ class AccountBranch extends ConsumerWidget {
             title: Text(area),
             subtitle: const Text('Neighbourhood'),
             onTap: () => showAreaPicker(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.contrast_outlined),
+            title: const Text('Appearance'),
+            subtitle: Text(themeModeLabel(appearance)),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => chooseTheme(context, ref, appearance),
           ),
           if (ref.watch(apiConfigProvider).configured)
             ListTile(
@@ -287,7 +296,16 @@ class _BranchHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Expanded(child: Text(title, style: type(32, weight: 800))),
+      Expanded(
+        child: Text(
+          title,
+          style: type(
+            28,
+            weight: 800,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
+      ),
       if (preview) const PreviewTag(),
     ],
   );
@@ -328,7 +346,10 @@ class _SampleBooking extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(booking.venue.name, style: type(16, weight: 800)),
+                    Text(
+                      booking.venue.name,
+                      style: type(16, weight: 800, color: colors.onSurface),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       "${DateFormat('EEE, d MMM').format(booking.date)} · ${booking.slot.label}",

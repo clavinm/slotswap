@@ -112,8 +112,8 @@ class CustomerAccountScreen extends ConsumerWidget {
                   context,
                   Icons.brightness_6_outlined,
                   'Appearance',
-                  () => _theme(context, ref, appearance),
-                  note: _themeLabel(appearance),
+                  () => chooseTheme(context, ref, appearance),
+                  note: themeModeLabel(appearance),
                 ),
               ],
             ),
@@ -184,44 +184,44 @@ class CustomerAccountScreen extends ConsumerWidget {
     trailing: const Icon(Icons.chevron_right_rounded, size: 20),
     onTap: open,
   );
+}
 
-  String _themeLabel(ThemeMode value) => switch (value) {
-    ThemeMode.system => 'Use device setting',
-    ThemeMode.light => 'Light',
-    ThemeMode.dark => 'Dark',
-  };
+String themeModeLabel(ThemeMode value) => switch (value) {
+  ThemeMode.system => 'Use device setting',
+  ThemeMode.light => 'Light',
+  ThemeMode.dark => 'Dark',
+};
 
-  Future<void> _theme(
-    BuildContext context,
-    WidgetRef ref,
-    ThemeMode current,
-  ) async {
-    final choice = await showModalBottomSheet<ThemeMode>(
-      context: context,
-      showDragHandle: true,
-      sheetAnimationStyle: sheetMotion(context),
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final value in ThemeMode.values)
-              ListTile(
-                title: Text(_themeLabel(value)),
-                trailing: value == current
-                    ? const Icon(Icons.check_rounded)
-                    : null,
-                onTap: () => Navigator.pop(context, value),
-              ),
-          ],
-        ),
+Future<void> chooseTheme(
+  BuildContext context,
+  WidgetRef ref,
+  ThemeMode current,
+) async {
+  final choice = await showModalBottomSheet<ThemeMode>(
+    context: context,
+    showDragHandle: true,
+    sheetAnimationStyle: sheetMotion(context),
+    builder: (context) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final value in ThemeMode.values)
+            ListTile(
+              title: Text(themeModeLabel(value)),
+              trailing: value == current
+                  ? const Icon(Icons.check_rounded)
+                  : null,
+              onTap: () => Navigator.pop(context, value),
+            ),
+        ],
       ),
-    );
-    if (!context.mounted || choice == null) return;
-    try {
-      await ref.read(appearanceProvider.notifier).choose(choice);
-    } catch (error) {
-      if (context.mounted) customerMessage(context, error);
-    }
+    ),
+  );
+  if (!context.mounted || choice == null) return;
+  try {
+    await ref.read(appearanceProvider.notifier).choose(choice);
+  } catch (error) {
+    if (context.mounted) customerMessage(context, error);
   }
 }
 

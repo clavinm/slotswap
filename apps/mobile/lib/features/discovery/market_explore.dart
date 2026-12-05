@@ -21,9 +21,11 @@ class MarketExplore extends ConsumerStatefulWidget {
     required this.location,
     required this.entry,
     required this.onArea,
+    this.dedicatedSearch = false,
   });
   final String location;
   final MarketEntry entry;
+  final bool dedicatedSearch;
   final VoidCallback onArea;
 
   @override
@@ -226,7 +228,8 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
           slivers: [
             SliverAppBar(
               pinned: true,
-              automaticallyImplyLeading: false,
+              automaticallyImplyLeading: widget.dedicatedSearch,
+              leading: widget.dedicatedSearch ? const BackButton() : null,
               titleSpacing: 16,
               backgroundColor: Theme.of(context).scaffoldBackgroundColor,
               toolbarHeight: 66,
@@ -235,6 +238,7 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
                 controller: _search,
                 focus: _focus,
                 hint: 'Search openings',
+                sharedEntry: widget.dedicatedSearch,
                 options: {
                   for (final item in categories.value ?? <MarketCategory>[])
                     item.name,

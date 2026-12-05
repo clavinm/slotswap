@@ -123,7 +123,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               _materialRoute(
                 path: '/home',
                 builder: (_, _) => const HomeBranch(),
-                routes: [venueRoute()],
+                routes: [
+                  _materialRoute(
+                    path: 'search',
+                    builder: (_, _) =>
+                        const ExploreBranch(dedicatedSearch: true),
+                  ),
+                  venueRoute(),
+                ],
               ),
             ],
           ),

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:slotswap_mobile/core/storage/setup_preferences.dart';
@@ -42,7 +43,10 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(LaunchScreen), findsOneWidget);
-    for (var frame = 0; frame < 15; frame++) {
+    if (Platform.isAndroid) await binding.convertFlutterSurfaceToImage();
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    for (var frame = 0; frame < 20; frame++) {
       await tester.pump(const Duration(milliseconds: 55));
     }
     await binding.takeScreenshot('00-launch');
@@ -53,6 +57,17 @@ void main() {
       await tester.pumpAndSettle();
       await binding.takeScreenshot(name);
       expect(tester.takeException(), isNull);
+      if (const bool.fromEnvironment('SLOTSWAP_QA_BOTH_THEMES') &&
+          !name.endsWith('-dark') &&
+          (name == '02-category' || name.compareTo('02-explore') >= 0)) {
+        final previous = tester.platformDispatcher.platformBrightness;
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        await tester.pumpAndSettle();
+        await binding.takeScreenshot('$name-dark');
+        expect(tester.takeException(), isNull);
+        tester.platformDispatcher.platformBrightnessTestValue = previous;
+        await tester.pumpAndSettle();
+      }
       if (const bool.fromEnvironment('SLOTSWAP_RECORD_JOURNEY') &&
           name.compareTo('06-confirmation') <= 0) {
         await tester.runAsync(
@@ -64,17 +79,23 @@ void main() {
     await capture('01-home');
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     await capture('01-home-dark');
-    await tester.tap(find.text('Search courts, salons and more'));
+    await tester.tap(find.bySemanticsLabel('Search courts, salons and more'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Clay');
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await capture('02-search');
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
     await capture('02-search-dark');
     await tester.tap(find.widgetWithText(ListTile, 'Clayline Tennis Club'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Clear filters'));
     await tester.pumpAndSettle();
-    tester.platformDispatcher.clearPlatformBrightnessTestValue();
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
     await tester.pumpAndSettle();
     await capture('02-explore');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Sports courts'));
+    await capture('02-category');
 
     await tester.tap(find.text('Clayline Tennis Club').first);
     await capture('03-venue');
@@ -88,6 +109,8 @@ void main() {
     await tester.tap(find.text('Continue'));
     await capture('05-checkout');
 
+    await tester.tap(find.text('Proceed to payment'));
+    await capture('05-methods');
     await tester.tap(find.text('Pay in demo'));
     await capture('06-confirmation');
     expect(find.text('QR preview only'), findsOneWidget);

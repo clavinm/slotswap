@@ -143,7 +143,9 @@ void main() {
       }
       await tap(appointment);
       await tap(find.text('Reserve and pay'));
-      await waitFor(find.text('Payments'));
+      await waitFor(find.text('Review your booking'));
+      await tap(find.text('Proceed to payment'));
+      await waitFor(find.text('Payment options'));
       await tap(find.text('I accept the test checkout terms'));
       await tap(find.text(Platform.isAndroid ? 'Pay ₹1,500' : 'Pay ₹1,200'));
       await waitFor(find.text('Booking confirmed'));

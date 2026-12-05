@@ -1,40 +1,50 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 import 'motion.dart';
+import 'palette.dart';
+export 'palette.dart';
 
-const orange = Color(0xfffc601d);
+const orange = SlotColors.orange;
 const court = Color(0xff122d25);
 const cream = Color(0xfffff8ef);
-const ink = Color(0xff171717);
-const paper = Color(0xfff7f7f5);
+const ink = SlotColors.ink;
+const paper = SlotColors.canvas;
 
 ThemeData slotTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
+  final background = dark ? SlotColors.night : paper;
   final color = ColorScheme.fromSeed(
     seedColor: orange,
     brightness: brightness,
-    primary: dark ? const Color(0xffff9568) : const Color(0xffaa3511),
+    primary: dark ? SlotColors.darkOrange : const Color(0xff9b3905),
     onPrimary: dark ? ink : Colors.white,
-    surface: dark ? const Color(0xff24201e) : Colors.white,
-    onSurface: dark ? cream : ink,
-    onSurfaceVariant: dark ? const Color(0xffcec5bf) : const Color(0xff605b57),
-    secondary: dark ? const Color(0xff8fdfbd) : const Color(0xff126747),
-    primaryContainer: dark ? const Color(0xff513023) : const Color(0xffffe3d6),
+    surface: dark ? SlotColors.charcoal : Colors.white,
+    onSurface: dark ? SlotColors.snow : ink,
+    onSurfaceVariant: dark ? SlotColors.nightSubtle : SlotColors.subtle,
+    secondary: dark ? const Color(0xff49cb88) : const Color(0xff176934),
+    primaryContainer: dark ? SlotColors.nightSoft : SlotColors.soft,
     onPrimaryContainer: dark
-        ? const Color(0xffffcfba)
-        : const Color(0xff682809),
+        ? const Color(0xffffcaac)
+        : const Color(0xff6d2d0c),
     secondaryContainer: dark
-        ? const Color(0xff413328)
-        : const Color(0xffffe7d9),
-    onSecondaryContainer: dark ? cream : ink,
-    surfaceContainer: dark ? const Color(0xff282320) : const Color(0xfff1eeeb),
-    surfaceContainerHighest: dark
-        ? const Color(0xff342e29)
-        : const Color(0xffede9e6),
-    outlineVariant: dark ? const Color(0xff49413b) : const Color(0xffe0dcd8),
+        ? const Color(0xff173326)
+        : const Color(0xffeaf7ee),
+    onSecondaryContainer: dark
+        ? const Color(0xffc5f2d8)
+        : const Color(0xff185c2f),
+    surfaceContainerLow: dark ? SlotColors.charcoal : const Color(0xfff8f8fa),
+    surfaceContainer: dark ? SlotColors.raised : const Color(0xfff8f8fa),
+    surfaceContainerHighest: dark ? SlotColors.input : const Color(0xffeff0f3),
+    outlineVariant: dark ? SlotColors.nightLine : SlotColors.line,
+    error: dark ? SlotColors.nightDanger : SlotColors.danger,
+    errorContainer: dark
+        ? SlotColors.nightDangerSurface
+        : SlotColors.dangerSurface,
   );
   return ThemeData(
     colorScheme: color,
@@ -46,10 +56,32 @@ ThemeData slotTheme(Brightness brightness) {
       },
     ),
     fontFamily: 'Manrope',
-    scaffoldBackgroundColor: dark ? const Color(0xff12100f) : paper,
-    dividerColor: color.outlineVariant,
+    scaffoldBackgroundColor: background,
+    dividerColor: dark ? SlotColors.nightDivider : SlotColors.divider,
+    chipTheme: ChipThemeData(
+      selectedColor: color.primaryContainer,
+      secondarySelectedColor: color.primaryContainer,
+      checkmarkColor: color.primary,
+    ),
+
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: color.surface,
+      modalBackgroundColor: color.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+    ),
     appBarTheme: AppBarTheme(
-      backgroundColor: dark ? const Color(0xff12100f) : paper,
+      backgroundColor: background,
+      systemOverlayStyle: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: color.surface,
+        systemNavigationBarIconBrightness: dark
+            ? Brightness.light
+            : Brightness.dark,
+      ),
       foregroundColor: color.onSurface,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -133,13 +165,19 @@ class Photo extends StatelessWidget {
 }
 
 class TicketMark extends StatelessWidget {
-  const TicketMark({super.key, this.size = 36, this.progress = 1});
+  const TicketMark({
+    super.key,
+    this.size = 36,
+    this.progress = 1,
+    this.monochrome = false,
+  });
   final double size, progress;
+  final bool monochrome;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: size,
-    child: CustomPaint(painter: _TicketPainter(progress)),
+    child: CustomPaint(painter: _TicketPainter(progress, monochrome)),
   );
 }
 
@@ -182,7 +220,8 @@ class TicketSeal extends StatelessWidget {
 }
 
 class _TicketPainter extends CustomPainter {
-  const _TicketPainter(this.progress);
+  const _TicketPainter(this.progress, this.monochrome);
+  final bool monochrome;
   final double progress;
 
   @override
@@ -212,7 +251,7 @@ class _TicketPainter extends CustomPainter {
             : const Rect.fromLTWH(20, 0, 20, 40),
         doAntiAlias: false,
       );
-      canvas.drawPath(shape, Paint()..color = orange);
+      canvas.drawPath(shape, Paint()..color = monochrome ? ink : orange);
       canvas.restore();
     }
     final bolt = Path()
@@ -226,13 +265,15 @@ class _TicketPainter extends CustomPainter {
     canvas.drawPath(
       bolt,
       Paint()
-        ..color = ink.withValues(alpha: ((progress - .35) / .45).clamp(0, 1)),
+        ..color = (monochrome ? cream : ink).withValues(
+          alpha: ((progress - .35) / .45).clamp(0, 1),
+        ),
     );
   }
 
   @override
   bool shouldRepaint(_TicketPainter oldDelegate) =>
-      oldDelegate.progress != progress;
+      oldDelegate.progress != progress || oldDelegate.monochrome != monochrome;
 }
 
 class Wordmark extends StatelessWidget {
@@ -304,7 +345,7 @@ class _PrimaryActionState extends State<PrimaryAction> {
         style: FilledButton.styleFrom(
           backgroundColor: widget.dark ? court : orange,
           foregroundColor: widget.dark ? cream : ink,
-          minimumSize: const Size(0, 52),
+          minimumSize: const Size(0, SlotSpace.action),
           tapTargetSize: MaterialTapTargetSize.padded,
           textStyle: type(14, weight: 800),
           shape: RoundedRectangleBorder(

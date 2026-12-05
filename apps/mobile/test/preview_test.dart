@@ -36,6 +36,25 @@ void main() {
       expect(find.text('1 opening'), findsOneWidget);
     }
   });
+  testWidgets('dedicated search can clear recent submissions', (tester) async {
+    await tester.pumpWidget(readyPreview());
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Search courts, salons and more'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'kadri tennis');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Search suggestions'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'kadri tennis'), findsOneWidget);
+    await tester.tap(find.text('Clear history'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'kadri tennis'), findsNothing);
+    expect(find.text('Suggested searches'), findsOneWidget);
+  });
   test('formats whole rupees in Indian digit groups', () {
     expect(money(123456), '₹1,23,456');
     expect(money(-1500), '-₹1,500');
@@ -108,8 +127,11 @@ void main() {
 
   for (final size in [
     const Size(320, 568),
+    const Size(360, 800),
     const Size(390, 844),
     const Size(412, 915),
+    const Size(430, 932),
+    const Size(768, 1024),
   ]) {
     testWidgets('priority preview journey fits $size', (tester) async {
       tester.view.devicePixelRatio = 1;
@@ -119,7 +141,7 @@ void main() {
       await tester.pumpWidget(readyPreview());
       await tester.pumpAndSettle();
       await tester.pumpAndSettle();
-      expect(find.text('Good things come\nlast minute.'), findsOneWidget);
+      expect(find.text('Big plans.\nSmall prices.'), findsOneWidget);
       await tester.tap(find.text('Explore'));
       await tester.pumpAndSettle();
       expect(find.text('4 openings'), findsOneWidget);
@@ -144,6 +166,8 @@ void main() {
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect(find.text('Checkout'), findsOneWidget);
+      await tester.tap(find.text('Proceed to payment'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Pay in demo'));
       await tester.pumpAndSettle();
       expect(find.text('QR preview only'), findsOneWidget);

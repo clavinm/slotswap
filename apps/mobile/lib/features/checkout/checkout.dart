@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../preview/fixtures.dart';
 import '../../shared/design.dart';
 import '../../shared/motion.dart';
+import 'checkout_components.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen(this.booking, {super.key, required this.onPaid});
@@ -18,197 +19,163 @@ class CheckoutScreen extends StatefulWidget {
 class _CheckoutState extends State<CheckoutScreen> {
   int method = 0;
   bool submitted = false;
+  bool showMethods = false;
   static const methods = [
     ('Test UPI', 'Simulated instant payment', Icons.qr_code_rounded),
-    ('Test card', 'Simulated card payment', Icons.credit_card_rounded),
+    ('Test card', 'Simulated credit or debit card', Icons.credit_card_rounded),
+    (
+      'Test wallet',
+      'Simulated digital wallet',
+      Icons.account_balance_wallet_outlined,
+    ),
   ];
 
   @override
   Widget build(BuildContext context) {
     final b = widget.booking;
-    final c = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Checkout', style: type(20, weight: 800)),
-        actions: const [
-          Padding(padding: EdgeInsets.only(right: 16), child: PreviewTag()),
-        ],
-      ),
-      bottomNavigationBar: BookingDock(
-        caption: 'Demo total',
-        amount: money(b.slot.price),
-        action: PrimaryAction(
-          'Pay in demo',
-          icon: Icons.lock_outline_rounded,
-          onPressed: submitted
-              ? null
-              : () {
-                  setState(() => submitted = true);
-                  final receipt = PreviewReceipt(b, methods[method].$1);
-                  widget.onPaid(receipt);
-                },
+    final colors = Theme.of(context).colorScheme;
+    final savings = b.venue.original - b.slot.price;
+    return PopScope(
+      canPop: !showMethods,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && showMethods) setState(() => showMethods = false);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: showMethods
+              ? BackButton(onPressed: () => setState(() => showMethods = false))
+              : null,
+          title: Text(
+            showMethods ? 'Payment options' : 'Checkout',
+            style: type(23, weight: 800),
+          ),
+          actions: const [
+            Padding(padding: EdgeInsets.only(right: 16), child: PreviewTag()),
+          ],
         ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
-        children: [
-          _Panel(
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: SizedBox(
-                    width: 67,
-                    height: 72,
-                    child: Photo(b.venue.photos.first),
-                  ),
+        bottomNavigationBar: showMethods
+            ? BookingDock(
+                caption: 'Demo total',
+                amount: money(b.slot.price),
+                action: PrimaryAction(
+                  'Pay in demo',
+                  icon: Icons.lock_outline_rounded,
+                  onPressed: submitted
+                      ? null
+                      : () {
+                          setState(() => submitted = true);
+                          widget.onPaid(PreviewReceipt(b, methods[method].$1));
+                        },
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(b.venue.name, style: type(17, weight: 800)),
-                      const SizedBox(height: 5),
-                      Text(
-                        '${DateFormat('EEE, d MMM').format(b.date)} · ${b.slot.label}',
-                        style: type(13),
+              )
+            : ReviewDock(
+                total: b.slot.price * 100,
+                onProceed: () => setState(() => showMethods = true),
+              ),
+        body: ListView(
+          key: ValueKey(showMethods),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          children: [
+            if (!showMethods) ...[
+              Text('Review your booking', style: type(25, weight: 850)),
+              const SizedBox(height: 12),
+            ],
+            CheckoutSurface(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(11),
+                      child: SizedBox(
+                        width: 68,
+                        height: 76,
+                        child: Photo(b.venue.photos.first),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${b.resource} · ${b.venue.area}',
-                        style: type(12, color: c.onSurfaceVariant),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(b.venue.name, style: type(17, weight: 800)),
+                          const SizedBox(height: 5),
+                          Text(
+                            '${DateFormat('EEE, d MMM').format(b.date)} · ${b.slot.label}',
+                            style: type(13),
+                          ),
+                          Text(
+                            '${b.resource} · ${b.venue.area}',
+                            style: type(12, color: colors.onSurfaceVariant),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: court,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.science_outlined,
-                  color: Color(0xffffa987),
-                  size: 21,
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    'Sample checkout. No charge or reservation is made.',
-                    style: type(12, color: cream, height: 1.35),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 17),
-          Text('Payment method', style: type(21, weight: 800)),
-          const SizedBox(height: 8),
-          for (final (index, option) in methods.indexed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Semantics(
-                selected: method == index,
-                button: true,
-                child: Material(
-                  color: c.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: method == index ? c.primary : c.outlineVariant,
                     ),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    onTap: () => setState(() => method = index),
-                    leading: Icon(option.$3, color: c.primary, size: 23),
-                    title: Text(option.$1, style: type(14, weight: 800)),
-                    subtitle: Text(
-                      option.$2,
-                      style: type(11, color: c.onSurfaceVariant),
-                    ),
-                    trailing: Icon(
-                      method == index
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_unchecked,
-                      color: method == index ? c.primary : c.onSurfaceVariant,
-                      size: 19,
-                    ),
-                  ),
+                  ],
                 ),
               ),
             ),
-          const SizedBox(height: 12),
-          Text('Bill details', style: type(21, weight: 800)),
-          const SizedBox(height: 8),
-          _Panel(
-            child: Column(
-              children: [
-                _BillLine('Appointment price', money(b.venue.original)),
-                if (b.slot.price < b.venue.original)
-                  _BillLine(
-                    'Opening discount',
-                    '−${money(b.venue.original - b.slot.price)}',
-                    color: c.primary,
+            const SizedBox(height: 12),
+            if (savings > 0) ...[
+              CheckoutSavings(savings * 100),
+              const SizedBox(height: 12),
+            ],
+            if (showMethods) ...[
+              Text('Simulated payment methods', style: type(19, weight: 800)),
+              const SizedBox(height: 8),
+              for (final (index, option) in methods.indexed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Semantics(
+                    selected: method == index,
+                    button: true,
+                    child: Material(
+                      color: method == index
+                          ? colors.primaryContainer
+                          : colors.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(13),
+                        side: BorderSide(
+                          color: method == index
+                              ? colors.primary
+                              : colors.outlineVariant,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        onTap: () {
+                          selectionFeedback(context);
+                          setState(() => method = index);
+                        },
+                        leading: Icon(option.$3, color: colors.primary),
+                        title: Text(option.$1, style: type(15, weight: 800)),
+                        subtitle: Text(
+                          option.$2,
+                          style: type(12, color: colors.onSurfaceVariant),
+                        ),
+                        trailing: PaymentChoice(selected: method == index),
+                      ),
+                    ),
                   ),
-                const _BillLine('Additional fees', '₹0'),
-                const Divider(height: 14),
-                _BillLine('Total payable', money(b.slot.price), strong: true),
-              ],
+                ),
+              const SizedBox(height: 5),
+            ],
+            CheckoutBill(
+              original: b.venue.original * 100,
+              savings: savings * 100,
+              fees: 0,
+              total: b.slot.price * 100,
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Panel extends StatelessWidget {
-  const _Panel({required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.outlineVariant),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: child,
-    );
-  }
-}
-
-class _BillLine extends StatelessWidget {
-  const _BillLine(this.label, this.value, {this.strong = false, this.color});
-  final String label, value;
-  final bool strong;
-  final Color? color;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: type(strong ? 14 : 12, weight: strong ? 800 : 650),
-          ),
+            const SizedBox(height: 12),
+            Text(
+              'Sample checkout. No charge or reservation is made.',
+              style: type(13, color: colors.onSurfaceVariant),
+            ),
+          ],
         ),
-        Text(value, style: type(strong ? 15 : 12, weight: 800, color: color)),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class ConfirmationScreen extends StatelessWidget {

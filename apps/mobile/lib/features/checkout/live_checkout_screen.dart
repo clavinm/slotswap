@@ -260,53 +260,97 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
         booking.status == 'RESERVED' &&
         booking.payment == null &&
         booking.simulation) {
-      if (_submittingPayment && _busy) {
-        return Scaffold(
-          appBar: AppBar(title: const Text('Test payment')),
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: 1),
-                    duration: motionDuration(context, entranceMotion),
-                    builder: (_, progress, _) =>
-                        TicketMark(size: 74, progress: progress),
-                  ),
-                  const SizedBox(height: 18),
-                  Text('Processing test payment', style: type(23, weight: 800)),
-                  const SizedBox(height: 8),
-                  Text(marketMoney(booking.total), style: type(21)),
-                  const SizedBox(height: 18),
-                  const SizedBox(
-                    width: 112,
-                    child: MotionProgress('Awaiting payment confirmation'),
-                  ),
-                ],
-              ),
+      final processing = _submittingPayment && _busy;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Offstage(
+            offstage: processing,
+            child: NativePaymentScreen(
+              booking: booking,
+              holdSeconds: _holdSeconds,
+              busy: _busy,
+              canPay: !_unverified,
+              onCheck: _unverified && !_busy ? _refresh : null,
+              error: error,
+              onPay: (method, outcome) async {
+                if (_busy) return;
+                _submittingPayment = true;
+                try {
+                  await _command(
+                    (api) => api.start(widget.id, method, outcome),
+                  );
+                } finally {
+                  _submittingPayment = false;
+                }
+              },
+              onCancel: booking.canCancel && !_busy ? _askCancel : null,
             ),
           ),
-        );
-      }
-      return NativePaymentScreen(
-        booking: booking,
-        holdSeconds: _holdSeconds,
-        busy: _busy,
-        canPay: !_unverified,
-        onCheck: _unverified && !_busy ? _refresh : null,
-        error: error,
-        onPay: (method, outcome) async {
-          if (_busy) return;
-          _submittingPayment = true;
-          try {
-            await _command((api) => api.start(widget.id, method, outcome));
-          } finally {
-            _submittingPayment = false;
-          }
-        },
-        onCancel: booking.canCancel && !_busy ? _askCancel : null,
+          if (processing)
+            Scaffold(
+              appBar: AppBar(title: const Text('Test payment')),
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Semantics(
+                        liveRegion: true,
+                        label: 'Awaiting test payment confirmation',
+                        child: ExcludeSemantics(
+                          child: SizedBox.square(
+                            dimension: 102,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                if (MediaQuery.disableAnimationsOf(context))
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .outlineVariant,
+                                        width: 2,
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  const Positioned.fill(
+                                    child: CircularProgressIndicator(
+                                      color: SlotColors.orange,
+                                      strokeWidth: 3,
+                                    ),
+                                  ),
+                                TweenAnimationBuilder<double>(
+                                  tween: Tween(begin: 0, end: 1),
+                                  duration: motionDuration(
+                                    context,
+                                    entranceMotion,
+                                  ),
+                                  builder: (_, progress, _) =>
+                                      TicketMark(size: 70, progress: progress),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        'Processing test payment',
+                        style: type(23, weight: 800),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(marketMoney(booking.total), style: type(21)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
       );
     }
     if (booking == null) {

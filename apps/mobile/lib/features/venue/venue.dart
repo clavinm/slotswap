@@ -305,10 +305,12 @@ class _SlotState extends State<SlotScreen> {
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(53, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 9),
-                      backgroundColor: active ? court : c.surface,
-                      foregroundColor: active ? cream : c.onSurface,
+                      backgroundColor: active ? c.primaryContainer : c.surface,
+                      foregroundColor: active
+                          ? c.onPrimaryContainer
+                          : c.onSurface,
                       side: BorderSide(
-                        color: active ? court : c.outlineVariant,
+                        color: active ? c.primary : c.outlineVariant,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(11),
@@ -471,9 +473,9 @@ class _SlotTile extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 49),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-          backgroundColor: active ? court : c.surface,
-          foregroundColor: active ? cream : c.onSurface,
-          side: BorderSide(color: active ? court : c.outlineVariant),
+          backgroundColor: active ? c.primaryContainer : c.surface,
+          foregroundColor: active ? c.onPrimaryContainer : c.onSurface,
+          side: BorderSide(color: active ? c.primary : c.outlineVariant),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
@@ -481,7 +483,16 @@ class _SlotTile extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(slot.label, style: type(13, weight: 800)),
+            Wrap(
+              spacing: 5,
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (active)
+                  Icon(Icons.check_circle_rounded, size: 13, color: c.primary),
+                Text(slot.label, style: type(13, weight: 800)),
+              ],
+            ),
             Wrap(
               spacing: 4,
               alignment: WrapAlignment.center,
@@ -494,9 +505,7 @@ class _SlotTile extends StatelessWidget {
                       : 'Booked',
                   style: type(
                     11,
-                    color: active
-                        ? const Color(0xffb8e6c9)
-                        : c.onSurfaceVariant,
+                    color: active ? c.onPrimaryContainer : c.onSurfaceVariant,
                   ),
                 ),
                 if (available && slot.price < original)
@@ -504,7 +513,7 @@ class _SlotTile extends StatelessWidget {
                     money(original),
                     style: type(
                       10,
-                      color: active ? cream : c.onSurfaceVariant,
+                      color: active ? c.onPrimaryContainer : c.onSurfaceVariant,
                     ).copyWith(decoration: TextDecoration.lineThrough),
                   ),
               ],

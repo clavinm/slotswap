@@ -452,7 +452,13 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
                   for (final day in days)
                     ChoiceChip(
                       chipAnimationStyle: chipMotion(context),
-                      label: Text(DateFormat('EEE d').format(day)),
+                      label: Text(
+                        day == _today
+                            ? 'Today'
+                            : day == _today.add(const Duration(days: 1))
+                            ? 'Tomorrow'
+                            : DateFormat('EEE d').format(day),
+                      ),
                       selected: day == _date,
                       showCheckmark: false,
                       onSelected: day == _date
@@ -591,7 +597,7 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
             : '${DateFormat('h:mm a').format(marketLocalTime(selected.startsAt, venue.timezone))} · ${selected.resource}',
         details: selected == null
             ? null
-            : '${venue.name} · ${DateFormat('EEE, d MMM').format(marketLocalTime(selected.startsAt, venue.timezone))} · ${selected.endsAt.difference(selected.startsAt).inMinutes} min',
+            : '${venue.name} · ${DateFormat('EEE, d MMM').format(marketLocalTime(selected.startsAt, venue.timezone))} · ${selected.endsAt.difference(selected.startsAt).inMinutes} min${quote != null && quote.original > quote.price ? '\nSlot price ${marketMoney(quote.original)} · Saving ${marketMoney(quote.original - quote.price)}' : ''}',
         action: _reserving ? 'Reserving…' : 'Reserve and pay',
         onPressed: ready ? _reserve : null,
       ),
@@ -781,7 +787,17 @@ class _SlotTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(time, style: type(17, weight: 800)),
+                  Row(
+                    children: [
+                      Expanded(child: Text(time, style: type(17, weight: 800))),
+                      if (selected)
+                        Icon(
+                          Icons.check_circle_rounded,
+                          color: colors.primary,
+                          size: 18,
+                        ),
+                    ],
+                  ),
                   const SizedBox(height: 3),
                   Text(
                     slot.resource,

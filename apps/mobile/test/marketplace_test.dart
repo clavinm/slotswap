@@ -203,6 +203,16 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       const id = 'b6b3a214-97a1-4eb6-a38e-ff16feaf09a3';
       final adapter = _MarketAdapter((options) {
+        if (options.path == '/api/marketplace/categories') {
+          return _json({
+            'items': [
+              {'id': 'sport', 'name': 'Sports courts'},
+              {'id': 'studio', 'name': 'Film and portrait photography studios'},
+              {'id': 'beauty', 'name': 'Salons and styling'},
+              {'id': 'game', 'name': 'Gaming centres'},
+            ],
+          });
+        }
         if (options.queryParameters['collection'] == 'tonight') {
           return _page([
             {..._offer('Tonight Arena', id), 'businessId': id, 'branchId': id},
@@ -258,7 +268,16 @@ void main() {
       });
       await tester.pumpWidget(_app(_client(adapter)));
       await tester.pumpAndSettle();
-      expect(find.text('Sports courts'), findsOneWidget);
+      final sports = find.text('Sports courts');
+      if (sports.hitTestable().evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          sports,
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+      }
+      expect(sports, findsOneWidget);
       expect(find.text('Recently cancelled slots'), findsNothing);
       final venue = find.text('Tonight Arena');
       await tester.scrollUntilVisible(

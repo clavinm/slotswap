@@ -167,7 +167,7 @@ class _MarketOfferCardState extends ConsumerState<MarketOfferCard> {
           if (offer.savings > 0 && !grid)
             Text(
               'Save ${marketMoney(offer.savings)}',
-              style: type(11, weight: 800, color: colors.primary),
+              style: type(11, weight: 800, color: SlotColors.success(context)),
             ),
           if (cutoff != null && !compact)
             Padding(

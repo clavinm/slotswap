@@ -15,7 +15,7 @@ flutter devices
 flutter run -d <device-id>
 ```
 
-On a fresh install, swipe through onboarding or choose **Skip**, then select a Mangaluru neighbourhood. Guests can go straight to Home and Explore. To try the fixture booking, choose **Mangaluru** or **Kadri**, open Explore, and select **Clayline Tennis Club**. Choose **6:00 PM**, continue to checkout and select **Pay in demo**. Choose **View sample booking** to reopen the ticket during the current app session. Replay the introduction from **Account → Preview onboarding**.
+On a fresh install, swipe through onboarding or choose **Skip**, then select a Mangaluru neighbourhood. Guests can go straight to Home and Explore. To try the fixture booking, choose **Mangaluru** or **Kadri**, open Explore, and select **Clayline Tennis Club**. Choose **6:00 PM**, continue to checkout, choose **Proceed to payment**, and select **Pay in demo**. Choose **View sample booking** to reopen the ticket during the current app session. Replay the introduction from **Account → Preview onboarding**.
 
 See the [iPhone screenshots and booking walkthrough](../../docs/mobile/m1/README.md).
 

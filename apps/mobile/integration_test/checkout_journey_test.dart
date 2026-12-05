@@ -12,7 +12,9 @@ import 'package:uuid/uuid.dart';
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('live reservation, simulated payment and server-issued ticket', (
+  const pending = bool.fromEnvironment('SLOTSWAP_CAPTURE_PENDING');
+  const decline = bool.fromEnvironment('SLOTSWAP_CAPTURE_DECLINE');
+  testWidgets('live reservation and simulated payment (decline: $decline)', (
     tester,
   ) async {
     final previousErrorHandler = FlutterError.onError;
@@ -103,7 +105,9 @@ void main() {
     }
     await tap(find.text('Choose a time'));
     await waitFor(find.text('Day at a glance'));
-    if (Platform.isAndroid) await tap(find.text('1:00 PM'));
+    if (Platform.isAndroid) {
+      await tap(find.text('1:00 PM'));
+    }
     if (const bool.fromEnvironment('SLOTSWAP_CAPTURE_DARK')) {
       await capture('00-live-slots');
     }
@@ -115,7 +119,10 @@ void main() {
       await fill('auth-password', const Uuid().v4());
       await tap(find.widgetWithText(FilledButton, 'Create an account'));
     }
-    await waitFor(find.text('Payments'));
+    await waitFor(find.text('Review your booking'));
+    await capture('00-booking-review');
+    await tap(find.text('Proceed to payment'));
+    await waitFor(find.text('Payment options'));
     expect(find.text('Test mode'), findsOneWidget);
     expect(find.textContaining('No money is charged'), findsOneWidget);
     final payLabel = Platform.isAndroid ? 'Pay ₹1,500' : 'Pay ₹780';
@@ -140,25 +147,30 @@ void main() {
     );
     await tester.pumpAndSettle();
     await capture('03-bill');
-    if (const bool.fromEnvironment('SLOTSWAP_CAPTURE_DECLINE')) {
+    if (decline || pending) {
       await tester.scrollUntilVisible(
         find.text('Test outcome'),
         110,
         scrollable: find.byType(Scrollable).first,
       );
       await tap(find.text('Test outcome'));
-      await tap(find.text('Failure'));
+      await tap(find.text(decline ? 'Failure' : 'Pending'));
       await tester.tap(pay);
       await tester.pump();
       if (find.text('Processing test payment').evaluate().isNotEmpty) {
         await binding.takeScreenshot('processing');
       }
-      await waitFor(find.text('Payment unsuccessful'));
-      await capture('payment-failure');
-      return;
+      if (decline) {
+        await waitFor(find.text('Payment unsuccessful'));
+        await capture('payment-failure');
+        return;
+      }
+      await waitFor(find.text('Payment pending'));
+      await capture('payment-pending');
+      await tap(find.text('Complete simulated payment'));
     }
 
-    await tap(pay);
+    if (!pending) await tap(pay);
     await waitFor(find.text('Booking confirmed'));
     await capture('04-confirmation');
     await tap(find.text('Show check-in QR'));

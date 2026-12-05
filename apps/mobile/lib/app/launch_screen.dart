@@ -57,9 +57,12 @@ class _LaunchScreenState extends ConsumerState<LaunchScreen> {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.light,
+    value: SystemUiOverlayStyle.dark.copyWith(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: SlotColors.orange,
+    ),
     child: Scaffold(
-      backgroundColor: court,
+      backgroundColor: SlotColors.orange,
       body: SafeArea(
         child: Center(
           child: SizedBox(
@@ -71,23 +74,27 @@ class _LaunchScreenState extends ConsumerState<LaunchScreen> {
                   tween: Tween(begin: 0, end: 1),
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
-                      : const Duration(milliseconds: 590),
+                      : const Duration(milliseconds: 980),
                   builder: (context, progress, _) => Column(
                     children: [
-                      TicketMark(size: 78, progress: progress),
+                      TicketMark(
+                        size: 82,
+                        progress: progress,
+                        monochrome: true,
+                      ),
                       const SizedBox(height: 12),
                       Opacity(
                         opacity: ((progress - .28) / .5).clamp(0, 1),
                         child: Text(
                           'slotswap.',
-                          style: type(34, color: cream, weight: 800),
+                          style: type(34, color: ink, weight: 800),
                         ),
                       ),
                       Opacity(
                         opacity: ((progress - .65) / .35).clamp(0, 1),
                         child: Text(
-                          'Local openings, yours to book.',
-                          style: type(14, color: cream),
+                          'Good things come last minute.',
+                          style: type(14, color: ink),
                         ),
                       ),
                     ],
@@ -97,7 +104,7 @@ class _LaunchScreenState extends ConsumerState<LaunchScreen> {
                 if (failed) ...[
                   const Text(
                     'Could not load your preferences.',
-                    style: TextStyle(color: cream),
+                    style: TextStyle(color: ink),
                   ),
                   const SizedBox(height: 12),
                   PrimaryAction(
@@ -109,19 +116,10 @@ class _LaunchScreenState extends ConsumerState<LaunchScreen> {
                   ),
                   TextButton(
                     onPressed: () => context.go('/home'),
-                    style: TextButton.styleFrom(foregroundColor: cream),
+                    style: TextButton.styleFrom(foregroundColor: ink),
                     child: const Text('Continue as guest'),
                   ),
-                ] else
-                  const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      color: orange,
-                      strokeWidth: 2,
-                      semanticsLabel: 'Starting SlotSwap',
-                    ),
-                  ),
+                ],
               ],
             ),
           ),

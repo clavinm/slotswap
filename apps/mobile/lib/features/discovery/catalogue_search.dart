@@ -1,7 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'home_campaign.dart';
 
 import '../../shared/design.dart';
+import '../../shared/motion.dart';
 
 bool _nearWord(String typed, String word) {
   if (typed == word) return true;
@@ -62,32 +66,123 @@ class CatalogueSearch extends StatefulWidget {
     required this.onChanged,
     required this.onSubmitted,
     required this.hint,
+    this.sharedEntry = false,
   });
   final TextEditingController controller;
   final FocusNode focus;
   final Iterable<String> options;
   final ValueChanged<String> onChanged, onSubmitted;
   final String hint;
+  final bool sharedEntry;
 
   @override
   State<CatalogueSearch> createState() => _CatalogueSearchState();
 }
 
 class _CatalogueSearchState extends State<CatalogueSearch> {
+  static const _historyKey = 'slotswap.catalogue.searches.v1';
+  SharedPreferencesAsync get _preferences => SharedPreferencesAsync();
   final recent = <String>[];
   final known = <String>{};
   bool keyboardSelecting = false;
+  bool _historyChanged = false;
 
   @override
   void initState() {
     super.initState();
     _rememberOptions();
+    _restore();
   }
 
   @override
   void didUpdateWidget(CatalogueSearch oldWidget) {
     super.didUpdateWidget(oldWidget);
     _rememberOptions();
+  }
+
+  Future<void> _restore() async {
+    try {
+      final saved = await _preferences.getStringList(_historyKey);
+      if (mounted && !_historyChanged && saved != null) {
+        setState(() => recent.addAll(saved.take(5)));
+      }
+    } on Object catch (_) {
+      // A search is usable when local storage is unavailable.
+    }
+  }
+
+  Future<void> _save() async {
+    try {
+      await _preferences.setStringList(_historyKey, List.of(recent));
+    } on Object catch (_) {}
+  }
+
+  Future<void> _showSuggestions() async {
+    widget.focus.unfocus();
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      sheetAnimationStyle: sheetMotion(context),
+      builder: (context) => SafeArea(
+        top: false,
+        child: StatefulBuilder(
+          builder: (context, update) => ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            children: [
+              if (recent.isNotEmpty) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Recent searches',
+                        style: type(18, weight: 800),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        _historyChanged = true;
+                        update(recent.clear);
+                        _save();
+                      },
+                      child: const Text('Clear history'),
+                    ),
+                  ],
+                ),
+                for (final query in recent)
+                  ListTile(
+                    leading: const Icon(Icons.history),
+                    title: Text(
+                      query,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => Navigator.pop(context, query),
+                  ),
+              ],
+              Text('Suggested searches', style: type(18, weight: 800)),
+              const SizedBox(height: 6),
+              if (known.isEmpty)
+                const Text('Search for a venue, service or neighbourhood.'),
+              for (final query in known.take(6))
+                ListTile(
+                  leading: const Icon(Icons.search),
+                  title: Text(
+                    query,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => Navigator.pop(context, query),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || chosen == null) return;
+    widget.controller.text = chosen;
+    submit(chosen);
   }
 
   void _rememberOptions() {
@@ -101,9 +196,11 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
     keyboardSelecting = false;
     final query = input.trim();
     if (query.isNotEmpty) {
+      _historyChanged = true;
       recent.removeWhere((value) => value.toLowerCase() == query.toLowerCase());
       recent.insert(0, query);
       if (recent.length > 5) recent.removeLast();
+      _save();
     }
     widget.focus.unfocus();
     widget.onSubmitted(query);
@@ -112,7 +209,7 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return LayoutBuilder(
+    final field = LayoutBuilder(
       builder: (context, size) => RawAutocomplete<String>(
         textEditingController: widget.controller,
         focusNode: widget.focus,
@@ -159,7 +256,11 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
               suffixIcon: ListenableBuilder(
                 listenable: controller,
                 builder: (_, _) => controller.text.isEmpty
-                    ? const SizedBox.shrink()
+                    ? IconButton(
+                        tooltip: 'Search suggestions',
+                        onPressed: _showSuggestions,
+                        icon: const Icon(Icons.history_rounded),
+                      )
                     : IconButton(
                         tooltip: 'Clear search',
                         icon: const Icon(Icons.close_rounded),
@@ -170,7 +271,9 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
                       ),
               ),
               filled: true,
-              fillColor: colors.surface,
+              fillColor: Theme.of(context).brightness == Brightness.dark
+                  ? SlotColors.input
+                  : colors.surface,
               contentPadding: const EdgeInsets.symmetric(
                 vertical: 12,
                 horizontal: 14,
@@ -230,5 +333,11 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
         ),
       ),
     );
+    return widget.sharedEntry && !MediaQuery.disableAnimationsOf(context)
+        ? Hero(
+            tag: homeSearchHero,
+            child: Material(type: MaterialType.transparency, child: field),
+          )
+        : field;
   }
 }

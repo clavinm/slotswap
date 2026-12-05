@@ -57,6 +57,7 @@ void main() {
       await capture('$prefix-slots');
       await tap(find.text('Continue'));
       await capture('$prefix-checkout');
+      await tap(find.text('Proceed to payment'));
       await tap(find.text('Pay in demo'));
       await capture('$prefix-confirmation');
       expect(find.text('QR preview only'), findsOneWidget);

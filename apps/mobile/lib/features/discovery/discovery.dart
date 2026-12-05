@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'catalogue_search.dart';
 import 'category_art.dart';
+import 'home_campaign.dart';
 import '../../preview/fixtures.dart';
 import '../../shared/design.dart';
 import '../../shared/motion.dart';
@@ -29,63 +30,89 @@ class HomeScreen extends StatelessWidget {
     final nearby = area == 'Mangaluru'
         ? venues
         : venues.where((venue) => venue.area == area).toList();
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        key: const PageStorageKey('home'),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        children: [
-          HomeMasthead(area: area, onArea: onArea, onAccount: onAccount),
-          const SizedBox(height: 10),
-          SearchEntry(onTap: onSearch),
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Align(alignment: Alignment.centerLeft, child: PreviewTag()),
+    return CustomScrollView(
+      key: const PageStorageKey('home'),
+      slivers: [
+        CampaignSearchHeader(
+          onSearch: onSearch,
+          masthead: HomeMasthead(
+            area: area,
+            onArea: onArea,
+            onAccount: onAccount,
           ),
-          const SizedBox(height: 16),
-          _HomeFeature(onTap: () => onVenue(nearby.first), venue: nearby.first),
-          const SizedBox(height: 23),
-          Text('Find your thing', style: type(23, weight: 800)),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              for (final category in Category.values)
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      right: category == Category.values.last ? 0 : 8,
-                    ),
-                    child: _CategoryTile(category, () => onExplore(category)),
-                  ),
+        ),
+        SliverToBoxAdapter(
+          child: CampaignHero(
+            headline: 'Big plans.\nSmall prices.',
+            detail: 'Good things come last minute.',
+            photo: nearby.firstOrNull?.photos.first ?? 'tennis',
+            label: 'Explore deals',
+            action: () => onExplore(null),
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const PreviewTag(),
+                const SizedBox(height: 12),
+                Text("What's your plan today?", style: type(22, weight: 800)),
+                const SizedBox(height: 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (i, category) in Category.values.indexed) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: _CategoryTile(
+                          category,
+                          () => onExplore(category),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(
-                child: Text('Openings near you', style: type(23, weight: 800)),
-              ),
-              TextButton(
-                onPressed: () => onExplore(null),
-                child: const Text('See all'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          for (final venue in nearby)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: DealTile(
-                venue,
-                horizontal: true,
-                saved: saved.contains(venue),
-                onOpen: () => onVenue(venue),
-                onSave: () => toggleSaved(venue),
-              ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Openings near you',
+                        style: type(22, weight: 800),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => onExplore(null),
+                      child: const Text('See all'),
+                    ),
+                  ],
+                ),
+              ],
             ),
-        ],
-      ),
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          sliver: SliverList.builder(
+            itemCount: nearby.length,
+            itemBuilder: (context, index) {
+              final venue = nearby[index];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: DealTile(
+                  venue,
+                  horizontal: true,
+                  saved: saved.contains(venue),
+                  onOpen: () => onVenue(venue),
+                  onSave: () => toggleSaved(venue),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -172,160 +199,6 @@ class HomeMasthead extends StatelessWidget {
   }
 }
 
-class SearchEntry extends StatelessWidget {
-  const SearchEntry({
-    super.key,
-    required this.onTap,
-    this.prompt = 'Search courts, salons and more',
-  });
-  final String prompt;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: c.surface,
-            border: Border.all(color: c.outlineVariant),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: c.primaryContainer,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(7),
-                  child: Icon(
-                    Icons.search_rounded,
-                    color: c.onPrimaryContainer,
-                    size: 19,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 150),
-                  layoutBuilder: (current, previous) => Stack(
-                    alignment: Alignment.centerLeft,
-                    children: [...previous, if (current != null) current],
-                  ),
-                  child: Text(
-                    prompt,
-                    key: ValueKey(prompt),
-                    style: type(13, color: c.onSurfaceVariant),
-                  ),
-                ),
-              ),
-              Icon(Icons.arrow_forward_rounded, color: c.primary, size: 18),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HomeFeature extends StatelessWidget {
-  const _HomeFeature({required this.onTap, required this.venue});
-  final VoidCallback onTap;
-  final Venue venue;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(19),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(19),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: Photo(
-                venue.photos.first,
-                alignment: Alignment.centerRight,
-              ),
-            ),
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    stops: const [0.04, .57, 1],
-                    colors: [
-                      court,
-                      court.withValues(alpha: .78),
-                      court.withValues(alpha: .12),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 21, 18, 17),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Good things come\nlast minute.',
-                    style: type(34, height: 1.02, weight: 800, color: cream),
-                  ),
-                  const SizedBox(height: 9),
-                  Text(
-                    'Book a local opening for less.',
-                    style: type(12, color: const Color(0xffd5e2d6)),
-                  ),
-                  const SizedBox(height: 15),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: orange,
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              'See this opening',
-                              style: type(12, weight: 800, color: ink),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          const Icon(
-                            Icons.north_east_rounded,
-                            size: 14,
-                            color: ink,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 class _CategoryTile extends StatelessWidget {
   const _CategoryTile(this.category, this.onTap);
   final Category category;
@@ -334,7 +207,10 @@ class _CategoryTile extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     child: InkWell(
-      onTap: onTap,
+      onTap: () {
+        selectionFeedback(context);
+        onTap();
+      },
       borderRadius: BorderRadius.circular(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -363,6 +239,7 @@ class ExploreScreen extends StatefulWidget {
     required this.category,
     required this.area,
     required this.searchRequests,
+    this.dedicatedSearch = false,
     required this.onCategory,
     required this.onVenue,
     required this.saved,
@@ -371,6 +248,7 @@ class ExploreScreen extends StatefulWidget {
   final Category? category;
   final String area;
   final int searchRequests;
+  final bool dedicatedSearch;
   final ValueChanged<Category?> onCategory;
   final void Function(Venue, int) onVenue;
   final ValueChanged<Venue> toggleSaved;
@@ -606,7 +484,13 @@ class _ExploreState extends State<ExploreScreen> {
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 7),
             child: Row(
               children: [
-                Expanded(child: Text('Explore', style: type(33, weight: 800))),
+                if (widget.dedicatedSearch) const BackButton(),
+                Expanded(
+                  child: Text(
+                    widget.dedicatedSearch ? 'Search' : 'Explore',
+                    style: type(28, weight: 800),
+                  ),
+                ),
                 const PreviewTag(),
               ],
             ),
@@ -620,12 +504,13 @@ class _ExploreState extends State<ExploreScreen> {
                     controller: searchField,
                     focus: searchFocus,
                     hint: 'Find a venue or service',
+                    sharedEntry: widget.dedicatedSearch,
                     options: {
+                      for (final category in Category.values) category.label,
                       for (final venue in venues) ...[
                         venue.name,
                         venue.service,
                         venue.area,
-                        venue.category.label,
                       ],
                     },
                     onChanged: (_) => setState(() {}),
