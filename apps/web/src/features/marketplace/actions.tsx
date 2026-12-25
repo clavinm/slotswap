@@ -25,25 +25,4 @@ export function AccountName({ name }: { name: string }) {
     </ActionForm>
   );
 }
-export function ReserveSelection({
-  slotId,
-  dealId,
-  price,
-}: {
-  slotId: string;
-  dealId: string | null;
-  price: number;
-}) {
-  return (
-    <ActionForm
-      endpoint="/api/bookings/reserve"
-      build={() => ({
-        slotId,
-        dealId: dealId ?? undefined,
-        expectedPricePaise: price,
-      })}
-      submit="Reserve this appointment"
-      go={() => "/workspace/customer"}
-    />
-  );
-}
+export {BookingOffers as ReserveSelection} from "./booking-offers";

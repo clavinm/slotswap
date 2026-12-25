@@ -1,7 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect width="1024" height="1024" fill="#FC8019"/>
-  <g transform="rotate(-8 512 512)">
-    <path fill="#161A24" d="M266 303h492c44 0 80 36 80 80v79a50 50 0 0 0 0 100v79c0 44-36 80-80 80H266c-44 0-80-36-80-80v-79a50 50 0 0 0 0-100v-79c0-44 36-80 80-80Z"/>
-    <path fill="#FFF3E8" d="M531 349 394 527h108l-43 152 170-215H520l38-115Z"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 64 64">
+  <defs><linearGradient id="tile" x2="1" y2="1"><stop stop-color="#898BFF"/><stop offset=".5" stop-color="#6353EC"/><stop offset="1" stop-color="#4336BD"/></linearGradient></defs>
+  <rect width="64" height="64" rx="0" fill="url(#tile)"/>
+  <path fill="white" d="M36 11 Q41 9 40 15 L37 27 H45 Q50 27 46 32 L29 53 Q24 56 25 49 L28 36 H19 Q15 36 18 31 Z"/>
 </svg>

@@ -1,30 +1,22 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { gsap } from "gsap";
+import { useEffect, type ReactNode } from "react";
+import { useAnimate, useReducedMotion } from "framer-motion";
 
 export function Hero({ children }: { children: ReactNode }) {
-  const section = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const motion = gsap.matchMedia();
-    motion.add("(prefers-reduced-motion: no-preference)", () => {
-      const elements = section.current?.querySelectorAll(
-        ".intro h1, .intro p, .hero-search, .hero-browse, figcaption",
-      );
-      if (elements?.length)
-        gsap.from(elements, {
-          y: 12,
-          opacity: 0.65,
-          duration: 0.42,
-          stagger: 0.055,
-          ease: "power2.out",
-          clearProps: "opacity,transform",
-        });
-    });
-    return () => motion.revert();
-  }, []);
+  const [scope, animate] = useAnimate();
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (reduced) return;
+    const entrance = animate(
+      ".intro",
+      { y: [6, 0], opacity: [0.88, 1] },
+      { duration: 0.24, ease: "easeOut" },
+    );
+    return () => entrance.stop();
+  }, [animate, reduced]);
   return (
-    <section className="hero" ref={section}>
+    <section className="hero" ref={scope}>
       {children}
     </section>
   );

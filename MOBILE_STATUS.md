@@ -211,3 +211,103 @@ The two native customer API tests also passed, including the authenticated booki
 Added the campaign masthead and pinned search, a dedicated search route with clearable local history, a redesigned light and dark palette, new launcher art, original navigation icons, and distinct review and payment screens. Booking, expiry, settlement, history, and check-in still use the server's existing contracts.
 
 Flutter passed all 56 tests. The backend passed 42 Vitest and 50 Playwright tests. Native journeys verified successful and declined simulated payments on Pixel and a pending payment that settled on iPhone. Reviewed the rendered Pixel screens in both themes and recorded the discovery flow. The Pixel emulator still exceeded the 60 fps frame budget. [Mobile redesign QA](MOBILE_UI_QA_REPORT.md)
+
+## Swipe-to-pay UPI checkout · 5 December 2026
+
+The Flutter payment screen now offers five simulated UPI choices, light and dark amount summaries, expandable bill details and a sticky swipe control. A short drag returns the thumb to its starting position. Crossing 85% of its travel submits once. The confirmation button offers the same action without dragging. The live flow uses the existing reservation deadline, frozen bill and payment status. Confirmed bookings retain the server reference and show the check-in QR on request.
+
+| Check | Actual result |
+| --- | --- |
+| Flutter formatting and analysis | All 75 Dart files in `lib`, `test` and `integration_test` passed formatting. The analyzer reported no issues. |
+| Flutter tests | All 58 passed. Checkout tests cover Google Pay and PhonePe selection, short and completed drags, repeated drag events, confirmation without swiping, expiry while the confirmation dialog is open, reduced motion, and reconciling after a lost connection. |
+| Backend regression | All 42 Vitest tests and all seven targeted Playwright tests passed. The API runs covered frozen prices, pending and failed payment, cancellation, expiry, ticket redemption and concurrent reservations. |
+| Pixel 6 · light mode | The swipe submitted a simulated PhonePe payment, displayed the verified receipt, and opened and reopened the server-issued QR. Reviewed the screenshots and recording. [Light screenshots](docs/mobile-payments/pixel-light.jpg) · [Swipe and confirmation recording](docs/mobile-payments/pixel-swipe.mp4) |
+| Pixel 6 · dark mode | The confirmation alternative submitted a simulated payment, displayed the pending state, and opened the verified receipt and QR after server reconciliation. Reviewed the screenshots. [Dark screenshots](docs/mobile-payments/pixel-dark.jpg) |
+| Pixel 6 · processing and decline | A loopback test proxy delayed the response so the real in-flight loader could be inspected. The simulator returned a decline and the app offered rebooking. [Processing and decline screenshots](docs/mobile-payments/pixel-processing-decline.jpg) |
+
+The payment app choices use neutral icons. Tests used the isolated local simulator and fictional accounts. Redeemable QR content was excluded from the saved screenshots and recording. The standalone debug build was installed and left open at the fictional Clayline Tennis Club checkout. [Pixel preview](docs/mobile-payments/pixel-preview.jpg)
+
+## Frosted navigation and test payment loader · 5 December 2026
+
+The bottom bar now uses a frosted capsule and a sliding selection highlight. The swipe control uses a green track with animated forward chevrons. Sample checkout and server-backed test checkout display the processing screen for at least three seconds. The server request starts immediately and its result still determines the booking outcome. The temporary presentation minimum is set by `testPaymentLoaderDuration` in the Flutter payment result component.
+
+Flutter analysis and all 58 widget and unit tests passed. The timer tests verify that the sample receipt stays hidden until three seconds and that the live checkout loader remains visible when a test request fails early. On the Pixel 6, reviewed the navigation in both themes and swiped through the sample checkout to the animated loader and receipt. [Navigation screenshots](docs/mobile-payments/pixel-glass-navigation.jpg) · [Payment screenshots](docs/mobile-payments/pixel-green-payment.jpg) · [Pixel recording](docs/mobile-payments/pixel-green-loader.mp4)
+
+## Payment provider logos and directional tab transitions · 5 December 2026
+
+The simulated checkout footer uses the reference green (`#189E6B`), a white swipe thumb with two animated chevrons, and the booking total. The selected provider appears beside **Pay using**. **Change** opens the available methods. Tapping the slider label opens an accessible confirmation dialog. The minimum test processing time is three seconds.
+
+The app bundles the Google Pay, PhonePe, Paytm, BHIM and UPI marks locally. Generic simulated cards, wallets, banking and online payments use their method icons. Artwork sources are [FinAssets](https://www.finassets.fyi/) and [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:UPI-Logo-vector.svg).
+
+The glass highlight and tab pages travel together over 420 ms. The router preserves each tab’s navigation stack. Reduced motion switches immediately. A regression test checks intermediate positions, a second tap during travel and final alignment.
+
+Flutter 3.50.1 analysis reported no issues, all 59 Flutter tests passed, and the debug APK built successfully. On the Pixel 6 API 35 emulator, the sample checkout showed each UPI logo and the ₹899 slider. Changing from Google Pay to PhonePe and back updated the footer. The glass transition recording covers Home, Account and Explore. [Payment screenshot](docs/mobile-payments/pixel-provider-checkout.jpg) · [Pixel tab recording](docs/mobile-payments/pixel-glass-tabs.mp4)
+
+## Light theme and booking pass · 5 December 2026
+
+The mobile theme uses cobalt actions, paper surfaces and ink text, with a periwinkle accent in dark mode. The launch screens, app icons, onboarding, Home masthead and checkout use the updated colours. The payment slider retains its green. Preview and live booking receipts share a venue pass with an appointment strip and a separate QR area. Its 320 ms Flutter transition moves and enlarges the same code. Reduced motion shows the destination immediately. [Motion layout reference](https://motion.dev/docs/react-layout-animations)
+
+Flutter analysis passed and all 60 tests passed. The preview journey covered QR expansion and return at six sizes. A live-screen widget test verified that the issued code stays concealed until requested and disappears after a refreshed receipt reports redemption. The Android debug build was installed on the Pixel 6 API 35 emulator. Both captured sample QR sizes decoded to the expected demo text using Apple Vision. [Actual Pixel captures](docs/mobile-payments/pixel-booking-pass.jpg)
+
+## Account, icons and interaction design · 5 December 2026
+
+Designed the cobalt Account screen and its illustrated shortcut family before implementing it in Flutter. Home categories respond to presses, saved hearts animate on selection, and the glass tab indicator uses two-tone icons. The Account shortcuts open bookings, saved venues and context-specific nearby openings or alerts. Appearance previews all three theme choices. [Design board and component study](docs/mobile-account/README.md)
+
+Flutter analysis reported no issues and the debug APK built successfully. All 61 Flutter tests passed, including a new test that saves a venue, finds it through the Account collection, removes it and returns to Explore. Visual checks on the Pixel 6 API 35 emulator covered the guest preview in light and dark, the Appearance sheet and the empty saved collection. [Pixel screens](docs/mobile-account/pixel-account.jpg) · [Appearance and Saved venues](docs/mobile-account/pixel-details.jpg)
+
+## Recorded Home and Profile motion · 5 December 2026
+
+Reviewed the supplied 62.53-second recording by presentation timestamp, compared consecutive decoded frames and examined the campaign, profile and appearance sequences. Home now uses a layered campaign carousel. Profile pins its identity and booking strip on standard handset sizes. Appearance keeps selection local until Save preference, then applies the setting behind a sun or moon and reveals the current screen through a widening circle.
+
+All 63 Flutter tests passed. New tests cover dismissing a draft and saving with normal or reduced motion. Flutter analysis reported no issues and the Android debug APK built. On the Pixel 6 API 35 emulator, the guest preview showed the moving Home campaigns, the Account view, the selection sheet and both theme changes. [Frame notes, Pixel recording and stills](docs/mobile-account/reference-motion/README.md)
+
+## Checkout discount celebration · 5 December 2026
+
+The discounted booking review follows the voucher sequence at 14.7–17 seconds in the supplied reference. A centred offer card shows the quoted saving over a dimmed checkout. The confetti pieces are 50% larger and the ribbons are wider. The staggered burst finishes three seconds after the automatic card dismissal. Each piece accelerates downward and exits below the checkout at full opacity. Tapping Got it dismisses the card while the particles finish their flights. Both preview and live checkout use their existing price breakdown. Returning from payment methods keeps the celebration dismissed. Reduced motion uses the persistent savings banner.
+
+On 6 December, all 65 Flutter tests passed and Flutter analysis reported no issues. Frame inspection on the Pixel 6 emulator showed the last pieces crossing the bottom edge after the card closed. [Pixel recording of the ₹601 preview discount](docs/mobile-payments/pixel-discount-celebration.mp4)
+
+## Booking history and expandable ticket · 6 December 2026
+
+Preview and customer bookings now use compact history cards and an expandable ticket. The folded ticket shows the venue, appointment, resource, booking reference and total. Opening it moves the QR to the centre, dims the backdrop and reveals help and bill details. Eligible live bookings retain explicit QR disclosure and server-driven cancellation and check-in states. Sharing sends an appointment summary through the platform share sheet.
+
+All 65 Flutter tests passed, static analysis reported no issues and the Android debug APK built. The preview journey exercised ticket expansion and collapse at six viewport sizes. A widget test checked disclosure and redemption with a simulated API. The Pixel 6 emulator ran the sample booking journey. [Pixel screenshots](docs/mobile-payments/pixel-booking-ticket.jpg) · [Pixel recording](docs/mobile-payments/pixel-booking-ticket.mp4)
+
+## Server-backed mobile app · 6 December 2026
+
+Home, Explore, saved venues, checkout and booking history use the SlotSwap API. The sample roster, checkout and receipt routes were removed. Sign in to retrieve bookings and reveal an eligible server-issued check-in QR. Local payment simulation remains available for database-backed reservations.
+
+All 53 Flutter tests passed, Dart analysis found no issues and the Android debug APK built. The Pixel 6 emulator showed the Bookings sign-in gate and a healthy connection to PostgreSQL, Redis and live updates. Web type checking passed. The existing development administrator signed in and opened the admin workspace. The administrator grant command was verified against an isolated database for promotion, repeated invocation and session revocation. [Web and admin setup](README.md) · [Mobile setup](apps/mobile/README.md)
+
+## Mobile WhatsApp sign-in · 6 December 2026
+
+Flutter offers WhatsApp code sign-in alongside email. The server normalizes the account identity around a verified phone number and uses the existing SlotSwap session cookie. The first completed phone verification creates a separate customer account. Redis enforces code expiry, resend limits, and atomic single use.
+
+All 54 Flutter tests passed, Dart analysis found no issues, and web lint and type checking passed. Isolated PostgreSQL and Redis checks with a stubbed Meta response covered template payloads, valid sessions, returning accounts, code replay, expiry and attempt limits. The local migration applied and web email sign-in was verified after restart. The Android APK built and the Pixel 6 opened the new mobile number screen from Account. Live WhatsApp delivery requires a fresh access token, an approved template and a test recipient. [Setup](apps/mobile/README.md#whatsapp-sign-in)
+
+## Twilio Verify SMS sign-in · 6 December 2026
+
+Flutter now requests SMS codes through Twilio Verify. Twilio creates and verifies the code. Redis limits resends and consumes the approved challenge once. Returning users keep their phone-linked account and booking history.
+
+All 54 Flutter tests passed, Dart analysis found no issues, and web lint and type checking passed. The isolated backend test used a stubbed Twilio API to confirm SMS requests, invalid and expired codes, resend limits, replay protection, and new and returning sessions. Web email sign-in returned HTTP 200. The Android debug APK built and the Pixel 6 displayed the Send SMS code action. Live delivery requires the Twilio credentials, a Verify service, and a trial-eligible recipient. [Setup](apps/mobile/README.md#sms-sign-in-with-twilio-verify)
+
+## Message Central Verify Now SMS sign-in · 6 December 2026
+
+The SMS sign-in path now uses the Message Central India API for Indian mobile numbers. The server requests a six-digit SMS, validates the provider's verification ID against the same number, and consumes the approved challenge to establish the existing SlotSwap session.
+
+All 54 Flutter tests passed. Dart analysis, web type checking and web lint passed. Stubbed provider tests exercised token reuse, the India SMS request, wrong and expired codes, resend limits, replay protection, and new and returning accounts. A local HTTP check rejected a non-Indian number, returned a configuration error for missing credentials, and confirmed web email sign-in still works. The Android debug APK built and the Pixel 6 displayed the Indian mobile number form. Testing used no SMS credits. [Setup](apps/mobile/README.md#sms-sign-in-with-message-central)
+
+The Message Central dashboard token can now be configured directly using `MESSAGE_CENTRAL_AUTH_TOKEN` and `MESSAGE_CENTRAL_CUSTOMER_ID`. The server reports an explicit configuration error when the customer ID is missing or neither credential is configured. Verified the missing-credentials response from the local server and exercised both dashboard token and password paths with stubbed provider responses. All 54 Flutter tests, Dart analysis, web lint, and type checking passed. No SMS credits were used.
+
+## Selectable phone sign-in providers
+
+`PHONE_AUTH_PROVIDER` selects Message Central or Firebase. The local default is Message Central. On Firebase, Flutter obtains a phone ID token and the server verifies its signature, project, phone number and sign-in time before issuing the existing SlotSwap session. The first successful exchange consumes the Firebase sign-in challenge.
+
+All 54 Flutter tests passed. Dart analysis, web lint and type checking passed. A locally signed Firebase token test covered provider selection, valid sessions, mismatched project or phone, stale authentication, admin denial and replay. The Message Central stubbed sign-in test also passed. FlutterFire registered Android and iOS in rental-service-d17ae. The Android debug SHA-1 and SHA-256 fingerprints are registered. The iOS reCAPTCHA URL scheme is configured. The Android debug APK was rebuilt with project configuration, installed on the Pixel 6, and opened to phone sign-in. Firebase live SMS and physical iOS APNs verification are pending. [Provider setup](apps/mobile/README.md#choose-a-phone-sign-in-provider)
+
+The Pixel logged Firebase error 17006 because the project’s SMS region allowlist was empty. The Firebase Identity Toolkit API now confirms India (`IN`) is allowed for `rental-service-d17ae`. Cloud Billing reported that billing is disabled, so real Firebase SMS remains unavailable. No test SMS was sent.
+
+## Booking offers
+Slot selection opens a provisional cart. The customer can enter, select or remove an offer and review the calculated bill before holding the appointment. The reservation ID feeds the existing payment and ticket screens. See PROMOTION_TEST_REPORT.md for the recorded verification scope.
+
+On 7 December 2026, Flutter analysis reported no issues and all 62 widget and unit tests passed. On a Pixel 6 API 35 emulator, separate light and dark runs reviewed a ₹1,500 sports appointment, applied SLOT20, reserved for ₹1,350, and completed simulated swipe payment and ticket confirmation. Four captured offer screens were inspected. The mobile app uses the existing payment screen and backend session. This run did not install a build on a physical phone or verify iOS. [Screenshots and test evidence](PROMOTION_TEST_REPORT.md)

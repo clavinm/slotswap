@@ -1,10 +1,13 @@
 "use client";
 
+import { motion } from "framer-motion";
+import { useSurfaceMotion } from "./surface-motion";
 import { Ellipsis } from "lucide-react";
 import { Popover } from "radix-ui";
 import type { ReactNode } from "react";
 
 export function RowActions({ children }: { children: ReactNode }) {
+  const animation = useSurfaceMotion();
   return (
     <Popover.Root>
       <Popover.Trigger className="row-menu-trigger">
@@ -13,13 +16,14 @@ export function RowActions({ children }: { children: ReactNode }) {
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
+          asChild
           className="choice-panel row-menu-panel"
           aria-label="Record actions"
           align="end"
           sideOffset={6}
           collisionPadding={10}
         >
-          {children}
+          <motion.div {...animation}>{children}</motion.div>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

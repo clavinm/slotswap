@@ -1,0 +1,13 @@
+{
+  "active": "purple",
+  "presets": {
+    "purple": {
+      "color": "#6353EC",
+      "logo": "bolt"
+    },
+    "classic": {
+      "color": "#3349A5",
+      "logo": "ticket"
+    }
+  }
+}

@@ -1,0 +1,268 @@
+.visit-panel {
+  --visit-pad: clamp(18px, 2.2vw, 32px);
+  color: var(--foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--panel-shadow);
+  min-width: 0;
+}
+.visit-heading,
+.visit-columns,
+.visit-policy {
+  padding: var(--visit-pad);
+}
+.visit-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.market .visit-heading h2 {
+  font-size: clamp(1.45rem, 2vw, 1.9rem);
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+}
+.visit-heading p,
+.visit-services small,
+.visit-hours p,
+.visit-catalog p,
+.visit-policy p,
+.visit-score small,
+.visit-review-list small,
+.visit-review-count {
+  color: var(--muted-foreground);
+}
+.visit-heading p,
+.visit-services small,
+.visit-map-trigger,
+.visit-today dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.visit-heading p {
+  margin-top: 7px;
+  font-size: 0.9rem;
+}
+.visit-panel svg {
+  flex-shrink: 0;
+}
+.visit-map-trigger {
+  min-height: 42px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  border-radius: 9px;
+  padding: 8px 14px;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.visit-map-trigger:hover {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.visit-map-dialog {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.visit-map-dialog .market-map {
+  height: clamp(135px, 43dvh, 360px);
+}
+.visit-map-dialog .map-panel {
+  margin: 0;
+}
+.visit-map-dialog > a {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.visit-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 72px);
+  border-block: 1px solid var(--border);
+}
+.visit-catalog {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+}
+.market .visit-panel h3 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  letter-spacing: -0.018em;
+}
+.visit-services,
+.visit-facilities,
+.visit-review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.visit-services li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--muted);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.visit-services li + li {
+  margin-top: 6px;
+}
+.visit-services small {
+  margin-top: 4px;
+  font-size: 0.8rem;
+}
+.visit-services li > strong {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.visit-facilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.visit-facilities li {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  border: 1px solid var(--border);
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+.visit-facilities svg,
+.visit-facilities span {
+  color: var(--muted-foreground);
+}
+.visit-hours dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 12px;
+  font-size: 0.85rem;
+}
+.visit-hours dt {
+  color: var(--muted-foreground);
+}
+.visit-hours dd {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.visit-hours .visit-today {
+  padding-block: 10px;
+  margin-bottom: 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  font-weight: 650;
+  color: var(--accent-foreground);
+}
+.visit-today dt {
+  color: inherit;
+}
+.visit-hours p {
+  font-size: 0.85rem;
+  margin-top: 8px;
+}
+.visit-policy {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-block: 16px;
+}
+.visit-policy svg {
+  color: var(--success);
+}
+.market .visit-policy h3 {
+  margin-bottom: 3px;
+  font-size: 0.9rem;
+}
+.visit-policy p {
+  max-width: 90ch;
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+.visit-reviews {
+  margin-block-start: clamp(18px, 2.5vw, 32px);
+}
+.visit-score {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.visit-score strong {
+  font-size: 2.2rem;
+  line-height: 1;
+  letter-spacing: -0.06em;
+}
+.visit-score small,
+.visit-review-list small {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+}
+.visit-stars {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: middle;
+  color: var(--muted-foreground);
+}
+.visit-stars > span {
+  position: relative;
+}
+.visit-stars svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+  stroke-width: 1.6;
+}
+.visit-score .visit-stars svg {
+  width: 21px;
+  height: 21px;
+}
+.visit-star-fill {
+  position: absolute;
+  inset: 0;
+  color: #a65b08;
+  fill: currentColor;
+}
+.dark .visit-star-fill {
+  color: #ffcb70;
+}
+.visit-review-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 var(--visit-pad) var(--visit-pad);
+}
+.visit-review-list li {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.visit-review-list p {
+  margin-block: 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.visit-review-count {
+  padding: 0 var(--visit-pad) var(--visit-pad);
+  font-size: 0.85rem;
+}
+@media (max-width: 680px) {
+  .visit-columns,
+  .visit-review-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .visit-reviews .visit-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

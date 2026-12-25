@@ -2,7 +2,6 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
-  ArrowUpRight,
   Bell,
   CalendarDays,
   Heart,
@@ -107,7 +106,6 @@ function BookingCard({ booking }: { booking: CustomerBooking }) {
             : ticket
               ? "View ticket"
               : "View booking"}
-          <ArrowUpRight size={15} aria-hidden />
         </Link>
         {booking.canCancel && (
           <BookingAction
@@ -153,7 +151,7 @@ export async function CustomerWorkspace({
     <main id="main" tabIndex={-1} className="wrap customer-page">
       <LiveUpdates scope="feed" />
       <div className="customer-layout">
-        <aside className="customer-rail">
+        <div className="customer-tabs">
           <nav aria-label="Account sections">
             {Object.entries(sections).map(([key, { label, icon: Icon }]) => (
               <Link
@@ -172,7 +170,7 @@ export async function CustomerWorkspace({
               </Link>
             ))}
           </nav>
-        </aside>
+        </div>
         <div className="customer-content">
           <div className="customer-title">
             <h1>{title}</h1>

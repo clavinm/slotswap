@@ -1,0 +1,474 @@
+.promotion-content {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.promotion-content > .report-metrics {
+  margin: 0;
+}
+.promotion-content > a.desk-row {
+  padding: 14px 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.promotion-content > a.desk-row:hover {
+  border-color: var(--primary);
+}
+.promotion-desk article,
+.promotion-desk section > details {
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--card);
+}
+.promotion-desk summary {
+  font-weight: 650;
+  cursor: pointer;
+  padding-block: 0.4rem;
+}
+.promotion-desk .promotion-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: end;
+}
+.promotion-form label {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+}
+.promotion-form label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+}
+.promotion-form details,
+.promotion-form [role="status"] {
+  grid-column: 1/-1;
+}
+.promotion-form details[open] > label {
+  margin-block: 0.65rem;
+  max-width: 32rem;
+}
+.promotion-form button {
+  justify-self: start;
+}
+[data-slot="dialog-content"].campaign-dialog {
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0;
+  width: min(44rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: min(82dvh, 52rem);
+  padding: 0;
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 24px 80px rgb(15 23 42 / 22%);
+}
+.campaign-dialog-heading {
+  padding: 20px 50px 18px 22px;
+  border-bottom: 1px solid var(--border);
+}
+.campaign-dialog-heading h2 {
+  margin: 0;
+  font-size: clamp(20px, 3vw, 28px);
+}
+.campaign-dialog-heading h2:focus {
+  outline: none;
+}
+.campaign-dialog-scroll.workspace {
+  width: 100%;
+  margin: 0;
+  padding: 20px 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.campaign-details {
+  display: grid;
+  gap: 14px;
+}
+.campaign-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.campaign-summary p {
+  flex-basis: 100%;
+  color: var(--muted-foreground);
+}
+.campaign-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px;
+}
+.campaign-details > details {
+  padding-block: 6px;
+  border-block-end: 1px solid var(--border);
+}
+.campaign-details .promotion-form {
+  margin: 0;
+}
+.campaign-dialog-scroll .promotion-form button[type="submit"] {
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--ink);
+  padding: 8px 14px;
+  min-height: 42px;
+  border-radius: 8px;
+}
+.campaign-dialog-scroll .promotion-form button[type="submit"]:hover {
+  background: var(--accent);
+}
+@media (max-width: 600px) {
+  [data-slot="dialog-content"].campaign-dialog {
+    width: calc(100% - 1rem);
+    max-height: 90dvh;
+  }
+  .campaign-dialog-scroll.workspace {
+    padding: 16px;
+  }
+}
+
+.promotion-content {
+  min-width: 0;
+}
+.promotion-sheet,
+.promotion-outcomes,
+.access-tools > div {
+  min-width: 0;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: clip;
+}
+.promotion-content .promotion-sheet > h3,
+.promotion-outcomes > h3 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 0;
+  padding: 17px 20px;
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+}
+.promotion-sheet > h3 svg,
+.access-tools svg {
+  color: var(--primary);
+}
+.promotion-sheet > h3 small {
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.promotion-empty {
+  padding: 14px 20px 22px;
+  color: var(--muted-foreground);
+}
+.promotion-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 0;
+}
+.promotion-figures > div {
+  padding: 16px 18px;
+  background: var(--card);
+  min-width: 0;
+}
+.promotion-figures dt {
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+}
+.promotion-figures dd {
+  margin: 4px 0 0;
+  font-size: clamp(1.15rem, 2vw, 1.55rem);
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.promotion-analytics-top,
+.access-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.promotion-analytics-top .promotion-figures {
+  grid-template-columns: 1fr 1fr;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+.promotion-outcomes {
+  padding-bottom: 8px;
+}
+.promotion-outcomes .recharts-responsive-container {
+  padding-inline: 8px;
+}
+.promotion-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.87rem;
+  font-variant-numeric: tabular-nums;
+}
+.promotion-table th,
+.promotion-table td {
+  padding: 12px clamp(10px, 1.4vw, 20px);
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
+.promotion-table thead {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.promotion-table th {
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.promotion-table td:first-child {
+  max-width: 32ch;
+  overflow-wrap: anywhere;
+}
+.promotion-reference,
+.restriction-list small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 0.74rem;
+  overflow-wrap: anywhere;
+  margin-top: 3px;
+}
+.promotion-table td[data-label="Discount"] {
+  font-weight: 650;
+}
+.promotion-table .record-status[data-status="REDEEMED"] {
+  --badge-color: var(--success);
+}
+.promotion-table .record-status[data-status="RESERVED"] {
+  --badge-color: var(--primary);
+}
+.promotion-table .record-status[data-status="EXPIRED"] {
+  --badge-color: var(--warning);
+}
+.promotion-dialog-trigger {
+  text-align: left;
+  color: var(--primary);
+  border-radius: 6px;
+  font-weight: 620;
+  cursor: pointer;
+}
+.promotion-table .promotion-dialog-trigger {
+  padding: 7px 0;
+}
+.promotion-table .promotion-dialog-trigger:hover {
+  text-decoration: underline;
+}
+[data-slot="dialog-content"].promotion-report-dialog {
+  width: min(38rem, calc(100% - 1.5rem));
+  max-width: none;
+  max-height: 86dvh;
+  padding: 0;
+  gap: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+.promotion-report-dialog > h2 {
+  padding: 20px 46px 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.promotion-dialog-body.workspace {
+  margin: 0;
+  padding: 20px;
+  width: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.promotion-dialog-body .record-status {
+  margin-bottom: 12px;
+}
+.promotion-dialog-body .promotion-figures {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.promotion-dialog-body .promotion-figures dd {
+  font-size: 1.08rem;
+}
+.promotion-dialog-body .promotion-form {
+  margin: 0;
+  grid-template-columns: 1fr;
+}
+.promotion-dialog-body .promotion-form button[type="submit"],
+.access-tools .promotion-dialog-trigger,
+.restriction-list button[type="submit"] {
+  padding: 9px 15px;
+  border-radius: 8px;
+  min-height: 42px;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.promotion-dialog-body .promotion-form button[type="submit"] {
+  justify-self: end;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.access-tools > div {
+  padding: 20px;
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  align-items: center;
+  column-gap: 9px;
+}
+.access-tools h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.access-tools p {
+  grid-column: 1/-1;
+  font-size: 0.86rem;
+  color: var(--muted-foreground);
+  margin: 10px 0 16px;
+}
+.access-tools .promotion-dialog-trigger {
+  grid-column: 1/-1;
+  width: fit-content;
+  align-self: end;
+  color: var(--primary);
+  background: var(--accent);
+  border: 1px solid var(--border);
+}
+.access-tools .promotion-dialog-trigger:hover,
+.restriction-list button:hover {
+  border-color: var(--primary);
+}
+.campaign-access-heading {
+  margin: 8px 0 0;
+  font-size: 1rem;
+}
+.restriction-list .promotion-form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+}
+.restriction-list button {
+  border: 1px solid var(--border);
+}
+.audit-day h4 {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  border-block: 1px solid var(--border);
+  font-size: 0.77rem;
+  padding: 8px 20px;
+  margin: 0;
+}
+.audit-day ol {
+  list-style: none;
+  margin: 0;
+  padding: 4px 20px;
+}
+.audit-day li {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: start;
+  position: relative;
+  gap: 12px;
+  padding: 13px 0;
+}
+.audit-node {
+  margin-top: 6px;
+  position: relative;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--primary);
+  background: var(--card);
+}
+.audit-day li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 21px auto -20px 4px;
+  width: 2px;
+  background: var(--border);
+}
+.audit-day strong,
+.audit-day li div > span {
+  display: block;
+  font-size: 0.9rem;
+}
+.audit-actor,
+.audit-day time,
+.audit-day li div > span {
+  font-size: 0.78rem;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.audit-actor {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+}
+.audit-actor svg {
+  flex: none;
+}
+.audit-day time {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .promotion-analytics-top,
+  .access-tools {
+    grid-template-columns: 1fr;
+  }
+  .promotion-table,
+  .promotion-table tbody {
+    display: block;
+  }
+  .promotion-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .promotion-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    border-top: 1px solid var(--border);
+    padding: 14px 16px;
+  }
+  .promotion-table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .promotion-table td:first-child,
+  .promotion-table td:last-child {
+    grid-column: 1/-1;
+    max-width: none;
+  }
+  .promotion-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+    margin-bottom: 3px;
+    font-weight: 500;
+  }
+  .promotion-table .promotion-dialog-trigger {
+    padding: 4px 0;
+  }
+}

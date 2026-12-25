@@ -9,16 +9,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slotswap_mobile/app/links.dart';
-import 'package:slotswap_mobile/app/preview_app.dart';
+import 'package:slotswap_mobile/app/slotswap_app.dart';
 import 'package:slotswap_mobile/core/config/api_config.dart';
 import 'package:slotswap_mobile/core/networking/api_client.dart';
 import 'package:slotswap_mobile/core/networking/live_stream.dart';
 import 'package:slotswap_mobile/core/storage/setup_preferences.dart';
 import 'package:slotswap_mobile/features/customer/customer_data.dart';
-import 'package:slotswap_mobile/features/discovery/marketplace.dart';
 import 'package:slotswap_mobile/features/live/foreground_alerts.dart';
 
-import 'support/preview.dart';
+import 'support/app.dart';
+
+import 'package:slotswap_mobile/features/location/location_data.dart';
 
 const _venue = '86f54d13-1c27-41eb-b6d3-d65ba25d6d9d';
 const _slot = 'a8384fb6-1cf0-47b0-ae67-0a34937542c8';
@@ -85,16 +86,16 @@ void main() {
             ApiConfig.fromValue(origin.toString()),
           ),
           apiClientProvider.overrideWithValue(client),
-          liveMarketProvider.overrideWithValue(true),
           setupStoreProvider.overrideWithValue(setup),
+          areaLocatorProvider.overrideWithValue(() async => testCity),
         ],
-        child: const SlotSwapPreview(),
+        child: const SlotSwapApp(),
       ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mangaluru'));
+    await tester.tap(find.text('Use current location'));
     await tester.pumpAndSettle();
     expect(setup.completed, isTrue);
     expect(find.text('Sign in to continue'), findsOneWidget);

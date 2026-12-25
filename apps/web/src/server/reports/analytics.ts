@@ -27,6 +27,7 @@ const empty = {
   gmv: 0,
   refunds: 0,
   commission: 0,
+  earnings:0,
   confirmed: 0,
   completed: 0,
   recovered: 0,
@@ -50,7 +51,7 @@ function summarize(m: Metrics) {
   return {
     ...m,
     net: m.gmv - m.refunds,
-    earnings: m.gmv - m.refunds - m.commission,
+
     average: m.orders ? Math.round(m.gmv / m.orders) : 0,
     occupancy: m.slots ? Math.round((1000 * m.occupied) / m.slots) / 10 : 0,
     conversion: m.offers ? Math.round((1000 * m.sold) / m.offers) / 10 : 0,
@@ -87,10 +88,12 @@ export async function analytics(
  JOIN "Service" v ON v.id=s."serviceId" JOIN "Category" c ON c.id=v."categoryId"
  WHERE s."startsAt">=${start} AND s."startsAt"<${end} ${scope}
  ), receipts AS (
- SELECT b.id,b."slotId",b.status,d."sourceBookingId",coalesce(c."amountPaise",0) fee,
+ SELECT b.id,b."slotId",b.status,d."sourceBookingId",coalesce(c."amountPaise",0) fee,st."merchantPaise" settlement,coalesce(rev.merchant,0) reversed_merchant,coalesce(rev.commission,0) reversed_commission,
  coalesce(p.gross,0) gross,coalesce(p.refunded,0) refunded,coalesce(p.failed,0) failed,coalesce(p.captured,0)>0 paid,
  EXISTS(SELECT 1 FROM "BookingStatusHistory" h WHERE h."bookingId"=b.id AND h.status='CANCELLED') cancelled
  FROM inventory i JOIN "Booking" b ON b."slotId"=i.id LEFT JOIN "Deal" d ON d.id=b."dealId"
+ LEFT JOIN "BookingSettlement" st ON st."bookingId"=b.id
+ LEFT JOIN LATERAL (SELECT sum("merchantReversalPaise") merchant,sum("commissionReversalPaise") commission FROM "SettlementReversal" WHERE "bookingId"=b.id) rev ON true
  LEFT JOIN "Commission" c ON c."bookingId"=b.id
  LEFT JOIN LATERAL (SELECT sum(p."amountPaise") FILTER(WHERE p.status IN ('SUCCEEDED','REFUNDED','PARTIALLY_REFUNDED')) gross,
  sum((SELECT coalesce(sum(r."amountPaise"),0) FROM "Refund" r WHERE r."paymentId"=p.id AND r.status='SUCCEEDED')) refunded,
@@ -98,7 +101,8 @@ export async function analytics(
  FROM "Payment" p WHERE p."bookingId"=b.id) p ON true
  ), bookings AS (
  SELECT "slotId",sum(gross) gmv,sum(refunded) refunds,
- sum(CASE WHEN gross>0 THEN round(fee*(gross-refunded)::numeric/gross) ELSE 0 END) commission,
+ sum(CASE WHEN settlement IS NOT NULL THEN fee-reversed_commission WHEN gross>0 THEN round(fee*(gross-refunded)::numeric/gross) ELSE CASE WHEN paid THEN fee ELSE 0 END END) commission,
+ sum(CASE WHEN settlement IS NULL THEN gross-refunded-CASE WHEN gross>0 THEN round(fee*(gross-refunded)::numeric/gross) ELSE 0 END ELSE settlement-reversed_merchant END) earnings,
  sum(gross-refunded) FILTER(WHERE status='CONFIRMED') confirmed,sum(gross-refunded) FILTER(WHERE status='COMPLETED') completed,
  sum(gross-refunded) FILTER(WHERE "sourceBookingId" IS NOT NULL) recovered,count(*) FILTER(WHERE paid) orders,
  count(*) FILTER(WHERE cancelled OR status='CANCELLED') cancellations,count(*) FILTER(WHERE status='COMPLETED') completed_bookings,
@@ -108,7 +112,7 @@ export async function analytics(
  SELECT d."slotId",count(*) offers,count(*) FILTER(WHERE d.status='SOLD') sold FROM inventory i JOIN "Deal" d ON d."slotId"=i.id WHERE d.status<>'DRAFT' GROUP BY d."slotId"
  )
  SELECT day,category,coalesce(sum(gmv),0)::bigint gmv,coalesce(sum(refunds),0)::bigint refunds,
- coalesce(sum(commission),0)::bigint commission,coalesce(sum(confirmed),0)::bigint confirmed,coalesce(sum(completed),0)::bigint completed,
+ coalesce(sum(earnings),0)::bigint earnings,coalesce(sum(commission),0)::bigint commission,coalesce(sum(confirmed),0)::bigint confirmed,coalesce(sum(completed),0)::bigint completed,
  coalesce(sum(recovered),0)::bigint recovered,coalesce(sum(orders),0)::bigint orders,coalesce(sum(cancellations),0)::bigint cancellations,
  coalesce(sum(completed_bookings),0)::bigint "completedBookings",coalesce(sum(expired),0)::bigint "expiredBookings",coalesce(sum(failed),0)::bigint "failedPayments",
  count(*) FILTER(WHERE i."retiredAt" IS NULL AND i.status<>'BLOCKED') slots,count(*) FILTER(WHERE i."retiredAt" IS NULL AND i.status='BOOKED') occupied,

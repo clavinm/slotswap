@@ -1,3 +1,4 @@
+import type { Bill } from "@slotswap/domain/pricing";
 import { z } from "zod";
 import { database } from "@slotswap/database";
 import {
@@ -37,7 +38,9 @@ export async function GET(
         customerId: true,
         slotId: true,
         status: true,
+        review: { select: { rating: true, body: true, aspects: true } },
         expiresAt: true,
+        checkoutQuote: { select: { bill: true } },
         originalPaise: true,
         pricePaise: true,
         cancelLeadMinutes: true,
@@ -99,13 +102,19 @@ export async function GET(
     const image = URL.parse(slot.resource.imageUrls[0] ?? "");
     const ticket = slot.endsAt > now ? await receiptTicket(booking) : null;
     const { business, ...branch } = slot.service.branch;
+    const bill = booking.checkoutQuote?.bill as Bill | undefined;
     return Response.json(
       {
         id,
         status: booking.status,
         expiresAt: booking.expiresAt,
         observedAt: now,
-        customer: { name: user.name, email: user.email },
+        review: booking.review,
+        customer: {
+          name: user.name,
+          email: user.email,
+          phoneNumber: user.phoneNumber ?? null,
+        },
         branch: {
           ...branch,
           business: { id: business.id, name: business.name },
@@ -122,7 +131,20 @@ export async function GET(
             : null,
         originalPaise: booking.originalPaise ?? booking.pricePaise,
         pricePaise: booking.pricePaise,
-        feesPaise: 0,
+        feesPaise: bill?.fee ?? 0,
+        taxPaise: bill?.tax ?? 0,
+        dealSavingPaise:
+          bill?.dealSaving ??
+          Math.max(
+            0,
+            (booking.originalPaise ?? booking.pricePaise) - booking.pricePaise,
+          ),
+        adjustments:
+          bill?.adjustments.map(({ title, code, amount }) => ({
+            title,
+            code,
+            amount,
+          })) ?? [],
         canCancel:
           held ||
           (booking.status === "CONFIRMED" &&
@@ -135,6 +157,7 @@ export async function GET(
           leadMinutes: booking.cancelLeadMinutes ?? cancellationLeadMinutes(),
           refundBps: booking.refundBps,
         },
+        gateway: payment?.provider ?? configuredProvider(),
         simulation: payment
           ? payment.provider === LOCAL
           : configuredProvider() === LOCAL,

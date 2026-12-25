@@ -76,3 +76,7 @@ Deliver a local marketplace for discounted appointments in fictional Mangaluru. 
 
 - Rehearse local setup from a fresh clone using only the README, environment guide, migrations and seed. Verify documented API examples, diagrams, local deployment guidance, security notes, test report, business model and future roadmap.
 - Execute all 11 demonstration steps in specification §33, from regular listing and cancellation through competing reservations, simulated payment, QR check-in and reconciled owner/admin analytics. Record evidence for each step.
+
+## Marketplace search
+
+The phase-by-phase search implementation, verification evidence and remaining release work are tracked in [Search implementation progress](SEARCH_IMPLEMENTATION_PROGRESS.md).

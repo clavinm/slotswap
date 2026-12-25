@@ -1,3 +1,5 @@
+import '../../shared/activity_art.dart';
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -112,17 +114,7 @@ class FavouriteButton extends ConsumerWidget {
     return IconButton(
       tooltip: saved ? 'Remove saved venue' : 'Save venue',
       style: style,
-      icon: AnimatedSwitcher(
-        duration: motionDuration(context, responseMotion),
-        switchInCurve: motionCurve,
-        transitionBuilder: (child, animation) =>
-            ScaleTransition(scale: animation, child: child),
-        child: Icon(
-          saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-          key: ValueKey(saved),
-          size: 21,
-        ),
-      ),
+      icon: SavedHeart(saved),
       onPressed:
           pending != null ||
               (customer != null && current.isLoading && knownSaved == null)

@@ -68,10 +68,12 @@ export function HoldClock({ expires }: { expires: string }) {
 export function PayForm({
   id,
   local,
+  razorpay,
   summary,
 }: {
   id: string;
   local: boolean;
+  razorpay: boolean;
   summary: PaymentSummary;
 }) {
   const [busy, setBusy] = useState(false);
@@ -115,7 +117,7 @@ export function PayForm({
       cancellation terms.
     </label>
   );
-  if (!local)
+  if (!local && !razorpay)
     return (
       <form className="desk-form" onSubmit={submit}>
         <p>Choose your payment method on Juspay’s hosted test checkout.</p>
@@ -136,12 +138,13 @@ export function PayForm({
         }
       }}
     >
-      <p>Try a payment with demo funds in SlotSwap.</p>
+      {local && <p>Try a payment with demo funds in SlotSwap.</p>}
       <DialogTrigger asChild>
-        <Button>Open test checkout</Button>
+        <Button>{local ? "Open test checkout" : "Open checkout"}</Button>
       </DialogTrigger>
       <DemoScreen
         summary={summary}
+        hosted={razorpay}
         terms={terms}
         busy={busy}
         error={error}

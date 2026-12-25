@@ -93,8 +93,8 @@ export function ActionForm({
       if (!res.ok) throw new Error(result.error ?? "Could not save.");
       retry.current = { body: "", key: "" };
       if (reset) form.reset();
-      setFeedback(result.message);
-      onSuccess?.(result.message ?? "");
+      if (onSuccess) onSuccess(result.message ?? "");
+      else setFeedback(result.message);
       if (go && result.id) router.push(go(result.id));
       router.refresh();
     } catch (error) {

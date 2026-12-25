@@ -1,10 +1,64 @@
+import 'package:slotswap_mobile/shared/bolt_mark.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:slotswap_mobile/shared/design.dart';
+import 'package:slotswap_mobile/features/customer/appearance_transition.dart';
 import 'package:slotswap_mobile/shared/motion.dart';
 
 void main() {
+  for (final reduced in [false, true]) {
+    testWidgets(
+      'appearance waits for Save and respects reduced motion ($reduced)',
+      (tester) async {
+        final saved = <ThemeMode>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => presentAppearance(context, ThemeMode.light, (
+                    choice,
+                  ) async {
+                    saved.add(choice);
+                  }),
+                  child: const Text('Appearance'),
+                ),
+              ),
+            ),
+          ),
+        );
+        Future<void> selectDark() async {
+          await tester.tap(find.text('Appearance'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Dark theme'));
+          await tester.pump();
+        }
+
+        await selectDark();
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        expect(saved, isEmpty);
+        await selectDark();
+        expect(saved, isEmpty);
+        await tester.tap(find.text('Save preference'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump();
+        expect(
+          find.text('Switching to dark mode'),
+          reduced ? findsNothing : findsOneWidget,
+        );
+        await tester.pumpAndSettle();
+        expect(saved, [ThemeMode.dark]);
+        expect(find.text('Switching to dark mode'), findsNothing);
+      },
+    );
+  }
   testWidgets('iOS edge swipe works with reduced-motion routes', (
     tester,
   ) async {
@@ -153,9 +207,10 @@ void main() {
           tester.widget<Opacity>(find.byType(Opacity)).opacity,
           reduced ? 1 : .68,
         );
+        await tester.pump(const Duration(milliseconds: 130));
         expect(
-          find.byType(CircularProgressIndicator),
-          reduced ? findsNothing : findsOneWidget,
+          tester.widget<BoltMark>(find.byType(BoltMark)).sheen,
+          reduced ? equals(0) : greaterThan(0),
         );
         await tester.tap(find.text('Select'));
         await tester.pump();

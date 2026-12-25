@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/design.dart';
+import '../../shared/motion.dart';
+
 /// Locally drawn sports, beauty and gaming illustrations. Other catalogue
 /// categories use their existing licensed photograph.
 class CategoryArt extends StatelessWidget {
@@ -258,4 +261,58 @@ class _CategoryIllustration extends CustomPainter {
   @override
   bool shouldRepaint(_CategoryIllustration old) =>
       old.kind != kind || old.dark != dark;
+}
+
+class CategoryButton extends StatefulWidget {
+  const CategoryButton(
+    this.label, {
+    super.key,
+    required this.art,
+    required this.onTap,
+  });
+  final String label;
+  final Widget art;
+  final VoidCallback onTap;
+  @override
+  State<CategoryButton> createState() => _CategoryButtonState();
+}
+
+class _CategoryButtonState extends State<CategoryButton> {
+  bool _pressed = false;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onHighlightChanged: (pressed) => setState(() => _pressed = pressed),
+      onTap: () {
+        selectionFeedback(context);
+        widget.onTap();
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: AnimatedScale(
+              scale: _pressed ? 1.075 : 1,
+              curve: Curves.easeOutCubic,
+              duration: motionDuration(
+                context,
+                const Duration(milliseconds: 180),
+              ),
+              child: widget.art,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            widget.label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: type(12, weight: 800),
+          ),
+        ],
+      ),
+    ),
+  );
 }

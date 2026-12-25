@@ -31,9 +31,9 @@ function publicBranch(id: string, branch?: string) {
   return { id: branch, businessId: id, business: publishedBusiness };
 }
 
-const reviewsFor = (businessId: string) => ({
+export const reviewsFor = (businessId: string) => ({
   booking: {
-    status: "COMPLETED" as const,
+    status: { in: ["CONFIRMED" as const, "COMPLETED" as const] },
     slot: { resource: { branch: { businessId } } },
   },
 });

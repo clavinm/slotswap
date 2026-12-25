@@ -4,16 +4,25 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 
 import 'catalogue_search.dart';
+import 'voice_search.dart';
+import '../../core/networking/api_client.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/design.dart';
+import '../../shared/ticket_refresh_indicator.dart';
 import '../../shared/motion.dart';
+import '../../core/storage/setup_preferences.dart';
 import 'market_home.dart';
 import 'market_widgets.dart';
 import 'marketplace.dart';
+
+typedef _FilterSelection = ({
+  MarketFilters filters,
+  MarketCollection? collection,
+});
 
 class MarketExplore extends ConsumerStatefulWidget {
   const MarketExplore({
@@ -23,7 +32,7 @@ class MarketExplore extends ConsumerStatefulWidget {
     required this.onArea,
     this.dedicatedSearch = false,
   });
-  final String location;
+  final MarketPlace? location;
   final MarketEntry entry;
   final bool dedicatedSearch;
   final VoidCallback onArea;
@@ -37,7 +46,10 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
   final _focus = FocusNode();
   final _scroll = ScrollController();
   Timer? _debounce;
-  CancelToken? _moreRequest;
+  CancelToken? _moreRequest, _suggestRequest;
+  String _omitted = '';
+  String? _searchId;
+  bool _explicitSort = false;
   MarketPage? _additional;
   Object? _moreError;
   MarketFilters _filters = defaultMarketFilters;
@@ -49,6 +61,7 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
   MarketQuery get _query => (
     location: widget.location,
     keyword: _keyword,
+    omitted: _omitted,
     category: _category,
     filters: _filters,
     collection: _collection,
@@ -84,20 +97,45 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
       radius: null,
     );
     _resetPages();
-    if (entry.focusSearch) {
+    if (entry.voiceQuery case final query?) {
+      _search.text = query;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            identical(entry, widget.entry) &&
+            _search.text == query) {
+          _confirmSearch(query, true);
+        }
+      });
+    } else if (entry.focusSearch) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && identical(entry, widget.entry)) _focus.requestFocus();
       });
     }
   }
 
+  Future<void> _confirmSearch(String q, bool voice) async {
+    _submitSearch(q);
+    if (q.isEmpty) return;
+    try {
+      final id = await ref
+          .read(apiClientProvider)
+          .interpretSearch(q, voice: voice);
+      if (mounted && _keyword == q) {
+        _searchId = id;
+        ref.invalidate(marketFirstPageProvider(_query));
+      }
+    } on Object catch (_) {}
+  }
+
   void _clear() {
     _debounce?.cancel();
     _search.clear();
     _keyword = '';
+    _omitted = '';
     _category = null;
     _collection = null;
     _filters = defaultMarketFilters;
+    _explicitSort = false;
   }
 
   void _resetPages({bool scrollToTop = true}) {
@@ -116,7 +154,25 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
   void _submitSearch(String input) {
     _debounce?.cancel();
     final keyword = input.trim();
-    if (keyword != _keyword) _change(() => _keyword = keyword);
+    if (keyword != _keyword) {
+      _change(() {
+        if (!_explicitSort &&
+            ((_keyword.isEmpty && _filters.sort == MarketSort.soonest) ||
+                (keyword.isEmpty && _filters.sort == MarketSort.relevance))) {
+          _filters = (
+            date: _filters.date,
+            minimum: _filters.minimum,
+            maximum: _filters.maximum,
+            discount: _filters.discount,
+            sort: keyword.isEmpty ? MarketSort.soonest : MarketSort.relevance,
+            radius: _filters.radius,
+          );
+        }
+        _keyword = keyword;
+        _searchId = null;
+        _omitted = '';
+      });
+    }
   }
 
   Future<void> _refresh() async {
@@ -147,6 +203,10 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
       setState(
         () => _additional = (
           items: offers.values.toList(growable: false),
+          guide: next.guide,
+          intentChips: next.intentChips,
+          needsLocation: next.needsLocation,
+          correctedQuery: next.correctedQuery,
           total: next.total,
           page: next.page,
           pages: next.pages,
@@ -164,17 +224,25 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
   Future<void> _showFilters() async {
     _focus.unfocus();
     _submitSearch(_search.text);
-    final selected = await showModalBottomSheet<MarketFilters>(
+    final selected = await showModalBottomSheet<_FilterSelection>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
       sheetAnimationStyle: sheetMotion(context),
-      builder: (_) =>
-          _MarketFilterSheet(filters: _filters, area: widget.location),
+      builder: (_) => _MarketFilterSheet(
+        selection: (filters: _filters, collection: _collection),
+        area: widget.location,
+      ),
     );
-    if (mounted && selected != null && selected != _filters) {
-      _change(() => _filters = selected);
+    if (mounted &&
+        selected != null &&
+        selected != (filters: _filters, collection: _collection)) {
+      _change(() {
+        if (_filters.sort != selected.filters.sort) _explicitSort = true;
+        _filters = selected.filters;
+        _collection = selected.collection;
+      });
     }
   }
 
@@ -183,6 +251,7 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
     _debounce?.cancel();
     _moreRequest?.cancel();
     _search.dispose();
+    _suggestRequest?.cancel();
     _focus.dispose();
     _scroll.dispose();
     super.dispose();
@@ -199,27 +268,21 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
     final cards = page?.items ?? [];
     final colors = Theme.of(context).colorScheme;
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final active =
-        _filters != defaultMarketFilters ||
-        _category != null ||
-        _keyword.isNotEmpty ||
-        _collection != null;
-    final day = _filters.date;
-    final filterLabels = [
-      if (_category case final name?) name,
-      if (_collection case final collection?) collection.label,
-      if (day != null) DateFormat('EEE, d MMM').format(day),
-      if (_filters.minimum case final min?) 'From ${marketMoney(min * 100)}',
-      if (_filters.maximum case final max?) 'Up to ${marketMoney(max * 100)}',
-      if (_filters.discount > 0) '${_filters.discount}% off or more',
-      if (_filters.radius case final radius?)
-        '${radius.toStringAsFixed(0)} km radius',
-      if (_filters.sort != MarketSort.soonest) _filters.sort.label,
-    ];
+    final filterCount = [
+      _filters.date != null,
+      _filters.minimum != null,
+      _filters.maximum != null,
+      _filters.discount != defaultMarketFilters.discount,
+      _filters.radius != null,
+      _filters.sort !=
+          (_keyword.isEmpty ? MarketSort.soonest : MarketSort.relevance),
+      _collection != null,
+    ].where((selected) => selected).length;
+    final active = filterCount > 0 || _category != null || _keyword.isNotEmpty;
 
     return SafeArea(
       bottom: false,
-      child: RefreshIndicator(
+      child: TicketRefreshIndicator(
         onRefresh: _refresh,
         child: CustomScrollView(
           controller: _scroll,
@@ -228,8 +291,7 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
           slivers: [
             SliverAppBar(
               pinned: true,
-              automaticallyImplyLeading: widget.dedicatedSearch,
-              leading: widget.dedicatedSearch ? const BackButton() : null,
+              automaticallyImplyLeading: false,
               titleSpacing: 16,
               backgroundColor: Theme.of(context).scaffoldBackgroundColor,
               toolbarHeight: 66,
@@ -248,7 +310,73 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
                     offer.locality,
                   ],
                 },
-                onSubmitted: _submitSearch,
+                suggest: (q) async {
+                  _suggestRequest?.cancel();
+                  _suggestRequest = CancelToken();
+                  return ref
+                      .read(apiClientProvider)
+                      .get(
+                        '/api/search/suggestions',
+                        (data) {
+                          if (data case {'suggestions': final List items}) {
+                            return [
+                              for (final item in items)
+                                if (item case {'label': final String label})
+                                  (
+                                    label: label,
+                                    category: item['category'] as String?,
+                                  ),
+                            ];
+                          }
+                          throw const FormatException(
+                            'Invalid suggestion list',
+                          );
+                        },
+                        query: {'q': q},
+                        cancelToken: _suggestRequest,
+                      );
+                },
+                onVoice: () =>
+                    showVoiceSearch(context, ref.read(apiClientProvider)),
+                onSuggestion: () => unawaited(
+                  ref.read(apiClientProvider).searchEvent('suggestionSelected'),
+                ),
+                discover: () => ref.read(apiClientProvider).get(
+                  '/api/search/trending',
+                  (json) {
+                    if (json case {
+                      'items': final List labels,
+                      'source': final String source,
+                    }) {
+                      return [
+                        (
+                          title: source == 'trending'
+                              ? 'Trending searches'
+                              : 'Explore by category',
+                          labels: labels.whereType<String>().toList(),
+                        ),
+                        if ((json as Map)['groups'] case final List groups)
+                          for (final group in groups)
+                            if (group case {
+                              'title': final String title,
+                              'labels': final List items,
+                            })
+                              (
+                                title: title,
+                                labels: items.whereType<String>().toList(),
+                              ),
+                      ];
+                    }
+                    throw const FormatException('Invalid discovery groups');
+                  },
+                  query: {
+                    if (widget.location case final area?) ...{
+                      'lat': area.point.latitude,
+                      'lng': area.point.longitude,
+                    },
+                  },
+                ),
+                onSubmitted: _confirmSearch,
                 onChanged: (value) {
                   _debounce?.cancel();
                   if (value.isEmpty) {
@@ -305,6 +433,14 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (page?.correctedQuery case final String corrected)
+                      TextButton(
+                        onPressed: () {
+                          _search.text = corrected;
+                          _submitSearch(corrected);
+                        },
+                        child: Text('Showing results for $corrected'),
+                      ),
                     Wrap(
                       spacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
@@ -312,12 +448,32 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
                         OutlinedButton.icon(
                           onPressed: _showFilters,
                           icon: const Icon(Icons.tune_rounded, size: 18),
-                          label: const Text('Filters'),
+                          label: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text('Filters'),
+                              if (filterCount > 0) ...[
+                                const SizedBox(width: 8),
+                                Semantics(
+                                  label:
+                                      '$filterCount active ${filterCount == 1 ? 'filter' : 'filters'}',
+                                  excludeSemantics: true,
+                                  child: Badge.count(
+                                    count: filterCount,
+                                    backgroundColor: colors.primary,
+                                    textColor: colors.onPrimary,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                         TextButton.icon(
                           onPressed: widget.onArea,
                           icon: const Icon(Icons.place_outlined, size: 18),
-                          label: Text(widget.location),
+                          label: Text(
+                            widget.location?.name ?? 'Choose location',
+                          ),
                         ),
                         if (categories.hasError && result.hasValue)
                           TextButton(
@@ -327,21 +483,21 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
                           ),
                       ],
                     ),
-                    if (filterLabels.isNotEmpty)
+                    if (page != null && page.intentChips.isNotEmpty)
                       Wrap(
-                        spacing: 6,
+                        spacing: 8,
                         children: [
-                          for (final label in filterLabels)
-                            Chip(
-                              label: Text(label),
-                              visualDensity: VisualDensity.compact,
+                          for (final chip in page.intentChips.entries)
+                            InputChip(
+                              label: Text(chip.value),
+                              onDeleted: () => _change(() {
+                                _omitted = [
+                                  if (_omitted.isNotEmpty) _omitted,
+                                  chip.key,
+                                ].join(',');
+                              }),
                             ),
                         ],
-                      ),
-                    if (active)
-                      TextButton(
-                        onPressed: () => _change(_clear),
-                        child: const Text('Clear all filters'),
                       ),
                     if (page != null)
                       Row(
@@ -381,6 +537,25 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
                 ),
               ),
             ),
+            if (page != null && page.guide.isNotEmpty)
+              SliverToBoxAdapter(
+                child: ExpansionTile(
+                  key: ValueKey((_category, _keyword)),
+                  title: const Text('Mangaluru venue guide'),
+                  subtitle: const Text(
+                    'Check availability directly with these venues.',
+                  ),
+                  children: [
+                    for (final venue in page.guide)
+                      ListTile(
+                        title: Text(venue.name),
+                        subtitle: Text('${venue.area} · ${venue.services}'),
+                        trailing: const Icon(Icons.language_rounded),
+                        onTap: () => openMarketLink(context, ref, venue.url),
+                      ),
+                  ],
+                ),
+              ),
             if (result.isLoading && page == null)
               SliverToBoxAdapter(
                 child: Padding(
@@ -407,9 +582,15 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
               SliverToBoxAdapter(
                 child: MarketStatus(
                   title: 'No matching openings',
-                  detail: 'Try a different search, date or neighbourhood.',
-                  action: active ? null : 'Change neighbourhood',
-                  onAction: active ? null : widget.onArea,
+                  detail: page.needsLocation
+                      ? 'Choose your location to see nearby openings.'
+                      : 'Try a different search, date or neighbourhood.',
+                  action: active && !page.needsLocation
+                      ? null
+                      : 'Change neighbourhood',
+                  onAction: active && !page.needsLocation
+                      ? null
+                      : widget.onArea,
                 ),
               ),
             if (cards.isNotEmpty)
@@ -427,6 +608,17 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
                         ),
                         itemBuilder: (_, index) => MarketOfferCard(
                           cards[index],
+                          onOpen: _keyword.isEmpty
+                              ? null
+                              : () => unawaited(
+                                  ref
+                                      .read(apiClientProvider)
+                                      .searchEvent(
+                                        "resultOpened",
+                                        searchId: _searchId,
+                                        slot: cards[index].id,
+                                      ),
+                                ),
                           key: ValueKey(cards[index].id),
                           size: MarketCardSize.grid,
                         ),
@@ -436,6 +628,17 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (_, index) => MarketOfferCard(
                           cards[index],
+                          onOpen: _keyword.isEmpty
+                              ? null
+                              : () => unawaited(
+                                  ref
+                                      .read(apiClientProvider)
+                                      .searchEvent(
+                                        "resultOpened",
+                                        searchId: _searchId,
+                                        slot: cards[index].id,
+                                      ),
+                                ),
                           key: ValueKey(cards[index].id),
                         ),
                       ),
@@ -472,9 +675,9 @@ class _MarketExploreState extends ConsumerState<MarketExplore> {
 }
 
 class _MarketFilterSheet extends StatefulWidget {
-  const _MarketFilterSheet({required this.filters, required this.area});
-  final MarketFilters filters;
-  final String area;
+  const _MarketFilterSheet({required this.selection, required this.area});
+  final _FilterSelection selection;
+  final MarketPlace? area;
 
   @override
   State<_MarketFilterSheet> createState() => _MarketFilterSheetState();
@@ -482,16 +685,14 @@ class _MarketFilterSheet extends StatefulWidget {
 
 class _MarketFilterSheetState extends State<_MarketFilterSheet> {
   final _form = GlobalKey<FormState>();
-  late final _min = TextEditingController(
-    text: widget.filters.minimum?.toString(),
-  );
-  late final _max = TextEditingController(
-    text: widget.filters.maximum?.toString(),
-  );
-  late MarketSort _sort = widget.filters.sort;
-  late int _discount = widget.filters.discount;
-  late DateTime? _date = widget.filters.date;
-  late double? _radius = widget.filters.radius;
+  MarketFilters get _initial => widget.selection.filters;
+  late final _min = TextEditingController(text: _initial.minimum?.toString());
+  late final _max = TextEditingController(text: _initial.maximum?.toString());
+  late MarketSort _sort = _initial.sort;
+  late int _discount = _initial.discount;
+  late DateTime? _date = _initial.date;
+  late double? _radius = _initial.radius;
+  late MarketCollection? _collection = widget.selection.collection;
 
   @override
   void dispose() {
@@ -540,14 +741,30 @@ class _MarketFilterSheetState extends State<_MarketFilterSheet> {
 
   void _apply() {
     if (!_form.currentState!.validate()) return;
-    Navigator.pop<MarketFilters>(context, (
-      date: _date,
-      minimum: int.tryParse(_min.text),
-      maximum: int.tryParse(_max.text),
-      sort: _sort,
-      discount: _discount,
-      radius: _radius,
+    Navigator.pop<_FilterSelection>(context, (
+      filters: (
+        date: _date,
+        minimum: int.tryParse(_min.text),
+        maximum: int.tryParse(_max.text),
+        sort: _sort,
+        discount: _discount,
+        radius: _radius,
+      ),
+      collection: _collection,
     ));
+  }
+
+  void _clearFilters() {
+    _form.currentState!.reset();
+    setState(() {
+      _min.clear();
+      _max.clear();
+      _date = defaultMarketFilters.date;
+      _sort = defaultMarketFilters.sort;
+      _discount = defaultMarketFilters.discount;
+      _radius = defaultMarketFilters.radius;
+      _collection = null;
+    });
   }
 
   @override
@@ -564,7 +781,25 @@ class _MarketFilterSheetState extends State<_MarketFilterSheet> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
                   children: [
-                    Text('Filters', style: type(27, weight: 800)),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text('Filters', style: type(27, weight: 800)),
+                        TextButton(
+                          onPressed: _clearFilters,
+                          child: const Text('Clear all filters'),
+                        ),
+                      ],
+                    ),
+                    if (_collection case final collection?)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: InputChip(
+                          label: Text(collection.label),
+                          onDeleted: () => setState(() => _collection = null),
+                        ),
+                      ),
                     const SizedBox(height: 14),
                     Text('Sort by', style: type(16, weight: 800)),
                     Wrap(
@@ -640,7 +875,7 @@ class _MarketFilterSheetState extends State<_MarketFilterSheet> {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'Distance from ${widget.area}',
+                      'Distance from ${widget.area?.name ?? 'selected location'}',
                       style: type(16, weight: 800),
                     ),
                     Wrap(
@@ -670,7 +905,11 @@ class _MarketFilterSheetState extends State<_MarketFilterSheet> {
               padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
               child: SizedBox(
                 width: double.infinity,
-                child: PrimaryAction('Show openings', onPressed: _apply),
+                child: PrimaryAction(
+                  'Show openings',
+                  icon: Icons.tune_rounded,
+                  onPressed: _apply,
+                ),
               ),
             ),
           ],

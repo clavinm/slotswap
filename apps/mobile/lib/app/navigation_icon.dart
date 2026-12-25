@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../shared/design.dart';
-
 enum SlotTab { home, explore, bookings, account }
 
 class SlotNavIcon extends StatelessWidget {
@@ -15,12 +13,10 @@ class SlotNavIcon extends StatelessWidget {
   final bool selected;
   final Color color;
   @override
-  Widget build(BuildContext context) => tab == SlotTab.home && selected
-      ? const TicketMark(size: 24)
-      : CustomPaint(
-          size: const Size.square(24),
-          painter: _IconDrawing(tab, color, selected),
-        );
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size.square(24),
+    painter: _IconDrawing(tab, color, selected),
+  );
 }
 
 class _IconDrawing extends CustomPainter {
@@ -40,9 +36,16 @@ class _IconDrawing extends CustomPainter {
       ..strokeJoin = StrokeJoin.round;
     void line(double x, double y, double xx, double yy) =>
         canvas.drawLine(Offset(x, y), Offset(xx, yy), pen);
+    void drawShape(Path path) {
+      if (selected) {
+        canvas.drawPath(path, Paint()..color = color.withValues(alpha: .18));
+      }
+      canvas.drawPath(path, pen);
+    }
+
     switch (tab) {
       case SlotTab.home:
-        canvas.drawPath(
+        drawShape(
           Path()
             ..moveTo(3, 11)
             ..lineTo(12, 3.5)
@@ -55,7 +58,6 @@ class _IconDrawing extends CustomPainter {
             ..lineTo(14, 20)
             ..lineTo(18, 20)
             ..lineTo(18, 10),
-          pen,
         );
       case SlotTab.explore:
         canvas.drawCircle(const Offset(11, 10), 6.2, pen);
@@ -63,7 +65,7 @@ class _IconDrawing extends CustomPainter {
         line(11, 7.5, 11, 12.5);
         line(8.5, 10, 13.5, 10);
       case SlotTab.bookings:
-        canvas.drawPath(
+        drawShape(
           Path()
             ..moveTo(4, 6)
             ..quadraticBezierTo(4, 4, 6, 4)
@@ -78,19 +80,17 @@ class _IconDrawing extends CustomPainter {
             ..lineTo(4, 15)
             ..quadraticBezierTo(8.5, 12, 4, 9)
             ..close(),
-          pen,
         );
         line(12, 8, 12, 10);
         line(12, 14, 12, 16);
       case SlotTab.account:
         canvas.drawCircle(const Offset(12, 7.8), 3.4, pen);
-        canvas.drawPath(
+        drawShape(
           Path()
             ..moveTo(5, 20)
             ..lineTo(5, 18)
             ..cubicTo(5, 12.9, 19, 12.9, 19, 18)
             ..lineTo(19, 20),
-          pen,
         );
     }
   }

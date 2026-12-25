@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "220036119188",
+    "project_id": "rental-service-d17ae",
+    "storage_bucket": "rental-service-d17ae.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:220036119188:android:7402fe4441cd7e1d419281",
+        "android_client_info": {
+          "package_name": "com.slotswap.slotswap_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCBsPALtROM1b_EEsZpjIumi4JzKKO2Hdw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

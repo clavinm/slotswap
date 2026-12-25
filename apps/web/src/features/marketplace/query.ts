@@ -1,6 +1,10 @@
 import { z } from "zod";
-export const places = {
-  Mangaluru: [12.869, 74.843],
+import { defaultCentre } from "../location/place";
+export const MARKETPLACE_PAGE_SIZE = 12;
+
+// Resolve old bookmarked links that predate coordinate-based selection.
+const legacyCentres: Record<string, readonly [number, number]> = {
+  Mangaluru: defaultCentre,
   Kadri: [12.879, 74.852],
   Bejai: [12.889, 74.838],
 } as const;
@@ -13,19 +17,48 @@ const price = z
 const schema = z
   .object({
     q: z.string().trim().max(100).default(""),
+    omit: z
+      .string()
+      .max(140)
+      .refine((s) =>
+        s
+          .split(",")
+          .every((k) =>
+            [
+              "",
+              "day",
+              "beforeMinute",
+              "afterMinute",
+              "withinMinutes",
+              "radiusKm",
+              "minimumCapacity",
+              "maxPricePaise",
+              "minDiscountBps",
+            ].includes(k),
+          ),
+      )
+      .default(""),
+    capacity: z.coerce.number().int().min(1).max(10000).optional(),
+    minRating: number(0, 5).optional(),
     category: z.string().max(120).default(""),
     min: price.optional(),
     max: price.optional(),
     discount: number(0, 100).default(0),
     date: z.iso.date().optional(),
-    location: z
-      .enum(["Mangaluru", "Kadri", "Bejai", "Custom"])
-      .default("Mangaluru"),
+    location: z.string().trim().max(160).default(""),
     lat: number(-90, 90).optional(),
     lng: number(-180, 180).optional(),
     radius: number(0.01, 500).optional(),
     sort: z
-      .enum(["soonest", "price", "discount", "distance"])
+      .enum([
+        "soonest",
+        "price",
+        "discount",
+        "distance",
+        "relevance",
+        "rating",
+        "popular",
+      ])
       .default("soonest"),
     view: z.enum(["list", "map"]).default("list"),
     collection: z.enum(["tonight", "recovered"]).optional(),
@@ -36,7 +69,10 @@ const schema = z
   })
   .refine(
     (f) =>
-      f.location !== "Custom" || (f.lat !== undefined && f.lng !== undefined),
+      (f.lat !== undefined && f.lng !== undefined) ||
+      (f.lat === undefined &&
+        f.lng === undefined &&
+        (!f.location || Object.hasOwn(legacyCentres, f.location))),
     { message: "Enter both coordinates for a custom location." },
   );
 export type Filters = z.infer<typeof schema>;
@@ -50,17 +86,16 @@ export function parseFilters(params: Params) {
 }
 export const defaults = schema.parse({});
 export function centre(f: Filters): readonly [number, number] {
-  return f.location === "Custom" ? [f.lat!, f.lng!] : places[f.location];
+  return f.lat !== undefined && f.lng !== undefined
+    ? [f.lat, f.lng]
+    : (legacyCentres[f.location] ?? defaultCentre);
 }
 export function marketHref(f: Filters, change: Partial<Filters> = {}) {
   const next = { ...f, ...change };
+  if (change.q !== undefined && change.q !== f.q) next.omit = "";
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(next)) {
-    if (
-      value === undefined ||
-      value === defaults[key as keyof Filters] ||
-      ((key === "lat" || key === "lng") && next.location !== "Custom")
-    )
+    if (value === undefined || value === defaults[key as keyof Filters])
       continue;
     query.set(key, String(value));
   }

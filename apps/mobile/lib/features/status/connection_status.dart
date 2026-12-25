@@ -3,10 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/networking/api_client.dart';
+import '../../shared/motion.dart';
 import '../../core/networking/api_failure.dart';
 import '../../core/networking/live_stream.dart';
 import '../../shared/design.dart';
-import '../discovery/marketplace.dart';
+import '../../core/config/api_config.dart';
 import '../live/mobile_live.dart';
 
 class HealthV1 {
@@ -37,7 +38,7 @@ class ConnectionStatusScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final health = ref.watch(healthProvider);
-    final enabled = ref.watch(liveMarketProvider);
+    final enabled = ref.watch(apiConfigProvider).origin != null;
     final live = ref.watch(liveConnectionProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Connection diagnostics')),
@@ -59,13 +60,7 @@ class ConnectionStatusScreen extends ConsumerWidget {
               const SizedBox(height: 18),
             ],
             ...health.when(
-              loading: () => const [
-                Center(
-                  child: CircularProgressIndicator(
-                    semanticsLabel: 'Checking connection',
-                  ),
-                ),
-              ],
+              loading: () => const [MotionProgress('Checking connection')],
               error: (error, _) => [
                 Text(
                   error is ApiFailure

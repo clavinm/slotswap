@@ -1,3 +1,5 @@
+import '../../shared/activity_art.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,9 +11,29 @@ import '../../shared/motion.dart';
 import 'marketplace.dart';
 import '../customer/favourite_button.dart';
 
-List<String> marketCategoryPhotos(String category, [String? identity]) {
+List<String> marketCategoryPhotos(
+  String category, [
+  String? identity,
+  String? service,
+]) {
+  const activities = {
+    'badminton',
+    'football',
+    'cricket',
+    'tennis',
+    'swimming',
+    'yoga',
+  };
+  for (final word in (service ?? '').toLowerCase().split(RegExp(r'\W+'))) {
+    if (activities.contains(word)) return [word];
+  }
   final photos = switch (category) {
     'Sports courts' => ['football', 'tennis', 'clay-court'],
+    'Studios' => ['photo-studio'],
+    'Coworking' => ['coworking'],
+    'Fitness' => ['fitness-weights', 'yoga'],
+    'Restaurants' => ['restaurant-dining'],
+    'Hotels' => ['hotel-room'],
     'Salons' => ['salon-cut', 'salon-wash'],
     'Gaming centres' => ['gaming-desk', 'gaming-keys'],
     _ => const <String>[],
@@ -23,14 +45,20 @@ List<String> marketCategoryPhotos(String category, [String? identity]) {
 }
 
 class MarketImage extends StatelessWidget {
-  const MarketImage(this.category, {super.key, this.uri, this.identity});
+  const MarketImage(
+    this.category, {
+    super.key,
+    this.uri,
+    this.identity,
+    this.service,
+  });
   final String category;
   final Uri? uri;
-  final String? identity;
+  final String? identity, service;
 
   @override
   Widget build(BuildContext context) {
-    final asset = marketCategoryPhotos(category, identity).firstOrNull;
+    final asset = marketCategoryPhotos(category, identity, service).firstOrNull;
     final fallback = asset == null
         ? ColoredBox(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -65,9 +93,11 @@ class MarketOfferCard extends ConsumerStatefulWidget {
     this.offer, {
     super.key,
     this.size = MarketCardSize.standard,
+    this.onOpen,
   });
   final MarketOffer offer;
   final MarketCardSize size;
+  final VoidCallback? onOpen;
 
   @override
   ConsumerState<MarketOfferCard> createState() => _MarketOfferCardState();
@@ -110,15 +140,77 @@ class _MarketOfferCardState extends ConsumerState<MarketOfferCard> {
             tag: _heroTag,
             child: MarketImage(
               offer.category,
+              service: offer.service,
               uri: offer.image,
               identity: offer.businessId,
             ),
           ),
         ),
+        if (rating != null && offer.reviewCount > 0)
+          Positioned(
+            bottom: 6,
+            left: 6,
+            right: 6,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Semantics(
+                  label:
+                      '${rating.toStringAsFixed(1)} out of 5, ${offer.reviewCount} reviews',
+                  excludeSemantics: true,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: const Color(0xf5ffffff),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 3,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            rating.toStringAsFixed(1),
+                            style: type(
+                              11,
+                              weight: 800,
+                              color: const Color(0xff172722),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.star_rounded,
+                            size: 14,
+                            color: Color(0xff008458),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 12,
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            color: const Color(0xffb9c3bf),
+                          ),
+                          Text(
+                            '${offer.reviewCount}',
+                            style: type(
+                              11,
+                              weight: 650,
+                              color: const Color(0xff39453f),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (!compact && offer.discount > 0)
           Positioned(
             left: 8,
-            bottom: 8,
+            top: 8,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: court,
@@ -149,15 +241,16 @@ class _MarketOfferCardState extends ConsumerState<MarketOfferCard> {
           ),
           const SizedBox(height: 3),
           Text(
-            '${offer.category} · ${offer.locality} · ${offer.distance.toStringAsFixed(1)} km'
-            '${rating == null ? '' : ' · ★ ${rating.toStringAsFixed(1)}'}',
+            '${offer.category} · ${offer.locality} · ${offer.distance.toStringAsFixed(1)} km',
             maxLines: grid ? 2 : 1,
             overflow: TextOverflow.ellipsis,
             style: type(11, color: colors.onSurfaceVariant),
           ),
           const SizedBox(height: 5),
           Text(
-            marketAppointment(offer.startsAt, offer.timezone),
+            offer.availableCount == null
+                ? marketAppointment(offer.startsAt, offer.timezone)
+                : '${offer.availableCount} openings · From ${marketMoney(offer.startingPrice ?? offer.price)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: type(11, weight: 700),
@@ -192,14 +285,17 @@ class _MarketOfferCardState extends ConsumerState<MarketOfferCard> {
       child: Stack(
         children: [
           InkWell(
-            onTap: () => context.push(
-              liveVenueLocation(
-                offer.businessId,
-                branch: offer.branchId,
-                slot: offer.id,
-              ),
-              extra: (offer: offer, heroTag: _heroTag),
-            ),
+            onTap: () {
+              widget.onOpen?.call();
+              context.push(
+                liveVenueLocation(
+                  offer.businessId,
+                  branch: offer.branchId,
+                  slot: offer.id,
+                ),
+                extra: (offer: offer, heroTag: _heroTag),
+              );
+            },
             child: compact
                 ? Row(
                     children: [
@@ -289,7 +385,9 @@ Future<void> openMarketLink(
   }
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Could not open SlotSwap in your browser.')),
+      const SnackBar(
+        content: Text('Could not open this link in your browser.'),
+      ),
     );
   }
 }
@@ -302,11 +400,13 @@ class MarketStatus extends StatelessWidget {
     this.action,
     this.onAction,
     this.icon = Icons.search_off_rounded,
+    this.art,
   });
   final String title;
   final String? detail, action;
   final VoidCallback? onAction;
   final IconData icon;
+  final ActivityArt? art;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -316,14 +416,16 @@ class MarketStatus extends StatelessWidget {
       children: [
         MotionEntrance(
           key: ValueKey(title),
-          child: CircleAvatar(
-            radius: 25,
-            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-            child: Icon(
-              icon,
-              color: Theme.of(context).colorScheme.onPrimaryContainer,
-            ),
-          ),
+          child:
+              art?.image(74) ??
+              CircleAvatar(
+                radius: 25,
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                child: Icon(
+                  icon,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                ),
+              ),
         ),
         const SizedBox(height: 7),
         Text(title, textAlign: TextAlign.center, style: type(17, weight: 800)),

@@ -61,7 +61,7 @@ void main() {
     await tester.pumpAndSettle();
     await tap(find.text('Terrace Sports Club').first);
     await awaitText('Terrace Courts · Kadri');
-    expect(find.text('★ 5.0 · 1 review'), findsOneWidget);
+    expect(find.text('5.0 · 1 review'), findsOneWidget);
     await capture('01-venue');
     await tester.drag(find.byType(PageView), const Offset(-290, 0));
     await tester.pumpAndSettle();
@@ -107,10 +107,7 @@ void main() {
     expect(find.text('Held'), findsNothing);
     await tap(find.text('1:00 PM'));
     expect(find.text('Selected'), findsOneWidget);
-    expect(
-      find.widgetWithText(FilledButton, 'Reserve and pay'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(FilledButton, 'Review booking'), findsOneWidget);
     await capture('05-selection');
     await tap(find.byTooltip('Open calendar'));
     await capture('06-calendar');

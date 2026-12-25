@@ -3,15 +3,15 @@ import 'package:flutter/services.dart';
 
 import '../../shared/design.dart';
 
-class OnboardingPreview extends StatefulWidget {
-  const OnboardingPreview({super.key, required this.onDone});
+class OnboardingScreen extends StatefulWidget {
+  const OnboardingScreen({super.key, required this.onDone});
   final VoidCallback onDone;
 
   @override
-  State<OnboardingPreview> createState() => _OnboardingState();
+  State<OnboardingScreen> createState() => _OnboardingState();
 }
 
-class _OnboardingState extends State<OnboardingPreview> {
+class _OnboardingState extends State<OnboardingScreen> {
   final controller = PageController();
   int page = 0;
 
@@ -41,9 +41,11 @@ class _OnboardingState extends State<OnboardingPreview> {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.light,
+    value: Theme.of(context).brightness == Brightness.dark
+        ? SystemUiOverlayStyle.light
+        : SystemUiOverlayStyle.dark,
     child: Scaffold(
-      backgroundColor: court,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Column(
           children: [
@@ -51,11 +53,19 @@ class _OnboardingState extends State<OnboardingPreview> {
               padding: const EdgeInsets.fromLTRB(20, 4, 12, 5),
               child: Row(
                 children: [
-                  const Wordmark(light: true),
+                  Wordmark(
+                    light: Theme.of(context).brightness == Brightness.dark,
+                  ),
                   const Spacer(),
                   TextButton(
                     onPressed: widget.onDone,
-                    child: Text('Skip', style: type(14, color: cream)),
+                    child: Text(
+                      'Skip',
+                      style: type(
+                        14,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -84,7 +94,7 @@ class _OnboardingState extends State<OnboardingPreview> {
                           37,
                           weight: 800,
                           height: 1.03,
-                          color: cream,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -94,7 +104,7 @@ class _OnboardingState extends State<OnboardingPreview> {
                           15,
                           weight: 650,
                           height: 1.4,
-                          color: const Color(0xffc6d6ca),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -120,8 +130,10 @@ class _OnboardingState extends State<OnboardingPreview> {
                             margin: const EdgeInsets.only(right: 5),
                             decoration: BoxDecoration(
                               color: i == page
-                                  ? orange
-                                  : const Color(0xff72867b),
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .outlineVariant,
                               borderRadius: BorderRadius.circular(20),
                             ),
                           ),

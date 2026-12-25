@@ -1,11 +1,20 @@
+import 'category_art.dart' show CategoryButton;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/design.dart';
-import '../../shared/motion.dart';
-import 'category_art.dart';
-import 'discovery.dart';
+import '../../shared/ticket_refresh_indicator.dart';
+
+import 'package:go_router/go_router.dart';
+
+import '../location/location_data.dart';
+import '../../core/storage/setup_preferences.dart';
+import 'festival.dart';
+import 'home_masthead.dart';
 import 'home_campaign.dart';
+import 'voice_search.dart';
+import '../../core/networking/api_client.dart';
 import '../customer/customer_data.dart';
 import 'market_widgets.dart';
 import 'marketplace.dart';
@@ -13,11 +22,13 @@ import 'marketplace.dart';
 class MarketEntry {
   MarketEntry({
     this.focusSearch = false,
+    this.voiceQuery,
     this.category,
     this.collection,
     this.sort = MarketSort.soonest,
   });
   final bool focusSearch;
+  final String? voiceQuery;
   final String? category;
   final MarketCollection? collection;
   final MarketSort sort;
@@ -44,9 +55,60 @@ class MarketHome extends ConsumerWidget {
     required this.onSlotAlerts,
     required this.onExplore,
   });
-  final String location;
+  final MarketPlace? location;
   final VoidCallback onArea, onAccount, onAlerts, onSlotAlerts;
   final ValueChanged<MarketEntry> onExplore;
+
+  static const _categoryCampaigns = [
+    (
+      category: 'Sports courts',
+      mood: CampaignMood.sports,
+      headline: 'Hit the court',
+      label: 'Find courts',
+    ),
+    (
+      category: 'Gaming centres',
+      mood: CampaignMood.gaming,
+      headline: 'Game on',
+      label: 'Find gaming centres',
+    ),
+    (
+      category: 'Salons',
+      mood: CampaignMood.salon,
+      headline: 'Time for a trim',
+      label: 'Find salons',
+    ),
+    (
+      category: 'Studios',
+      mood: CampaignMood.studio,
+      headline: 'Set the scene',
+      label: 'Find studios',
+    ),
+    (
+      category: 'Coworking',
+      mood: CampaignMood.coworking,
+      headline: 'A desk for the day',
+      label: 'Find workspaces',
+    ),
+    (
+      category: 'Fitness',
+      mood: CampaignMood.fitness,
+      headline: 'Make time to move',
+      label: 'Find fitness sessions',
+    ),
+    (
+      category: 'Restaurants',
+      mood: CampaignMood.dining,
+      headline: 'Go out to eat',
+      label: 'Find restaurants',
+    ),
+    (
+      category: 'Hotels',
+      mood: CampaignMood.hotel,
+      headline: 'Find your next stay',
+      label: 'Browse hotels',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -56,6 +118,7 @@ class MarketHome extends ConsumerWidget {
     }) => (
       location: location,
       keyword: '',
+      omitted: '',
       category: null,
       filters: (
         date: null,
@@ -67,6 +130,8 @@ class MarketHome extends ConsumerWidget {
       ),
       collection: collection,
     );
+    final localVenues = venuePinsProvider((term: '', origin: location?.point));
+    final venues = ref.watch(localVenues).value ?? [];
     final nearby = marketFirstPageProvider(query(sort: MarketSort.distance));
     final tonight = marketFirstPageProvider(
       query(collection: MarketCollection.tonight),
@@ -84,6 +149,7 @@ class MarketHome extends ConsumerWidget {
             ),
           );
     final categories = ref.watch(marketCategoriesProvider);
+    final festival = ref.watch(activeFestivalProvider);
     final near = ref.watch(nearby);
     final tonightItems =
         ref.watch(tonight.select((value) => value.value?.items)) ?? [];
@@ -93,9 +159,25 @@ class MarketHome extends ConsumerWidget {
         ref.watch(savings.select((value) => value.value?.items)) ?? [];
     final recommendations =
         ref.watch(recommended.select((value) => value.value?.items)) ?? [];
+    final categoryPromos = <HomePromotion>[];
+    for (final campaign in _categoryCampaigns) {
+      final category = categories.value
+          ?.where((item) => item.name == campaign.category)
+          .firstOrNull;
+      if (category == null) continue;
+      categoryPromos.add((
+        mood: campaign.mood,
+        headline: campaign.headline,
+        detail: null,
+        label: campaign.label,
+        action: () => onExplore(MarketEntry(category: category.name)),
+      ));
+    }
     Future<void> refresh() async {
       final updates = [
         ref.refresh(marketCategoriesProvider.future),
+        ref.refresh(festivalProvider.future),
+        ref.refresh(localVenues.future),
         for (final shelf in [nearby, tonight, recovered, savings, recommended])
           ref.refresh(shelf.future),
       ];
@@ -107,217 +189,305 @@ class MarketHome extends ConsumerWidget {
       );
     }
 
-    return _HomeRefresh(
+    return TicketRefreshIndicator(
       onRefresh: refresh,
       child: CustomScrollView(
         key: const PageStorageKey('market-home'),
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          CampaignSearchHeader(
+          CampaignShowcase(
+            festival: festival,
+            onVoice: () async {
+              final query = await showVoiceSearch(
+                context,
+                ref.read(apiClientProvider),
+              );
+              if (context.mounted && query != null && query.isNotEmpty) {
+                onExplore(MarketEntry(voiceQuery: query));
+              }
+            },
             onSearch: () => onExplore(MarketEntry(focusSearch: true)),
             masthead: HomeMasthead(
-              area: location,
+              area: location?.tag.isNotEmpty == true
+                  ? location!.tag
+                  : location?.name ?? 'Choose location',
+              detail: location?.detail,
               onArea: onArea,
               onAccount: onAccount,
               onAlerts: onAlerts,
               unreadAlerts: unread,
             ),
-          ),
-          SliverToBoxAdapter(
-            child: _MarketPromotions(
-              promos: [
+            promos: [
+              if (festival != null)
                 (
                   mood: CampaignMood.signature,
-                  headline: 'Big plans.\nSmall prices.',
-                  detail: 'Good things come last minute.',
-                  photo: 'clay-court',
-                  label: 'Explore deals',
-                  action: () => onExplore(
-                    MarketEntry(
-                      sort: deals.isEmpty
-                          ? MarketSort.soonest
-                          : MarketSort.discount,
-                    ),
-                  ),
+                  headline: festival.headline,
+                  detail: null,
+                  label: festival.button,
+                  action: () =>
+                      onExplore(MarketEntry(category: festival.destination)),
                 ),
-                if (tonightItems.isNotEmpty)
-                  (
-                    mood: CampaignMood.sports,
-                    headline: 'Your evening, sorted.',
-                    detail: null,
-                    photo: 'football',
-                    label: 'Available tonight',
-                    action: () => onExplore(
-                      MarketEntry(collection: MarketCollection.tonight),
-                    ),
+              (
+                mood: CampaignMood.signature,
+                headline: 'Big plans.\nSmall prices.',
+                detail: 'Good things come last minute.',
+                label: deals.isEmpty ? 'Explore openings' : 'Explore deals',
+                action: () => onExplore(
+                  MarketEntry(
+                    sort: deals.isEmpty
+                        ? MarketSort.soonest
+                        : MarketSort.discount,
                   ),
-                if (deals.isNotEmpty)
-                  (
-                    mood: CampaignMood.salon,
-                    headline: 'Discover more. Spend less.',
-                    detail: null,
-                    photo: 'salon-cut',
-                    label: 'See best savings',
-                    action: () =>
-                        onExplore(MarketEntry(sort: MarketSort.discount)),
-                  ),
-              ],
-            ),
-          ),
-          if (categories.value case final values? when values.isNotEmpty) ...[
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 9),
-                child: Text(
-                  "What's your plan today?",
-                  style: type(22, weight: 800),
                 ),
               ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              sliver: SliverLayoutBuilder(
-                builder: (context, constraints) {
-                  final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
-                  return SliverGrid.builder(
-                    itemCount: values.length,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: constraints.crossAxisExtent >= 580
-                          ? 6
-                          : (scale > 1.5 || values.length < 4 ? 3 : 4),
-                      mainAxisExtent: 68 + 16 + 32 * scale,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
+              ...categoryPromos,
+            ],
+            content: [
+              if (categories.value case final values?
+                  when values.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 9),
+                    child: Text(
+                      "What's your plan today?",
+                      style: type(22, weight: 800),
                     ),
-                    itemBuilder: (context, index) {
-                      final category = values[index];
-                      return _MarketCategoryTile(
-                        category,
-                        key: ValueKey(category.id),
-                        onTap: () =>
-                            onExplore(MarketEntry(category: category.name)),
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  sliver: SliverLayoutBuilder(
+                    builder: (context, constraints) {
+                      final scale =
+                          MediaQuery.textScalerOf(context).scale(12) / 12;
+                      return SliverGrid.builder(
+                        itemCount: values.length,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: constraints.crossAxisExtent >= 580
+                              ? 6
+                              : (scale > 1.5 || values.length < 4 ? 3 : 4),
+                          mainAxisExtent: 68 + 16 + 32 * scale,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                        ),
+                        itemBuilder: (context, index) {
+                          final category = values[index];
+                          return _MarketCategoryTile(
+                            category,
+                            key: ValueKey(category.id),
+                            onTap: () =>
+                                onExplore(MarketEntry(category: category.name)),
+                          );
+                        },
                       );
                     },
-                  );
-                },
-              ),
-            ),
-          ] else if (categories.hasError && near.hasValue)
-            SliverToBoxAdapter(
-              child: TextButton(
-                onPressed: () => ref.invalidate(marketCategoriesProvider),
-                child: const Text('Reload categories'),
-              ),
-            ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-            sliver: SliverList.list(
-              children: [
-                _MarketShelf(
-                  MarketCollection.tonight.label,
-                  tonightItems,
-                  onMore: () => onExplore(
-                    MarketEntry(collection: MarketCollection.tonight),
                   ),
                 ),
-                _MarketShelf(
-                  MarketCollection.recovered.label,
-                  recoveredItems,
-                  detail: 'Someone cancelled. You get the deal.',
-                  onMore: () => onExplore(
-                    MarketEntry(collection: MarketCollection.recovered),
+              ] else if (categories.hasError && near.hasValue)
+                SliverToBoxAdapter(
+                  child: TextButton(
+                    onPressed: () => ref.invalidate(marketCategoriesProvider),
+                    child: const Text('Reload categories'),
                   ),
                 ),
-                _MarketShelf(
-                  'Nearby experiences',
-                  near.value?.items ?? [],
-                  vertical: true,
-                  onMore: () =>
-                      onExplore(MarketEntry(sort: MarketSort.distance)),
-                ),
-                if (near.isLoading && !near.hasValue)
-                  const MarketLoading(
-                    layout: LoadingLayout.listings,
-                    label: 'Loading nearby openings',
-                  ),
-                if (near.hasError && !near.hasValue)
-                  MarketStatus(
-                    title: 'Openings couldn’t load',
-                    detail: marketError(near.error),
-                    action: 'Try again',
-                    icon: Icons.cloud_off_outlined,
-                    onAction: refresh,
-                  ),
-                if (near.value?.items.isEmpty == true)
-                  MarketStatus(
-                    title: 'No openings near $location right now',
-                    action: 'Change neighbourhood',
-                    onAction: onArea,
-                  ),
-                _MarketShelf(
-                  'Best savings near you',
-                  deals,
-                  onMore: () =>
-                      onExplore(MarketEntry(sort: MarketSort.discount)),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 18),
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    elevation: 0,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Missed your favourite slot?',
-                            style: type(17, weight: 800),
-                          ),
-                          const SizedBox(height: 5),
-                          const Text(
-                            'Get notified when a time that works for you opens up.',
-                          ),
-                          TextButton.icon(
-                            onPressed: onSlotAlerts,
-                            icon: const Icon(
-                              Icons.notifications_outlined,
-                              size: 18,
-                            ),
-                            label: const Text('Create a Slot Alert'),
-                          ),
-                        ],
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                sliver: SliverList.list(
+                  children: [
+                    if (venues.isNotEmpty && location != null) ...[
+                      Text(
+                        'Venues near ${location!.tag.isEmpty ? location!.name : location!.tag}',
+                        style: type(22, weight: 800),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height:
+                            MediaQuery.textScalerOf(context).scale(16) * 3 + 42,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: venues.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (context, i) {
+                            final v = venues[i];
+                            return SizedBox(
+                              width: 245,
+                              child: Card(
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: () => context.push(
+                                    liveVenueLocation(
+                                      v.businessId,
+                                      branch: v.branchId,
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(10),
+                                    child: Row(
+                                      children: [
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                          child: SizedBox.square(
+                                            dimension: 46,
+                                            child: MarketImage(
+                                              v.category,
+                                              identity: v.businessId,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                v.place.name,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: type(14, weight: 800),
+                                              ),
+                                              Text(
+                                                '${v.locality} · ${v.km!.toStringAsFixed(1)} km',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: type(
+                                                  12,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    _MarketShelf(
+                      MarketCollection.tonight.label,
+                      tonightItems,
+                      onMore: () => onExplore(
+                        MarketEntry(collection: MarketCollection.tonight),
                       ),
                     ),
-                  ),
-                ),
-                if (recommendations.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  Text('Coming up near you', style: type(22, weight: 800)),
-                  const SizedBox(height: 8),
-                  for (final offer in uniqueBusinesses(recommendations).take(3))
+                    _MarketShelf(
+                      MarketCollection.recovered.label,
+                      recoveredItems,
+                      detail: 'Someone cancelled. You get the deal.',
+                      onMore: () => onExplore(
+                        MarketEntry(collection: MarketCollection.recovered),
+                      ),
+                    ),
+                    _MarketShelf(
+                      'Nearby experiences',
+                      near.value?.items ?? [],
+                      vertical: true,
+                      onMore: () =>
+                          onExplore(MarketEntry(sort: MarketSort.distance)),
+                    ),
+                    if (near.isLoading && !near.hasValue)
+                      const MarketLoading(
+                        layout: LoadingLayout.listings,
+                        label: 'Loading nearby openings',
+                      ),
+                    if (near.hasError && !near.hasValue)
+                      MarketStatus(
+                        title: 'Openings couldn’t load',
+                        detail: marketError(near.error),
+                        action: 'Try again',
+                        icon: Icons.cloud_off_outlined,
+                        onAction: refresh,
+                      ),
+                    if (near.value?.items.isEmpty == true)
+                      MarketStatus(
+                        title:
+                            'No openings near ${location?.name ?? 'you'} right now',
+                        action: 'Change neighbourhood',
+                        onAction: onArea,
+                      ),
+                    _MarketShelf(
+                      'Best savings near you',
+                      deals,
+                      onMore: () =>
+                          onExplore(MarketEntry(sort: MarketSort.discount)),
+                    ),
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: MarketOfferCard(
-                        offer,
-                        key: ValueKey(offer.id),
-                        size: MarketCardSize.compact,
+                      padding: const EdgeInsets.only(top: 18),
+                      child: Card(
+                        margin: EdgeInsets.zero,
+                        elevation: 0,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Missed your favourite slot?',
+                                style: type(17, weight: 800),
+                              ),
+                              const SizedBox(height: 5),
+                              const Text(
+                                'Get notified when a time that works for you opens up.',
+                              ),
+                              TextButton.icon(
+                                onPressed: onSlotAlerts,
+                                icon: const Icon(
+                                  Icons.notifications_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Create a Slot Alert'),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                ],
-                const SizedBox(height: 24),
-                Text(
-                  'Good things come last minute.',
-                  style: type(
-                    28,
-                    weight: 800,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                    if (recommendations.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      Text('Coming up near you', style: type(22, weight: 800)),
+                      const SizedBox(height: 8),
+                      for (final offer in uniqueBusinesses(
+                        recommendations,
+                      ).take(3))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: MarketOfferCard(
+                            offer,
+                            key: ValueKey(offer.id),
+                            size: MarketCardSize.compact,
+                          ),
+                        ),
+                    ],
+                    const SizedBox(height: 24),
+                    Text(
+                      'Good things come last minute.',
+                      style: type(
+                        28,
+                        weight: 800,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Wordmark(compact: true),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                const Wordmark(compact: true),
-              ],
-            ),
+              ),
+              SliverToBoxAdapter(
+                child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
+              ),
+            ],
           ),
         ],
       ),
@@ -329,69 +499,6 @@ Iterable<MarketOffer> uniqueBusinesses(List<MarketOffer> offers) sync* {
   final seen = <String>{};
   for (final offer in offers) {
     if (seen.add(offer.businessId)) yield offer;
-  }
-}
-
-class _HomeRefresh extends StatefulWidget {
-  const _HomeRefresh({required this.onRefresh, required this.child});
-  final Future<void> Function() onRefresh;
-  final Widget child;
-  @override
-  State<_HomeRefresh> createState() => _HomeRefreshState();
-}
-
-class _HomeRefreshState extends State<_HomeRefresh> {
-  RefreshIndicatorStatus? status;
-  @override
-  Widget build(BuildContext context) {
-    final active =
-        status != null &&
-        status != RefreshIndicatorStatus.canceled &&
-        status != RefreshIndicatorStatus.done;
-    return Stack(
-      children: [
-        RefreshIndicator.noSpinner(
-          onRefresh: widget.onRefresh,
-          semanticsLabel: 'Refresh openings',
-          onStatusChange: (next) {
-            if (mounted) setState(() => status = next);
-          },
-          child: widget.child,
-        ),
-        if (active)
-          Positioned(
-            top: 8,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(
-              child: Center(
-                child: Semantics(
-                  liveRegion: true,
-                  label: status == RefreshIndicatorStatus.refresh
-                      ? 'Refreshing openings'
-                      : 'Pull to refresh',
-                  child: MotionEntrance(
-                    child: Material(
-                      color: Theme.of(context).colorScheme.surface,
-                      elevation: 3,
-                      shape: const CircleBorder(),
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: TicketMark(
-                          size: 28,
-                          progress: status == RefreshIndicatorStatus.drag
-                              ? .35
-                              : 1,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
   }
 }
 
@@ -474,125 +581,13 @@ class _MarketCategoryTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    borderRadius: BorderRadius.circular(12),
-    child: InkWell(
-      onTap: () {
-        selectionFeedback(context);
-        onTap();
-      },
-      borderRadius: BorderRadius.circular(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              height: 68,
-              width: double.infinity,
-              child: CategoryArt(
-                category.name,
-                fallback: MarketImage(category.name),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            category.name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: type(12, weight: 800),
-          ),
-        ],
-      ),
+  Widget build(BuildContext context) => CategoryButton(
+    category.name,
+    onTap: onTap,
+    art: SizedBox(
+      width: double.infinity,
+      height: 68,
+      child: MarketImage(category.name),
     ),
-  );
-}
-
-typedef _Promotion = ({
-  CampaignMood mood,
-  String headline,
-  String? detail,
-  String photo,
-  String label,
-  VoidCallback action,
-});
-
-class _MarketPromotions extends StatefulWidget {
-  const _MarketPromotions({required this.promos});
-  final List<_Promotion> promos;
-
-  @override
-  State<_MarketPromotions> createState() => _MarketPromotionsState();
-}
-
-class _MarketPromotionsState extends State<_MarketPromotions> {
-  int _page = 0;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      LayoutBuilder(
-        builder: (context, size) => SizedBox(
-          height: widget.promos
-              .map(
-                (promo) => CampaignHero.heightFor(
-                  context,
-                  size.maxWidth,
-                  promo.headline,
-                  promo.detail,
-                  promo.label,
-                ),
-              )
-              .reduce((a, b) => a > b ? a : b),
-          child: PageView.builder(
-            itemCount: widget.promos.length,
-            onPageChanged: (page) => setState(() => _page = page),
-            itemBuilder: (context, index) {
-              final promo = widget.promos[index];
-              return Align(
-                alignment: Alignment.topCenter,
-                child: CampaignHero(
-                  mood: promo.mood,
-                  headline: promo.headline,
-                  detail: promo.detail,
-                  photo: promo.photo,
-                  label: promo.label,
-                  action: promo.action,
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-      if (widget.promos.length > 1)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Semantics(
-            label:
-                'Promotion ${_page.clamp(0, widget.promos.length - 1) + 1} of ${widget.promos.length}',
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < widget.promos.length; i++)
-                  AnimatedContainer(
-                    duration: motionDuration(context, responseMotion),
-                    curve: motionCurve,
-                    width: i == _page ? 15 : 5,
-                    height: 5,
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    decoration: BoxDecoration(
-                      color: i == _page
-                          ? orange
-                          : Theme.of(context).colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-    ],
   );
 }

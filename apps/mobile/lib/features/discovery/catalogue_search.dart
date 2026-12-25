@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_campaign.dart';
+import 'category_art.dart';
+import 'market_widgets.dart';
 
 import '../../shared/design.dart';
 import '../../shared/motion.dart';
@@ -56,7 +58,7 @@ List<String> catalogueSuggestions(String input, Iterable<String> names) {
 }
 
 /// Suggestions come from the current catalogue. Submitted queries stay in this
-/// screen's memory and are discarded when the screen is disposed.
+/// device’s memory unless the customer enables local history.
 class CatalogueSearch extends StatefulWidget {
   const CatalogueSearch({
     super.key,
@@ -67,13 +69,24 @@ class CatalogueSearch extends StatefulWidget {
     required this.onSubmitted,
     required this.hint,
     this.sharedEntry = false,
+    this.onVoice,
+    this.suggest,
+    this.onSuggestion,
+    this.discover,
   });
   final TextEditingController controller;
   final FocusNode focus;
   final Iterable<String> options;
-  final ValueChanged<String> onChanged, onSubmitted;
+  final ValueChanged<String> onChanged;
+  final void Function(String, bool) onSubmitted;
+  final VoidCallback? onSuggestion;
+  final Future<List<({String title, List<String> labels})>> Function()?
+  discover;
   final String hint;
   final bool sharedEntry;
+  final Future<String?> Function()? onVoice;
+  final Future<List<({String label, String? category})>> Function(String)?
+  suggest;
 
   @override
   State<CatalogueSearch> createState() => _CatalogueSearchState();
@@ -81,10 +94,14 @@ class CatalogueSearch extends StatefulWidget {
 
 class _CatalogueSearchState extends State<CatalogueSearch> {
   static const _historyKey = 'slotswap.catalogue.searches.v1';
+  static const _rememberKey = 'slotswap.catalogue.remember.v1';
+  bool rememberDevice = false;
   SharedPreferencesAsync get _preferences => SharedPreferencesAsync();
   final recent = <String>[];
+  final categories = <String, String?>{};
   final known = <String>{};
   bool keyboardSelecting = false;
+  bool hasOptions = false;
   bool _historyChanged = false;
 
   @override
@@ -102,9 +119,15 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
 
   Future<void> _restore() async {
     try {
-      final saved = await _preferences.getStringList(_historyKey);
-      if (mounted && !_historyChanged && saved != null) {
-        setState(() => recent.addAll(saved.take(5)));
+      final enabled = await _preferences.getBool(_rememberKey) ?? false;
+      final saved = enabled
+          ? await _preferences.getStringList(_historyKey)
+          : null;
+      if (mounted && !_historyChanged) {
+        setState(() {
+          rememberDevice = enabled;
+          if (saved != null) recent.addAll(saved.take(5));
+        });
       }
     } on Object catch (_) {
       // A search is usable when local storage is unavailable.
@@ -113,12 +136,17 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
 
   Future<void> _save() async {
     try {
-      await _preferences.setStringList(_historyKey, List.of(recent));
+      if (rememberDevice) {
+        await _preferences.setStringList(_historyKey, List.of(recent));
+      } else {
+        await _preferences.remove(_historyKey);
+      }
     } on Object catch (_) {}
   }
 
   Future<void> _showSuggestions() async {
     widget.focus.unfocus();
+    final discovery = widget.discover?.call();
     final chosen = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -131,6 +159,21 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
             children: [
+              SwitchListTile(
+                title: const Text('Remember searches on this device'),
+                value: rememberDevice,
+                onChanged: (enabled) async {
+                  _historyChanged = true;
+                  update(() {
+                    rememberDevice = enabled;
+                    if (!enabled) recent.clear();
+                  });
+                  try {
+                    await _preferences.setBool(_rememberKey, enabled);
+                    await _save();
+                  } on Object catch (_) {}
+                },
+              ),
               if (recent.isNotEmpty) ...[
                 Row(
                   children: [
@@ -161,6 +204,42 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
                     onTap: () => Navigator.pop(context, query),
                   ),
               ],
+              if (discovery != null)
+                FutureBuilder(
+                  future: discovery,
+                  builder: (context, snapshot) {
+                    const suffix = {
+                      'Popular near you': ' within 5 km',
+                      'Popular this weekend': ' this weekend',
+                      'Available today': ' today',
+                      'Last-minute deals': ' last minute offers',
+                    };
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final group
+                            in snapshot.data ??
+                                <({String title, List<String> labels})>[]) ...[
+                          if (group.labels.isNotEmpty)
+                            Text(group.title, style: type(18, weight: 800)),
+                          Wrap(
+                            spacing: 6,
+                            children: [
+                              for (final label in group.labels)
+                                ActionChip(
+                                  label: Text(label),
+                                  onPressed: () => Navigator.pop(
+                                    context,
+                                    label + (suffix[group.title] ?? ''),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
               Text('Suggested searches', style: type(18, weight: 800)),
               const SizedBox(height: 6),
               if (known.isEmpty)
@@ -192,10 +271,10 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
     }
   }
 
-  void submit(String input) {
+  void submit(String input, {bool remember = true}) {
     keyboardSelecting = false;
     final query = input.trim();
-    if (query.isNotEmpty) {
+    if (remember && rememberDevice && query.isNotEmpty) {
       _historyChanged = true;
       recent.removeWhere((value) => value.toLowerCase() == query.toLowerCase());
       recent.insert(0, query);
@@ -203,7 +282,7 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
       _save();
     }
     widget.focus.unfocus();
-    widget.onSubmitted(query);
+    widget.onSubmitted(query, !remember);
   }
 
   @override
@@ -213,12 +292,43 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
       builder: (context, size) => RawAutocomplete<String>(
         textEditingController: widget.controller,
         focusNode: widget.focus,
-        optionsBuilder: (value) {
+        optionsBuilder: (value) async {
           final q = value.text.trim().toLowerCase();
-          if (q.isEmpty) return recent;
-          return catalogueSuggestions(q, [...recent, ...known]);
+          if (q.isEmpty) {
+            hasOptions = recent.isNotEmpty;
+            return recent;
+          }
+          final local = catalogueSuggestions(q, [...recent, ...known]);
+          hasOptions = local.isNotEmpty;
+          if (widget.suggest == null) return local;
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+          if (!mounted || widget.controller.text.trim().toLowerCase() != q) {
+            return <String>[];
+          }
+          try {
+            final matches = await widget.suggest!(q);
+            if (!mounted || widget.controller.text.trim().toLowerCase() != q) {
+              return <String>[];
+            }
+            categories
+              ..clear()
+              ..addEntries(matches.map((m) => MapEntry(m.label, m.category)));
+            final options = {
+              ...matches.map((m) => m.label),
+              ...local,
+            }.take(8).toList();
+            if (mounted && widget.controller.text.trim().toLowerCase() == q) {
+              hasOptions = options.isNotEmpty;
+            }
+            return options;
+          } on Object catch (_) {
+            return local;
+          }
         },
-        onSelected: submit,
+        onSelected: (value) {
+          widget.onSuggestion?.call();
+          submit(value);
+        },
         fieldViewBuilder: (context, controller, focus, select) => Focus(
           canRequestFocus: false,
           onKeyEvent: (_, event) {
@@ -239,11 +349,7 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
               widget.onChanged(text);
             },
             onSubmitted: (input) {
-              if (keyboardSelecting &&
-                  catalogueSuggestions(input, [
-                    ...recent,
-                    ...known,
-                  ]).isNotEmpty) {
+              if (keyboardSelecting && hasOptions) {
                 select();
               } else {
                 submit(input);
@@ -252,38 +358,67 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
             },
             decoration: InputDecoration(
               hintText: widget.hint,
-              prefixIcon: Icon(Icons.search_rounded, color: colors.primary),
-              suffixIcon: ListenableBuilder(
-                listenable: controller,
-                builder: (_, _) => controller.text.isEmpty
-                    ? IconButton(
-                        tooltip: 'Search suggestions',
-                        onPressed: _showSuggestions,
-                        icon: const Icon(Icons.history_rounded),
-                      )
-                    : IconButton(
-                        tooltip: 'Clear search',
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () {
-                          controller.clear();
-                          widget.onChanged('');
-                        },
-                      ),
+              prefixIcon: widget.sharedEntry
+                  ? IconButton(
+                      tooltip: 'Close search',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.maybePop(context),
+                    )
+                  : Icon(Icons.search_rounded, color: colors.primary),
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListenableBuilder(
+                    listenable: controller,
+                    builder: (_, _) => controller.text.isEmpty
+                        ? IconButton(
+                            tooltip: 'Search suggestions',
+                            onPressed: _showSuggestions,
+                            icon: const Icon(Icons.history_rounded),
+                          )
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () {
+                              controller.clear();
+                              widget.onChanged('');
+                            },
+                          ),
+                  ),
+                  if (widget.onVoice != null)
+                    Container(
+                      width: 1,
+                      height: 20,
+                      color: colors.outlineVariant,
+                    ),
+                  if (widget.onVoice != null)
+                    IconButton(
+                      tooltip: 'Voice search',
+                      icon: Icon(Icons.mic_rounded, color: colors.primary),
+                      onPressed: () async {
+                        widget.focus.unfocus();
+                        final q = await widget.onVoice!();
+                        if (mounted && q != null) {
+                          controller.text = q;
+                          submit(q, remember: false);
+                        }
+                      },
+                    ),
+                ],
               ),
               filled: true,
-              fillColor: Theme.of(context).brightness == Brightness.dark
-                  ? SlotColors.input
-                  : colors.surface,
+              fillColor: colors.surfaceContainerLow,
               contentPadding: const EdgeInsets.symmetric(
                 vertical: 12,
                 horizontal: 14,
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
               ),
-              enabledBorder: OutlineInputBorder(
+              focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: colors.outlineVariant),
+                borderSide: BorderSide(color: colors.primary, width: 1.2),
               ),
             ),
           ),
@@ -293,12 +428,17 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
           child: SizedBox(
             width: size.maxWidth,
             child: Material(
-              elevation: 5,
+              elevation: 2,
               color: colors.surface,
               borderRadius: BorderRadius.circular(16),
               clipBehavior: Clip.antiAlias,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 192),
+                constraints: BoxConstraints(
+                  maxHeight:
+                      (MediaQuery.sizeOf(context).height -
+                          MediaQuery.viewInsetsOf(context).bottom) *
+                      .68,
+                ),
                 child: ListView(
                   shrinkWrap: true,
                   padding: EdgeInsets.zero,
@@ -307,11 +447,27 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
                       ListTile(
                         selected:
                             index == AutocompleteHighlightedOption.of(context),
-                        leading: Icon(
-                          recent.contains(name)
-                              ? Icons.history_rounded
-                              : Icons.search,
-                          size: 19,
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: SizedBox.square(
+                            dimension: 42,
+                            child:
+                                marketCategoryPhotos(categories[name] ?? '')
+                                    .isNotEmpty
+                                ? MarketImage(categories[name]!, identity: name)
+                                : CategoryArt(
+                                    categories[name] ?? name,
+                                    fallback: ColoredBox(
+                                      color: colors.surfaceContainerHighest,
+                                      child: Icon(
+                                        recent.contains(name)
+                                            ? Icons.history_rounded
+                                            : Icons.place_outlined,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ),
+                          ),
                         ),
                         title: Text(
                           name,
@@ -319,10 +475,7 @@ class _CatalogueSearchState extends State<CatalogueSearch> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        trailing: const Icon(
-                          Icons.north_west_rounded,
-                          size: 16,
-                        ),
+                        trailing: const Icon(Icons.search_rounded, size: 19),
                         onTap: () => choose(name),
                       ),
                   ],

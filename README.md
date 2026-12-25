@@ -2,7 +2,7 @@
 
 SlotSwap helps customers find discounted appointments in Mangaluru. The current implementation includes the landing page, category guide, account registration, sign-in, and database-backed customer, business owner and admin workspaces. The featured court offer and marketplace read current inventory from PostgreSQL. Customers can reserve available appointments, see their hold expiry and cancel from their workspace.
 
-The native Flutter [mobile preview](apps/mobile/README.md) has its own setup and runs with fictional booking data.
+The native [Flutter app](apps/mobile/README.md) reads the same venues, account and bookings as the web app.
 
 ## Run locally
 
@@ -12,7 +12,6 @@ Use Node 26.13.1 and npm 11.20.0 from the repository root. With PostgreSQL 17 (i
 npm ci
 npm run local:start
 npm run db:migrate
-npm run db:seed
 npm run dev
 ```
 
@@ -31,16 +30,17 @@ docker compose up -d --wait
 
 Use `docker compose stop` to stop the containers. The database volume persists across restarts.
 
-### Development accounts
+### Set up an administrator
 
-| Role | Email | Workspace |
-| --- | --- | --- |
-| Customer | customer@demo.slotswap.test | Recent bookings |
-| Business owner | owner@demo.slotswap.test | Assigned business |
-| Second business owner | partner@demo.slotswap.test | Other demo businesses |
-| Administrator | admin@demo.slotswap.test | Platform reporting and administration |
+Create an account at [Sign in](http://localhost:3000/sign-in) with your own email and password. From the repository root, grant administrator access to that account in the database configured by `.env`.
 
-Use the generated **DEMO_PASSWORD** value from your private root .env file for these accounts. Running the seed applies that password to the fictional accounts. Production mode rejects demo sessions. Registration always creates a customer. Slot times are stored in UTC and rendered in Asia/Kolkata.
+```sh
+npm run admin:grant -- your-email@example.com
+```
+
+Sign in again at [Sign in](http://localhost:3000/sign-in) with the same password, then open [Admin workspace](http://localhost:3000/workspace/admin). Use separate accounts for the administrator, the business owner and the customer that will book appointments. The command revokes existing sessions when it changes the account role.
+
+New databases start with no bookings or businesses. Use `npm run db:seed` only for a dedicated test or demonstration database. Existing records stay in their database.
 
 ### Register and manage a business
 
@@ -101,6 +101,12 @@ Owner commands use `POST /api/businesses/{businessId}/manage` with the owner ses
 Reserve an appointment, open **Checkout and ticket** in your booking history, review the frozen total and accept the terms. Select **Open test checkout**, review the venue, appointment and bill, choose a simulated UPI app, card, wallet, bank or online payment, then confirm the displayed amount. The local checkout API also accepts a test scenario for failure, pending, duplicate and delayed callback checks. The delayed callback is due after ten seconds. Use **Check payment status** or leave the worker running. A pending simulated charge also has a manual completion control.
 
 A confirmed booking shows its receipt, directions and a QR code. An assigned owner can scan the QR with a keyboard scanner or paste its code into **Ticket check-in** in the business dashboard. Check-in opens 30 minutes before the appointment and closes at its end. Each ticket can be used once.
+
+### Razorpay checkout
+
+Set `PAYMENT_GATEWAY=razorpay`, `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in the ignored root `.env`. Run the database migration and restart the web server and worker. This adapter accepts Razorpay test credentials.
+
+Web and mobile use the SlotSwap bill and reservation screens, then hand off payment method selection to Razorpay. SlotSwap verifies the payment against the saved link and amount before issuing the ticket. Razorpay requires links to be valid for at least 15 minutes. The worker cancels the link when the shorter SlotSwap hold closes and reconciles any payment already captured. [Razorpay Payment Links](https://razorpay.com/docs/api/payments/payment-links/create-standard/)
 
 ### Juspay HyperCheckout sandbox
 
@@ -192,8 +198,20 @@ Booking writes use the same cookie, Origin and UUID header conventions. A reserv
 
 The marketplace accepts `q`, `category`, `min`, `max`, `discount`, `date`, `location`, `lat`, `lng`, `radius`, `sort` and `page`. Prices in the query string are rupees. Result prices are integer paise. Radius is in kilometres. Sort options are `soonest`, `price`, `discount` and `distance`. Invalid filters return HTTP 400. Favourites and account writes use the same session, origin and idempotency-key requirements as business writes.
 
+## Hosted demo
+
+The Vercel project runs the Next.js app from `apps/web`. Its free Neon and Redis resources belong to the separate `slotswap_demo` environment. The demo uses simulated payments and one customer account. Keep `SLOTSWAP_HOSTED_DEMO_OTP` in the deployment environment.
+
+Run `npm run worker:hosted-demo` from the repo root during testing. It uses the private `.env.hosted-demo` file. Stop it with Ctrl+C when the session is over to conserve the free Redis and Postgres quotas. Run `npm run db:seed:hosted-demo` to add the next seven days of fictional openings.
+
+For a test APK, set `SLOTSWAP_API_ORIGIN=https://slotswap-demo.vercel.app` and `SLOTSWAP_ALLOW_DEMO_SIGN_IN=true` with Flutter's `--dart-define` flags. The second flag lets the app enter the demo number. The server verifies the code.
+
 ## Design system
 
 The web app serves Manrope and its category photographs locally. Theme tokens live in `apps/web/src/app/globals.css`, with responsive layouts in `product.css`. Shared controls use Radix primitives. See the [design system](DESIGN_SYSTEM.md), [component guidelines](COMPONENT_GUIDELINES.md) and [visual QA report](UI_QA_REPORT.md).
 
 See the [project status](PROJECT_STATUS.md), [architecture](ARCHITECTURE.md) and [roadmap](PROJECT_PLAN.md).
+
+## Marketplace search
+
+For intelligent text and recorded voice search, see [search setup and deployment](SEARCH_ARCHITECTURE.md), [API contracts](SEARCH_API_DOCUMENTATION.md) and the [verification report](SEARCH_TEST_REPORT.md).

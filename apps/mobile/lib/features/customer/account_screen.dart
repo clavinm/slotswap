@@ -1,14 +1,20 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/config/api_config.dart';
-import '../../preview/preview_state.dart';
 import '../../shared/design.dart';
-import '../../shared/motion.dart';
+import '../../shared/ticket_refresh_indicator.dart';
 import '../auth/account_session_panel.dart';
-import '../auth/auth_repository.dart';
+import '../../shared/activity_art.dart';
+import 'account_components.dart';
+import '../discovery/festival.dart';
+import '../discovery/search_privacy.dart';
+import '../checkout/coupon_history.dart';
+import 'appearance_transition.dart';
 import '../auth/auth_session.dart';
 import '../location/location_picker.dart';
 import 'customer_data.dart';
@@ -42,148 +48,237 @@ class CustomerAccountScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(authSessionProvider);
     final user = session.value;
-    final area = ref.watch(previewDiscoveryProvider).area;
+    final area = ref.watch(marketAreaProvider)?.name ?? 'Choose location';
     final appearance = ref.watch(appearanceProvider).value ?? ThemeMode.system;
     final personal = user != null && user.role != 'ADMIN';
     final inbox = personal ? ref.watch(inboxProvider(1)) : null;
     final unread = inbox?.isReloading == false ? inbox?.value?.unread ?? 0 : 0;
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+    final shortcuts = [
+      ActivityShortcut(
+        ActivityArt.saved,
+        'Saved venues',
+        () => context.push('/account/saved'),
+      ),
+      if (personal)
+        ActivityShortcut(
+          ActivityArt.alerts,
+          'Slot Alerts',
+          () => context.push('/account/alerts'),
+        )
+      else
+        ActivityShortcut(
+          ActivityArt.nearby,
+          'Nearby',
+          () => context.go('/explore'),
+        ),
+    ];
+    Widget heading(String title) => Padding(
+      padding: const EdgeInsets.fromLTRB(2, 15, 0, 8),
+      child: Row(
         children: [
-          Text('Account', style: type(31, weight: 800)),
-          const SizedBox(height: 12),
-          if (user != null) _Identity(user),
-          if (user == null) const AccountSessionPanel(),
-          if (personal) ...[
-            const SizedBox(height: 13),
-            CustomerSurface(
-              child: Column(
-                children: [
-                  _entry(
-                    context,
-                    Icons.confirmation_number_outlined,
-                    'Booking history',
-                    () => context.go('/bookings'),
-                  ),
-                  _entry(
-                    context,
-                    Icons.favorite_border_rounded,
-                    'Saved venues',
-                    () => context.push('/account/saved'),
-                  ),
-                  _entry(
-                    context,
-                    Icons.notifications_active_outlined,
-                    'Slot Alerts',
-                    () => context.push('/account/alerts'),
-                  ),
-                  _entry(
-                    context,
-                    Icons.notifications_none_rounded,
-                    'Notifications',
-                    () => context.push('/account/notifications'),
-                    note: unread > 0 ? '$unread unread' : null,
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 13),
-          CustomerSurface(
-            child: Column(
-              children: [
-                if (personal)
-                  _entry(
-                    context,
-                    Icons.tune_rounded,
-                    'Notification preferences',
-                    () => context.push('/account/notifications/preferences'),
-                  ),
-                _entry(
-                  context,
-                  Icons.place_outlined,
-                  'Location',
-                  () => showAreaPicker(context),
-                  note: area,
-                ),
-                _entry(
-                  context,
-                  Icons.brightness_6_outlined,
-                  'Appearance',
-                  () => chooseTheme(context, ref, appearance),
-                  note: themeModeLabel(appearance),
-                ),
-              ],
-            ),
+          Container(
+            width: 3,
+            height: 14,
+            color: Theme.of(context).colorScheme.primary,
           ),
-          const SizedBox(height: 13),
-          CustomerSurface(
-            child: Column(
-              children: [
-                _entry(
-                  context,
-                  Icons.help_outline_rounded,
-                  'Help & support',
-                  () => context.push('/account/help'),
-                ),
-                _entry(
-                  context,
-                  Icons.privacy_tip_outlined,
-                  'Privacy',
-                  () => context.push('/account/privacy'),
-                ),
-                if (ref.watch(apiConfigProvider).configured)
-                  _entry(
-                    context,
-                    Icons.network_check_rounded,
-                    'Connection diagnostics',
-                    () => context.push('/account/connection'),
-                  ),
-              ],
-            ),
-          ),
-          if (user != null) ...[
-            const SizedBox(height: 9),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: session.isLoading
-                    ? null
-                    : () async {
-                        try {
-                          await ref.read(authSessionProvider.notifier).logout();
-                          if (context.mounted) {
-                            customerMessage(context, 'Signed out.');
-                          }
-                        } catch (error) {
-                          if (context.mounted) customerMessage(context, error);
-                        }
-                      },
-                icon: const Icon(Icons.logout_rounded),
-                label: const Text('Sign out'),
-              ),
-            ),
-          ],
+          const SizedBox(width: 8),
+          Text(title, style: type(15, weight: 800)),
         ],
       ),
     );
+    final pinIdentity =
+        MediaQuery.sizeOf(context).height >= 540 &&
+        MediaQuery.textScalerOf(context).scale(14) < 22;
+    final identity = ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: AccountCard(
+        onBookings: user?.role == 'ADMIN'
+            ? null
+            : () => context.go('/bookings'),
+        name:
+            user?.name ??
+            (session.isLoading ? 'Your profile' : 'Guest profile'),
+        detail: user?.contact ?? area,
+        edit: personal ? () => context.push('/account/profile') : null,
+        sessionActions: user == null ? const AccountSessionPanel() : null,
+      ),
+    );
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                BackButton(onPressed: () => context.go('/home')),
+                Expanded(child: Text('Account', style: type(18, weight: 800))),
+              ],
+            ),
+            Expanded(
+              child: TicketRefreshIndicator(
+                onRefresh: () async {
+                  await ref.read(authSessionProvider.notifier).refresh();
+                  if (!context.mounted ||
+                      ref.read(customerIdProvider) == null) {
+                    return;
+                  }
+                  await ref
+                      .refresh(inboxProvider(1).future)
+                      .then<void>((_) {}, onError: (Object _, StackTrace _) {});
+                },
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    if (pinIdentity)
+                      PinnedHeaderSliver(child: identity)
+                    else
+                      SliverToBoxAdapter(child: identity),
+                    SliverList.list(
+                      children: [
+                        if (user?.role != 'ADMIN') ...[
+                          const SizedBox(height: 10),
+                          LayoutBuilder(
+                            builder: (context, bounds) {
+                              final columns =
+                                  MediaQuery.textScalerOf(context).scale(14) <
+                                      24
+                                  ? 2
+                                  : 1;
+                              return Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  for (final item in shortcuts)
+                                    SizedBox(
+                                      width:
+                                          (bounds.maxWidth -
+                                              (columns - 1) * 8) /
+                                          columns,
+                                      child: item,
+                                    ),
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                        heading('Preferences'),
+                        CustomerSurface(
+                          child: Column(
+                            children: [
+                              AccountRow(
+                                Icons.place_outlined,
+                                'Location',
+                                () => showAreaPicker(context),
+                                note: area,
+                              ),
+                              AccountRow(
+                                Icons.contrast_rounded,
+                                'Appearance',
+                                () => chooseTheme(context, ref, appearance),
+                                note: themeModeLabel(appearance),
+                              ),
+                              if (Platform.isIOS)
+                                AccountRow(
+                                  Icons.apps_rounded,
+                                  'App icon',
+                                  () => chooseFestivalIcon(
+                                    context,
+                                    ref.read(festivalProvider).value,
+                                  ),
+                                ),
+                              if (personal)
+                                AccountRow(
+                                  Icons.manage_search_rounded,
+                                  'Search privacy',
+                                  () => showModalBottomSheet<void>(
+                                    context: context,
+                                    showDragHandle: true,
+                                    useSafeArea: true,
+                                    builder: (_) => const SearchPrivacy(),
+                                  ),
+                                ),
+                              if (personal)
+                                AccountRow(
+                                  Icons.tune_rounded,
+                                  'Notification preferences',
+                                  () => context.push(
+                                    '/account/notifications/preferences',
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        heading('More'),
+                        CustomerSurface(
+                          child: Column(
+                            children: [
+                              if (personal)
+                                AccountRow(
+                                  Icons.notifications_none_rounded,
+                                  'Notifications',
+                                  () => context.push('/account/notifications'),
+                                  note: unread > 0 ? '$unread unread' : null,
+                                ),
+                              if (personal)
+                                AccountRow(
+                                  Icons.local_offer_outlined,
+                                  'Coupon history',
+                                  () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const CouponHistory(),
+                                    ),
+                                  ),
+                                ),
+                              AccountRow(
+                                Icons.help_outline_rounded,
+                                'Help & support',
+                                () => context.push('/account/help'),
+                              ),
+                              AccountRow(
+                                Icons.privacy_tip_outlined,
+                                'Privacy',
+                                () => context.push('/account/privacy'),
+                              ),
+                              if (ref.watch(apiConfigProvider).configured)
+                                AccountRow(
+                                  Icons.network_check_rounded,
+                                  'Connection diagnostics',
+                                  () => context.push('/account/connection'),
+                                ),
+                              if (user != null) ...[
+                                const Divider(height: 1),
+                                AccountRow(
+                                  Icons.power_settings_new_rounded,
+                                  'Log out',
+                                  () async {
+                                    final signedOut = await confirmLogout(
+                                      context,
+                                      ref
+                                          .read(authSessionProvider.notifier)
+                                          .logout,
+                                    );
+                                    if (signedOut && context.mounted) {
+                                      customerMessage(context, 'Signed out.');
+                                    }
+                                  },
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
-
-  ListTile _entry(
-    BuildContext context,
-    IconData icon,
-    String label,
-    VoidCallback open, {
-    String? note,
-  }) => ListTile(
-    leading: Icon(icon, size: 21, color: Theme.of(context).colorScheme.primary),
-    title: Text(label, style: type(14, weight: 750)),
-    subtitle: note == null ? null : Text(note, style: type(12)),
-    trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-    onTap: open,
-  );
 }
 
 String themeModeLabel(ThemeMode value) => switch (value) {
@@ -197,84 +292,14 @@ Future<void> chooseTheme(
   WidgetRef ref,
   ThemeMode current,
 ) async {
-  final choice = await showModalBottomSheet<ThemeMode>(
-    context: context,
-    showDragHandle: true,
-    sheetAnimationStyle: sheetMotion(context),
-    builder: (context) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final value in ThemeMode.values)
-            ListTile(
-              title: Text(themeModeLabel(value)),
-              trailing: value == current
-                  ? const Icon(Icons.check_rounded)
-                  : null,
-              onTap: () => Navigator.pop(context, value),
-            ),
-        ],
-      ),
-    ),
-  );
-  if (!context.mounted || choice == null) return;
   try {
-    await ref.read(appearanceProvider.notifier).choose(choice);
+    await presentAppearance(
+      context,
+      current,
+      (choice) => ref.read(appearanceProvider.notifier).choose(choice),
+    );
   } catch (error) {
     if (context.mounted) customerMessage(context, error);
-  }
-}
-
-class _Identity extends StatelessWidget {
-  const _Identity(this.user);
-  final SessionUser user;
-
-  @override
-  Widget build(BuildContext context) {
-    final first = user.name.trim().split(RegExp(r'\s+')).first;
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: const Color(0xff122d25),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 23,
-            backgroundColor: const Color(0xffe3f1e8),
-            child: Text(
-              first.characters.firstOrNull?.toUpperCase() ?? '?',
-              style: type(19, weight: 800, color: const Color(0xff122d25)),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  user.name,
-                  style: type(19, weight: 800, color: Colors.white),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  user.email,
-                  style: type(12, color: const Color(0xffd3e4d9)),
-                ),
-              ],
-            ),
-          ),
-          if (user.role != 'ADMIN')
-            IconButton(
-              tooltip: 'Edit personal information',
-              color: Colors.white,
-              onPressed: () => context.push('/account/profile'),
-              icon: const Icon(Icons.edit_outlined, size: 20),
-            ),
-        ],
-      ),
-    );
   }
 }
 
@@ -335,8 +360,28 @@ class _ProfileState extends ConsumerState<_Profile> {
       child: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          Text('Email address', style: type(13, weight: 800)),
-          SelectableText(user.email),
+          Center(
+            child: CircleAvatar(
+              radius: 43,
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              child: Text(
+                user.name.trim().isEmpty
+                    ? 'S'
+                    : user.name.trim().characters.first.toUpperCase(),
+                style: type(
+                  34,
+                  weight: 800,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            user.phoneNumber == null ? 'Email address' : 'Mobile number',
+            style: type(13, weight: 800),
+          ),
+          SelectableText(user.contact),
           const SizedBox(height: 18),
           TextFormField(
             key: const ValueKey('profile-name'),
@@ -375,11 +420,11 @@ class AccountHelpScreen extends StatelessWidget {
           ),
           _Info(
             'Location',
-            'Choose a locality manually or grant approximate location to find a supported neighbourhood. The app stores your recent neighbourhoods on this device.',
+            'Search an area, place a pin or use your device location to find nearby venues. Saved and recent locations are stored on this device.',
           ),
           _Info(
             'Payments and tickets',
-            'Test payments use preset choices. Your check-in QR is available from the booking and can be redeemed once. Only share it with the venue during check-in.',
+            'Your check-in QR is available from the booking and can be redeemed once. Only share it with the venue during check-in.',
           ),
           OutlinedButton(
             onPressed: () => context.push('/account/notifications/preferences'),

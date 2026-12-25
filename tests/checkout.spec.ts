@@ -26,7 +26,7 @@ test("customer reserves, pays, reopens the QR from history and presents it at th
       s.id,
   );
   await page.getByRole("button", { name: "Reserve this appointment" }).click();
-  await page.getByRole("link", { name: "Continue payment" }).click();
+  await expect(page).toHaveURL(/checkout\/[0-9a-f-]+$/);
   await expect(page.getByText(/Reservation expires/)).toBeVisible();
   const id = new URL(page.url()).pathname.split("/").pop()!;
   const body = {

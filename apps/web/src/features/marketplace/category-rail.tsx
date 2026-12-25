@@ -1,3 +1,5 @@
+import { chooseArea } from "../location/choose";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
   LayoutGrid,
@@ -69,14 +71,31 @@ export function FilterChips({ f }: { f: Filters }) {
   if (f.min !== undefined) chips.push(["From ₹" + f.min, { min: undefined }]);
   if (f.max !== undefined) chips.push(["Up to ₹" + f.max, { max: undefined }]);
   if (f.discount) chips.push([f.discount + "% off or more", { discount: 0 }]);
-  if (f.location !== "Mangaluru")
-    chips.push([
-      f.location,
-      { location: "Mangaluru", lat: undefined, lng: undefined },
-    ]);
   if (f.radius) chips.push([f.radius + " km", { radius: undefined }]);
-  return chips.length ? (
+  return chips.length || f.location ? (
     <nav className="active-chips" aria-label="Applied filters">
+      {f.location && (
+        <form
+          action={async () => {
+            "use server";
+            await chooseArea(null);
+            redirect(
+              marketHref(f, {
+                location: "",
+                lat: undefined,
+                lng: undefined,
+                radius: undefined,
+                page: 1,
+              }),
+            );
+          }}
+        >
+          <button type="submit" aria-label={"Remove " + f.location}>
+            {f.location === "Custom" ? "Pinned location" : f.location}
+            <X size={13} />
+          </button>
+        </form>
+      )}
       {chips.map(([label, change]) => (
         <Link
           key={Object.keys(change)[0]}
@@ -87,7 +106,15 @@ export function FilterChips({ f }: { f: Filters }) {
           <X size={13} />
         </Link>
       ))}
-      <Link href="/marketplace">Clear all</Link>
+      <form
+        action={async () => {
+          "use server";
+          await chooseArea(null);
+          redirect("/marketplace");
+        }}
+      >
+        <button type="submit">Clear all</button>
+      </form>
     </nav>
   ) : null;
 }

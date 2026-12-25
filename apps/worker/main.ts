@@ -1,13 +1,26 @@
+import { disconnectRedis } from "@slotswap/domain/redis";
+import { observeConfirmation } from "@slotswap/domain/search/attribution";
+import { syncIndex } from "@slotswap/domain/search/indexer";
 import { Queue, Worker } from "bullmq";
-import { database } from "@slotswap/database";
+import { database, isHostedDemoDatabase } from "@slotswap/database";
 import { reconcileExpired } from "@slotswap/domain";
 import { reconcilePayments } from "@slotswap/domain/payments";
+import { reconcileCampaigns } from "@slotswap/domain/campaigns";
 import { expireDeals } from "@slotswap/domain/recovery";
 import {
   processEvent,
   refreshDealPrices,
 } from "@slotswap/domain/notifications";
 
+if (
+  process.argv.includes("--hosted-demo") &&
+  (!isHostedDemoDatabase() ||
+    process.env.PAYMENT_GATEWAY !== "local-simulation")
+) {
+  throw new Error(
+    "The hosted demo worker requires the slotswap_demo database and simulated payments.",
+  );
+}
 const url = process.env.REDIS_URL;
 if (!url) throw new Error("Worker requires a configured Redis connection.");
 const connection = { url, maxRetriesPerRequest: null };
@@ -67,10 +80,13 @@ async function dispatch() {
 const worker = new Worker(
   name,
   async (job) => {
+    if (job.name === "search-sync" || job.name === "search-rebuild")
+      return syncIndex(job.name === "search-rebuild");
     if (job.name === "dispatch") return dispatch();
     if (job.name === "reconcile") {
       await reconcileExpired();
       await expireDeals();
+      await reconcileCampaigns();
       await reconcilePayments();
       await refreshDealPrices();
       return;
@@ -78,6 +94,7 @@ const worker = new Worker(
     if (job.name !== "deliver") throw new Error("Unknown background job.");
     try {
       await processEvent(job.data.id);
+      await observeConfirmation(job.data.id).catch(() => {});
     } catch {
       const attempt = job.attemptsMade + 1;
       await db.outboxEvent.updateMany({
@@ -109,6 +126,12 @@ worker.on("failed", (job) =>
 );
 
 async function start() {
+  if (process.env.OPENSEARCH_URL)
+    await queue.upsertJobScheduler(
+      "catalogue-sync",
+      { every: 5000 },
+      { name: "search-sync", opts: retry },
+    );
   await queue.upsertJobScheduler(
     "outbox",
     { every: test ? 500 : 2000 },
@@ -125,6 +148,7 @@ async function start() {
 async function stop() {
   await worker.close();
   await queue.close();
+  disconnectRedis();
   await db.$disconnect();
 }
 process.once("SIGTERM", () => void stop());

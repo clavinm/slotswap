@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 const localSettings = resolve(__dirname, "../../.env");
 if (existsSync(localSettings)) process.loadEnvFile(localSettings);
 const config: NextConfig = {
+  serverExternalPackages: ["@opensearch-project/opensearch", "mediabunny"],
   transpilePackages: ["@slotswap/database", "@slotswap/domain"],
 };
 export default config;

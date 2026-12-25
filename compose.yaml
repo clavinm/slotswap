@@ -30,5 +30,28 @@ services:
       interval: 3s
       timeout: 2s
       retries: 20
+  # Development-only, loopback-bound service. Production uses authenticated TLS.
+  opensearch:
+    profiles: ["search"]
+    image: opensearchproject/opensearch:3.10.1
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "127.0.0.1:19200:9200"
+    volumes:
+      - search-data:/usr/share/opensearch/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://localhost:9200/_cluster/health || exit 1",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 30
 volumes:
+  search-data:
   data:

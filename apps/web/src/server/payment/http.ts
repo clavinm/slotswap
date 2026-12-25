@@ -38,7 +38,7 @@ function failure(e: unknown) {
       : new BookingError(
           503,
           "RETRY",
-          "Test payment service unavailable. Try again.",
+          "Payment service unavailable. Try again.",
         );
   return Response.json(
     { code: err.code, error: err.message },
@@ -78,7 +78,7 @@ export async function mutation(req: Request, checkIn = false) {
       fail(
         400,
         "INPUT",
-        "Check the payment details and accept the test checkout terms.",
+        "Check the payment details and accept the checkout terms.",
       );
     const d = body.data;
     if (d.action === "start")

@@ -111,24 +111,55 @@ test("an unknown workspace returns 404", async ({ request }) => {
   expect(response.status()).toBe(404);
 });
 
-test("the neighbourhood picker supports keyboard selection and submits its plain value", async ({
+test("location search supports keyboard access and persists a selected street across discovery", async ({
   page,
 }) => {
+  await page.route("https://photon.komoot.io/api/**", (route) =>
+    route.fulfill({
+      json: {
+        features: [
+          {
+            properties: {
+              name: "Ocean View Road",
+              city: "Udupi",
+              country: "India",
+              type: "street",
+            },
+            geometry: { coordinates: [74.74, 13.34] },
+          },
+        ],
+      },
+    }),
+  );
   await page.goto("/");
   const picker = page
-    .getByRole("combobox", { name: "Search neighbourhood" })
-    .and(page.locator("button"));
+    .locator(".hero-search")
+    .getByRole("button", { name: /Select location/ });
   await picker.focus();
   await picker.press("Enter");
-  await expect(page.getByRole("option", { name: "Mangaluru" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  const sheet = page.getByRole("dialog", { name: "Select a location" });
+  await expect(sheet).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(picker).toBeFocused();
-  await picker.press("ArrowDown");
-  await page.getByRole("option", { name: "Kadri", exact: true }).click();
-  await expect(picker).toHaveText("Kadri");
+  await picker.press("Enter");
+  await sheet.getByRole("searchbox").fill("Ocean View Road");
+  await sheet.getByRole("button", { name: /Ocean View Road/ }).click();
+  await expect(picker).toHaveText("Ocean View Road");
+  await expect(page.locator("header .area-trigger")).toHaveText(
+    "Ocean View Road",
+  );
   await page.getByRole("button", { name: "Search deals" }).click();
-  await expect(page).toHaveURL(/location=Kadri/);
+  await expect(page).toHaveURL(/lat=13.34/);
+  await page.goto("/marketplace");
+  await expect(page.locator("header .area-trigger")).toHaveText(
+    "Ocean View Road",
+  );
+  await page.locator("header .area-trigger").click();
+  await expect(
+    sheet.getByRole("heading", { name: "Recent locations" }),
+  ).toBeVisible();
+  await sheet.getByRole("button", { name: "Clear selected location" }).click();
+  await expect(page.locator("header .area-trigger")).toHaveText(
+    "Choose location",
+  );
 });

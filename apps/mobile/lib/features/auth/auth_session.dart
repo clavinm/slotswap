@@ -41,6 +41,9 @@ class AuthSession extends AsyncNotifier<SessionUser?> {
   Future<void> authenticate(String email, String password, {String? name}) =>
       _change((repo) => repo.authenticate(email, password, name: name));
 
+  Future<void> authenticatePhone(String phone, String code) =>
+      _change((repo) => repo.authenticatePhone(phone, code));
+
   Future<void> logout() => _change((repo) async {
     await repo.logout();
     return null;

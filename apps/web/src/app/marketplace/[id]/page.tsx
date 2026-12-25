@@ -1,7 +1,18 @@
 import { Picker } from "@/components/ui/picker";
 import { BranchMap } from "@/features/marketplace/map";
+import { VenueHours, VenueReviews } from "@/features/marketplace/visit-details";
+import { reviewsFor } from "@/server/marketplace/venue";
+import "./visit.css";
 import { Photo } from "@/features/marketplace/photos";
-import { ArrowLeft, Star, MapPin, Clock3 } from "lucide-react";
+import {
+  ArrowLeft,
+  Star,
+  MapPin,
+  Clock3,
+  Users,
+  ShieldCheck,
+} from "lucide-react";
+import { Temporal } from "@js-temporal/polyfill";
 import { Prisma } from "@prisma/client";
 import { LiveUpdates } from "@/components/live-updates";
 import Link from "next/link";
@@ -18,15 +29,10 @@ import {
   type Params,
 } from "@/features/marketplace/query";
 import { Pager } from "@/features/marketplace/offers";
-import { SaveBusiness, ReserveSelection } from "@/features/marketplace/actions";
+import { SaveButton } from "@/features/marketplace/save-button";
+import { ReserveSelection } from "@/features/marketplace/actions";
 import { Countdown } from "@/features/marketplace/time";
 import { cancellationLeadMinutes } from "@slotswap/domain";
-const minute = (v: number) =>
-  Math.floor(v / 60)
-    .toString()
-    .padStart(2, "0") +
-  ":" +
-  (v % 60).toString().padStart(2, "0");
 export default async function Listing({
   params,
   searchParams,
@@ -77,51 +83,65 @@ export default async function Listing({
         orderBy: { name: "asc" },
       },
       hours: { orderBy: [{ weekday: "asc" }, { openMinute: "asc" }] },
-      holidays: {
-        where: {
-          date: { gte: new Date(new Date().toISOString().slice(0, 10)) },
-        },
-        orderBy: { date: "asc" },
-        take: 14,
-      },
     },
   });
   if (branchId && !branch) notFound();
   const user = await viewer(await headers());
-  const [inventory, requested, reviews, saved] = await Promise.all([
-    branch
-      ? search(
-          { ...defaults, page, date },
-          { branchId: branch.id, resourceId: resource },
-          12,
-        )
-      : null,
-    branch && slot
-      ? search(defaults, { branchId: branch.id, slotId: slot }, 1)
-      : null,
-    db.review.findMany({
-      where: {
-        booking: {
-          status: "COMPLETED",
-          slot: { resource: { branch: { businessId: id } } },
-        },
-      },
-      orderBy: { id: "asc" },
-      take: 6,
-      select: {
-        id: true,
-        rating: true,
-        body: true,
-        booking: { select: { customer: { select: { isDemo: true } } } },
-      },
-    }),
-    user
-      ? db.favourite.findUnique({
-          where: { userId_businessId: { userId: user.id, businessId: id } },
-          select: { id: true },
-        })
-      : null,
-  ]);
+  const [inventory, requested, [ratings, reviews], saved, holidays] =
+    await Promise.all([
+      branch
+        ? search(
+            { ...defaults, page, date },
+            { branchId: branch.id, resourceId: resource },
+            12,
+          )
+        : null,
+      branch && slot
+        ? search(defaults, { branchId: branch.id, slotId: slot }, 1)
+        : null,
+      db.$transaction(
+        [
+          db.review.aggregate({
+            where: reviewsFor(id),
+            _avg: { rating: true },
+            _count: true,
+          }),
+          db.review.findMany({
+            where: reviewsFor(id),
+            orderBy: { id: "asc" },
+            take: 6,
+            select: {
+              id: true,
+              rating: true,
+              body: true,
+              booking: { select: { customer: { select: { isDemo: true } } } },
+            },
+          }),
+        ],
+        { isolationLevel: "RepeatableRead" },
+      ),
+      user
+        ? db.favourite.findUnique({
+            where: { userId_businessId: { userId: user.id, businessId: id } },
+            select: { id: true },
+          })
+        : null,
+      branch
+        ? db.businessHoliday.findMany({
+            where: {
+              branchId: branch.id,
+              date: {
+                gte: new Date(
+                  Temporal.Now.plainDateISO(branch.timezone).toString(),
+                ),
+              },
+            },
+            select: { date: true },
+            orderBy: { date: "asc" },
+            take: 14,
+          })
+        : [],
+    ]);
   const selected = slot ? requested?.items[0] : undefined;
   const base = "/marketplace/" + id,
     local = branch ? base + "?branch=" + branch.id : base;
@@ -167,12 +187,14 @@ export default async function Listing({
     <main id="main" tabIndex={-1} className="wrap market listing">
       <LiveUpdates scope={user ? "feed" : "marketplace"} />
       <Link className="back-to-market" href="/marketplace">
-        <ArrowLeft size={16} aria-hidden />← All appointments
+        <ArrowLeft size={16} aria-hidden /> All appointments
       </Link>
       <div className="market-title">
         <h1>{business.name}</h1>
         {user ? (
-          user.role !== "ADMIN" && <SaveBusiness id={id} saved={!!saved} />
+          user.role !== "ADMIN" && (
+            <SaveButton id={id} name={business.name} saved={!!saved} labelled />
+          )
         ) : (
           <Link href={signIn}>Sign in to save</Link>
         )}
@@ -195,6 +217,7 @@ export default async function Listing({
               <Photo
                 priority
                 category={category}
+                service={selected?.service ?? branch.services[0]?.name}
                 identity={business.name}
                 src={pictures[0]}
                 alt={branch.name + " venue"}
@@ -204,7 +227,7 @@ export default async function Listing({
             <div className="venue-intro">
               <span className="city-label">
                 <MapPin size={15} />
-                {branch.locality}, Mangaluru
+                {branch.locality}
               </span>
               <h2>
                 {category} at {branch.name}
@@ -419,97 +442,87 @@ export default async function Listing({
               )}
             </aside>
           </div>
-          <section className="branch-info">
-            <h2>At this branch</h2>
-            <p>{branch.locality}, Mangaluru</p>
-            <a
-              className="market-text"
-              href={
-                "https://www.openstreetmap.org/?mlat=" +
-                branch.latitude +
-                "&mlon=" +
-                branch.longitude +
-                "#map=17/" +
-                branch.latitude +
-                "/" +
-                branch.longitude
-              }
-            >
-              View location on OpenStreetMap
-            </a>
-            <h3>Services</h3>
-            {branch.services.length ? (
-              <ul>
-                {branch.services.map((s) => (
-                  <li key={s.id}>
-                    {s.name} · {s.durationMinutes} min · {money(s.pricePaise)}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>No services listed.</p>
-            )}
-            <BranchMap
-              items={inventory?.items ?? []}
-              centre={[branch.latitude, branch.longitude]}
-            />
-            <h3>Facilities</h3>
-            {branch.resources.length ? (
-              <ul>
-                {branch.resources.map((r) => (
-                  <li key={r.id}>
-                    {r.name} · Capacity {r.capacity}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>No facilities listed.</p>
-            )}
-            <h3>Opening hours</h3>
-            {branch.hours.length ? (
-              <ul>
-                {branch.hours.map((h) => (
-                  <li key={h.id}>
-                    {
-                      [
-                        "Sunday",
-                        "Monday",
-                        "Tuesday",
-                        "Wednesday",
-                        "Thursday",
-                        "Friday",
-                        "Saturday",
-                      ][h.weekday]
-                    }{" "}
-                    · {minute(h.openMinute)}–{minute(h.closeMinute)}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>Hours have not been posted.</p>
-            )}
-            {branch.holidays.length > 0 && (
-              <p>
-                Closed on{" "}
-                {branch.holidays
-                  .map((h) => h.date.toISOString().slice(0, 10))
-                  .join(", ")}
-                .
-              </p>
-            )}
-            <h3>Cancellation policy</h3>
-            <p>
-              Eligible cancellation refund · {business.refundBps / 100}% of the
-              paid amount.
-            </p>
-            <p>
-              Release an active hold from My bookings.{" "}
-              {lead
-                ? "Cancel a confirmed booking more than " +
-                  lead +
-                  " minutes before it starts."
-                : "Cancel a confirmed booking before the appointment starts."}
-            </p>
+          <section
+            className="visit-panel"
+            aria-labelledby="branch-details-title"
+          >
+            <header className="visit-heading">
+              <div>
+                <h2 id="branch-details-title">At this branch</h2>
+                <p>
+                  <MapPin size={16} aria-hidden />
+                  {branch.name}
+                  {branch.locality &&
+                    branch.locality !== branch.name &&
+                    ` · ${branch.locality}`}
+                </p>
+              </div>
+              <BranchMap
+                items={inventory?.items ?? []}
+                centre={[branch.latitude, branch.longitude]}
+                name={branch.name}
+              />
+            </header>
+            <div className="visit-columns">
+              <div className="visit-catalog">
+                <section>
+                  <h3>Services</h3>
+                  {branch.services.length ? (
+                    <ul className="visit-services">
+                      {branch.services.map((service) => (
+                        <li key={service.id}>
+                          <div>
+                            <strong>{service.name}</strong>
+                            <small>
+                              <Clock3 size={14} aria-hidden />
+                              {service.durationMinutes} min
+                            </small>
+                          </div>
+                          <strong>{money(service.pricePaise)}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>No services listed.</p>
+                  )}
+                </section>
+                <section>
+                  <h3>Facilities</h3>
+                  {branch.resources.length ? (
+                    <ul className="visit-facilities">
+                      {branch.resources.map((facility) => (
+                        <li key={facility.id}>
+                          <Users size={16} aria-hidden />
+                          <strong>{facility.name}</strong>
+                          <span>Capacity {facility.capacity}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>No facilities listed.</p>
+                  )}
+                </section>
+              </div>
+              <VenueHours
+                hours={branch.hours}
+                holidays={holidays}
+                timezone={branch.timezone}
+              />
+            </div>
+            <section className="visit-policy">
+              <ShieldCheck size={21} aria-hidden />
+              <div>
+                <h3>Cancellation policy</h3>
+                <p>
+                  Eligible cancellations receive a refund of{" "}
+                  {business.refundBps / 100}% of the paid amount.{" "}
+                  {lead
+                    ? `Cancel a confirmed booking more than ${lead} minutes before it starts.`
+                    : "Cancel a confirmed booking before the appointment starts."}{" "}
+                  Release an active hold from My bookings.
+                </p>
+              </div>
+            </section>
           </section>
           {pictures.length > 0 && (
             <section>
@@ -543,24 +556,11 @@ export default async function Listing({
         </div>
       )}
       {!branch && <p>No branches are listed yet.</p>}
-      <section className="reviews" id="reviews">
-        <h2>Customer reviews</h2>
-        {reviews.length ? (
-          reviews.map((r) => (
-            <blockquote key={r.id}>
-              <strong>{r.rating}/5</strong>
-              <p>{r.body}</p>
-              <small>
-                {r.booking.customer.isDemo
-                  ? "Demo review"
-                  : "Completed appointment"}
-              </small>
-            </blockquote>
-          ))
-        ) : (
-          <p>No reviews from completed appointments yet.</p>
-        )}
-      </section>
+      <VenueReviews
+        reviews={reviews}
+        average={ratings._avg.rating}
+        total={ratings._count}
+      />
     </main>
   );
 }

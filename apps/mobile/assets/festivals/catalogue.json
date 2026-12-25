@@ -1,0 +1,79 @@
+[
+  {
+    "id": "christmas",
+    "name": "Christmas",
+    "start": "2026-12-23",
+    "end": "2026-12-24",
+    "headline": "Merry Christmas",
+    "button": "Plan a day out",
+    "sky": "#073958",
+    "glow": "#10879A",
+    "gold": "#FFE3AB"
+  },
+  {
+    "id": "newyear",
+    "name": "New Year",
+    "start": "2026-12-25",
+    "end": "2027-01-02",
+    "headline": "Happy New Year",
+    "button": "Explore openings",
+    "sky": "#141542",
+    "glow": "#6046A7",
+    "gold": "#FFD999"
+  },
+  {
+    "id": "sankranti",
+    "name": "Makar Sankranti",
+    "start": "2027-01-13",
+    "end": "2027-01-16",
+    "headline": "Happy Sankranti",
+    "button": "Make plans",
+    "sky": "#163F78",
+    "glow": "#1981B0",
+    "gold": "#FFDE81"
+  },
+  {
+    "id": "eid",
+    "name": "Eid al-Fitr",
+    "start": "2027-03-09",
+    "end": "2027-03-11",
+    "headline": "Eid Mubarak",
+    "button": "Plan a get-together",
+    "sky": "#042E38",
+    "glow": "#08795E",
+    "gold": "#FFE29B"
+  },
+  {
+    "id": "holi",
+    "name": "Holi",
+    "start": "2027-03-21",
+    "end": "2027-03-24",
+    "headline": "Happy Holi",
+    "button": "Find a place",
+    "sky": "#501757",
+    "glow": "#C52A6D",
+    "gold": "#FFE378"
+  },
+  {
+    "id": "onam",
+    "name": "Onam",
+    "start": "2027-09-10",
+    "end": "2027-09-14",
+    "headline": "Happy Onam",
+    "button": "Celebrate together",
+    "sky": "#103D38",
+    "glow": "#338349",
+    "gold": "#FFE376"
+  },
+  {
+    "id": "diwali",
+    "name": "Diwali",
+    "start": "2027-10-26",
+    "end": "2027-10-31",
+    "headline": "Happy Diwali",
+    "button": "Explore openings",
+    "sky": "#2F1056",
+    "glow": "#9B3265",
+    "gold": "#FFD36D"
+  }
+]

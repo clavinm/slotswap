@@ -1,14 +1,18 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import {
-  ArrowUpRight,
   Volleyball,
   Scissors,
   Gamepad2,
+  Camera,
+  BriefcaseBusiness,
+  Dumbbell,
+  Utensils,
+  BedDouble,
   Search,
 } from "lucide-react";
-import { catalog } from "@/features/marketplace/category-rail";
+import { categoryPhotos } from "@/features/marketplace/photos";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,6 +24,41 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 const categories = [
+  {
+    name: "Studios",
+    summary: "Photography & portraits",
+    icon: Camera,
+    color: "studio",
+    detail: "Browse studio sessions and local photographers.",
+  },
+  {
+    name: "Coworking",
+    summary: "Shared desks & offices",
+    icon: BriefcaseBusiness,
+    color: "coworking",
+    detail: "Explore workspaces for solo work and team sessions.",
+  },
+  {
+    name: "Fitness",
+    summary: "Training, yoga & swimming",
+    icon: Dumbbell,
+    color: "fitness",
+    detail: "Find training sessions, yoga classes and pool time.",
+  },
+  {
+    name: "Restaurants",
+    summary: "Dining & table reservations",
+    icon: Utensils,
+    color: "restaurant",
+    detail: "Explore restaurants and dining tables in your area.",
+  },
+  {
+    name: "Hotels",
+    summary: "Rooms & stays",
+    icon: BedDouble,
+    color: "hotel",
+    detail: "Explore local hotels and available room bookings.",
+  },
   {
     name: "Sports courts",
     summary: "Turfs, courts & pitches",
@@ -55,7 +94,7 @@ export function Directory({ names }: { names: string[] }) {
           summary: "Available appointments",
           detail: "Browse available appointments in this category.",
           icon: Search,
-          color: "court",
+          color: "other",
         },
     )
     .filter((c) =>
@@ -82,7 +121,16 @@ export function Directory({ names }: { names: string[] }) {
       <div className="category-grid">
         {matches.map((c) => (
           <Dialog key={c.name}>
-            <Card className="category">
+            <Card
+              className={"category category-" + c.color}
+              style={
+                categoryPhotos[c.name]
+                  ? ({
+                      "--category-photo": `url("/images/${categoryPhotos[c.name][0]}.webp")`,
+                    } as CSSProperties)
+                  : undefined
+              }
+            >
               <DialogTrigger asChild>
                 <button className="category-button">
                   <span className={"category-icon " + c.color}>
@@ -92,7 +140,6 @@ export function Directory({ names }: { names: string[] }) {
                     <strong>{c.name}</strong>
                     <small>{c.summary}</small>
                   </span>
-                  <ArrowUpRight size={17} aria-hidden />
                 </button>
               </DialogTrigger>
             </Card>
@@ -118,20 +165,6 @@ export function Directory({ names }: { names: string[] }) {
             </DialogContent>
           </Dialog>
         ))}
-        {!query &&
-          catalog
-            .filter(([name]) => !names.includes(name))
-            .map(([name, Icon]) => (
-              <span
-                className="category-off"
-                key={name}
-                aria-disabled="true"
-                title="Not available in this marketplace"
-              >
-                <Icon size={21} />
-                {name}
-              </span>
-            ))}
       </div>
       {matches.length === 0 && (
         <div role="status" className="empty-filter">

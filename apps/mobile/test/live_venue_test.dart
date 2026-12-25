@@ -13,6 +13,7 @@ import 'package:slotswap_mobile/core/networking/live_stream.dart';
 import 'package:slotswap_mobile/features/venue/live_slot_screen.dart';
 import 'package:slotswap_mobile/features/venue/live_venue_data.dart';
 import 'package:slotswap_mobile/features/venue/venue_live_updates.dart';
+import 'package:slotswap_mobile/features/venue/venue_visit_details.dart';
 import 'package:slotswap_mobile/shared/design.dart';
 
 const _id = '86f54d13-1c27-41eb-b6d3-d65ba25d6d9d';
@@ -43,32 +44,34 @@ Map<String, Object?> _item({String status = 'AVAILABLE', int price = 78000}) =>
           : null,
     };
 
-LiveVenue _venue() => LiveVenue.decode({
-  'id': _id,
-  'name': 'Terrace Sports Club',
-  'branch': {
-    'id': _branch,
-    'name': 'Terrace Courts',
-    'locality': 'Kadri',
-    'timezone': 'Asia/Kolkata',
-    'latitude': 12.879,
-    'longitude': 74.852,
-  },
-  'branches': [],
-  'resources': [],
-  'services': [],
-  'images': [],
-  'hours': [],
-  'holidays': [],
-  'today': '2026-12-05',
-  'lastDate': '2027-01-18',
-  'dates': [_date],
-  'preferredDate': _date,
-  'rating': null,
-  'reviewCount': 0,
-  'reviews': [],
-  'cancellation': {'leadMinutes': 60, 'refundBps': 7500},
-});
+LiveVenue _venue([Map<String, Object?> overrides = const {}]) =>
+    LiveVenue.decode({
+      'id': _id,
+      'name': 'Terrace Sports Club',
+      'branch': {
+        'id': _branch,
+        'name': 'Terrace Courts',
+        'locality': 'Kadri',
+        'timezone': 'Asia/Kolkata',
+        'latitude': 12.879,
+        'longitude': 74.852,
+      },
+      'branches': [],
+      'resources': [],
+      'services': [],
+      'images': [],
+      'hours': [],
+      'holidays': [],
+      'today': '2026-12-05',
+      'lastDate': '2027-01-18',
+      'dates': [_date],
+      'preferredDate': _date,
+      'rating': null,
+      'reviewCount': 0,
+      'reviews': [],
+      'cancellation': {'leadMinutes': 60, 'refundBps': 7500},
+      ...overrides,
+    });
 
 class _InventoryAdapter implements HttpClientAdapter {
   String status = 'AVAILABLE';
@@ -104,6 +107,53 @@ class _InventoryAdapter implements HttpClientAdapter {
 }
 
 void main() {
+  testWidgets('venue hours show holiday overrides and feedback uses stars', (
+    tester,
+  ) async {
+    final venue = _venue({
+      'hours': [
+        {'weekday': 6, 'openMinute': 540, 'closeMinute': 720},
+        {'weekday': 6, 'openMinute': 840, 'closeMinute': 1080},
+      ],
+      'holidays': ['2026-12-05', '2026-12-07'],
+      'rating': 4.6,
+      'reviewCount': 12,
+      'reviews': [
+        {'rating': 5, 'body': 'Easy to find, and the court was well kept.'},
+      ],
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: slotTheme(Brightness.dark),
+        home: Scaffold(
+          body: ListView(
+            children: [
+              VenueOpeningHours(venue: venue),
+              VenueCustomerReviews(venue: venue),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Today · Saturday'), findsOneWidget);
+    expect(find.text('Closed for a holiday'), findsOneWidget);
+    expect(find.text('4.6'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp(r'4\.6 out of 5 stars')),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(RegExp(r'\b5 out of 5 stars')),
+      findsOneWidget,
+    );
+    expect(find.text('Showing 1 of 12 reviews'), findsOneWidget);
+    await tester.tap(find.text('Weekly hours'));
+    await tester.pumpAndSettle();
+    expect(find.text('Monday'), findsOneWidget);
+    expect(find.text('Closed for a holiday'), findsNWidgets(2));
+    expect(find.textContaining('Holiday closures'), findsOneWidget);
+  });
+
   test('invalid calendar days and inconsistent slot quotes are rejected', () {
     expect(venueRouteDate('2026-02-30'), isNull);
     expect(venueRouteDate('2026-2-3'), isNull);
@@ -165,7 +215,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Selected'), findsOneWidget);
-    final action = find.widgetWithText(FilledButton, 'Reserve and pay');
+    final action = find.widgetWithText(FilledButton, 'Review booking');
     expect(tester.widget<FilledButton>(action).onPressed, isNotNull);
 
     adapter.status = 'HELD';

@@ -1,8 +1,11 @@
 "use client";
 import { Picker } from "@/components/ui/picker";
-import { useState, useEffect, useSyncExternalStore } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { LocateFixed, Search, SlidersHorizontal } from "lucide-react";
+import { AreaPicker } from "../location/picker";
+import { DateFilter } from "./date-filter";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,7 +14,10 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { places, marketHref, detailHref, type Filters } from "./query";
+import { marketHref, type Filters } from "./query";
+import { Photo } from "./photos";
+import { VoiceSearch } from "./voice-search";
+import { prepareSearch, trackSearchEvent } from "./submit-search";
 function subscribe(notify: () => void) {
   const m = window.matchMedia("(max-width:700px)");
   m.addEventListener("change", notify);
@@ -24,6 +30,7 @@ export function FilterForm({
   f: Filters;
   categories: string[];
 }) {
+  const router = useRouter();
   const narrow = useSyncExternalStore(
     subscribe,
     () => window.matchMedia("(max-width:700px)").matches,
@@ -32,59 +39,64 @@ export function FilterForm({
   const [query, setQuery] = useState(f.q),
     [focused, setFocused] = useState(false);
   const [matches, setMatches] = useState<
-    { id: string; branchId: string; businessId: string; business: string }[]
+    { group: string; label: string; category?: string | null }[]
   >([]);
+  const [active, setActive] = useState(-1);
+  const choseSort = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+  const submission = useRef(0);
+  async function submit(value: string, source: "text" | "voice" = "text") {
+    const token = ++submission.current;
+    setFocused(false);
+    setQuery(value);
+    const params = new URLSearchParams();
+    if (form.current)
+      for (const [k, v] of new FormData(form.current))
+        if (typeof v === "string" && v) params.set(k, v);
+    if (
+      value.trim() &&
+      !choseSort.current &&
+      !new URLSearchParams(location.search).has("sort") &&
+      params.get("sort") === "soonest"
+    )
+      params.set("sort", "relevance");
+    if (value !== f.q) params.delete("omit");
+    if (value.trim()) params.set("q", value.trim());
+    else params.delete("q");
+    await prepareSearch(value, source);
+    if (submission.current === token)
+      router.push("/marketplace?" + params, { scroll: false });
+  }
+  function chooseSuggestion(label: string) {
+    trackSearchEvent("suggestionSelected");
+    void submit(label);
+  }
+  useEffect(
+    () => () => {
+      submission.current++;
+    },
+    [],
+  );
   useEffect(() => {
+    if (!focused) return;
     const controller = new AbortController();
-    if (!focused || query.trim().length < 2 || query.trim() === f.q) return;
     const timer = setTimeout(async () => {
       try {
         const r = await fetch(
-          marketHref(f, { q: query.trim(), page: 1 }).replace(
-            "/marketplace",
-            "/api/marketplace",
-          ),
+          "/api/search/suggestions?q=" + encodeURIComponent(query.trim()),
           { signal: controller.signal },
         );
-        if (r.ok) {
-          const res = await r.json();
-          if (!controller.signal.aborted) setMatches(res.items.slice(0, 3));
-        }
-      } catch {
-        /* The standard search form remains available. */
-      }
-    }, 350);
+        if (!r.ok) return;
+        const data = await r.json();
+        if (!controller.signal.aborted)
+          setMatches(data.suggestions.slice(0, 8));
+      } catch {}
+    }, 200);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [f, query, focused]);
-  const [location, setLocation] = useState(f.location);
-  const [lat, setLat] = useState(f.lat?.toString() ?? ""),
-    [lng, setLng] = useState(f.lng?.toString() ?? "");
-  const [message, setMessage] = useState("");
-  function locate() {
-    if (!navigator.geolocation) {
-      setMessage(
-        "Location is unavailable. Choose a neighbourhood or enter coordinates.",
-      );
-      return;
-    }
-    setMessage("Finding your approximate location…");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setLocation("Custom");
-        setLat(coords.latitude.toFixed(3));
-        setLng(coords.longitude.toFixed(3));
-        setMessage("Approximate location ready. Apply filters to search.");
-      },
-      () =>
-        setMessage(
-          "Location unavailable. Choose a neighbourhood or enter coordinates.",
-        ),
-      { enableHighAccuracy: false, timeout: 8000 },
-    );
-  }
+  }, [query, focused]);
   const searchBox = (
     <div
       className="search-line"
@@ -97,14 +109,42 @@ export function FilterForm({
         <span className="sr-only">Search appointments</span>
         <input
           id="search-appointments"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={focused && matches.length > 0}
+          aria-controls="catalogue-suggestions"
+          aria-activedescendant={
+            focused && active >= 0 ? "catalogue-option-" + active : undefined
+          }
+          autoComplete="off"
           type="search"
           name="q"
           value={query}
           onFocus={() => setFocused(true)}
           onKeyDown={(e) => {
-            if (e.key === "Escape") setFocused(false);
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Escape") {
+              setFocused(false);
+              setActive(-1);
+            }
+            if (matches.length && focused) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setActive(
+                  (i) =>
+                    (i + (e.key === "ArrowDown" ? 1 : -1) + matches.length) %
+                    matches.length,
+                );
+              }
+              if (e.key === "Enter" && active >= 0) {
+                e.preventDefault();
+                chooseSuggestion(matches[active].label);
+              }
+            }
           }}
           onChange={(e) => {
+            submission.current++;
+            setActive(-1);
             setQuery(e.target.value);
             setMatches([]);
             setFocused(true);
@@ -113,22 +153,69 @@ export function FilterForm({
           maxLength={100}
         />
       </label>
+      <VoiceSearch onSearch={(q) => submit(q, "voice")} />
       <Button type="submit" className="search-submit" aria-label="Search">
         <Search size={17} aria-hidden /> <span>Search</span>
       </Button>
       {focused && matches.length > 0 && (
-        <ul className="suggestions" aria-label="Matching appointments">
-          {matches.map((m) => (
-            <li key={m.id}>
-              <Link href={detailHref(m)}>{m.business}</Link>
-            </li>
-          ))}
+        <ul
+          id="catalogue-suggestions"
+          role="listbox"
+          className="suggestions"
+          aria-label="Matching appointments"
+        >
+          {matches.map((m, i) => {
+            const start = m.label.toLowerCase().indexOf(query.toLowerCase());
+            return (
+              <li
+                key={m.group + m.label}
+                id={"catalogue-option-" + i}
+                role="option"
+                aria-selected={i === active}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => chooseSuggestion(m.label)}
+              >
+                <span className="suggestion-art" aria-hidden>
+                  {m.category &&
+                  ["Sports courts", "Salons", "Gaming centres"].includes(
+                    m.category,
+                  ) ? (
+                    <Photo
+                      category={m.category}
+                      identity={m.label}
+                      sizes="40px"
+                    />
+                  ) : (
+                    <Search size={17} />
+                  )}
+                </span>
+                <span className="suggestion-caption">
+                  {start < 0 || !query ? (
+                    m.label
+                  ) : (
+                    <>
+                      {m.label.slice(0, start)}
+                      <strong>
+                        {m.label.slice(start, start + query.length)}
+                      </strong>
+                      {m.label.slice(start + query.length)}
+                    </>
+                  )}
+                  <small>{m.group}</small>
+                </span>
+                <Search size={16} aria-hidden />
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
   );
   const controls = (
     <>
+      {f.omit && query === f.q && (
+        <input type="hidden" name="omit" value={f.omit} />
+      )}
       <input type="hidden" name="view" value={f.view} />
       <div className="market-controls">
         <label>
@@ -143,17 +230,20 @@ export function FilterForm({
             ]}
           />
         </label>
-        <label>
-          Appointment date
-          <input type="date" name="date" defaultValue={f.date} />
-        </label>
+        <DateFilter defaultValue={f.date} modal={narrow} />
         <label>
           Sort by
           <Picker
             label="Sort by"
             name="sort"
+            onValueChange={() => {
+              choseSort.current = true;
+            }}
             defaultValue={f.sort}
             options={[
+              { value: "relevance", label: "Most relevant" },
+              { value: "rating", label: "Top rated" },
+              { value: "popular", label: "Most booked" },
               { value: "soonest", label: "Soonest first" },
               { value: "price", label: "Lowest price" },
               { value: "discount", label: "Biggest discount" },
@@ -170,7 +260,7 @@ export function FilterForm({
             f.max !== undefined ||
             f.discount ||
             f.radius ||
-            f.location !== "Mangaluru",
+            f.location,
           ) || undefined
         }
       >
@@ -209,21 +299,33 @@ export function FilterForm({
             />
           </label>
           <label>
-            Search from
-            <Picker
-              label="Search from"
-              name="location"
-              value={location}
-              onValueChange={(next) => setLocation(next as Filters["location"])}
-              options={[
-                ...Object.keys(places).map((name) => ({
-                  value: name,
-                  label: name,
-                })),
-                { value: "Custom", label: "Enter coordinates" },
-              ]}
+            Minimum capacity
+            <input
+              type="number"
+              min="1"
+              max="10000"
+              name="capacity"
+              defaultValue={f.capacity}
             />
           </label>
+          <label>
+            Minimum rating
+            <input
+              type="number"
+              min="0"
+              max="5"
+              step=".1"
+              name="minRating"
+              defaultValue={f.minRating}
+            />
+          </label>
+          <div className="area-filter-field">
+            <span>Search from</span>
+            <AreaPicker variant="filter" />
+            <input name="location" type="hidden" value={f.location} />
+            <input name="lat" type="hidden" value={f.lat ?? ""} />
+            <input name="lng" type="hidden" value={f.lng ?? ""} />
+          </div>
           <label>
             Radius (km)
             <input
@@ -236,42 +338,7 @@ export function FilterForm({
               placeholder="Any distance"
             />
           </label>
-          {location === "Custom" && (
-            <>
-              <label>
-                Latitude
-                <input
-                  required
-                  name="lat"
-                  type="number"
-                  min="-90"
-                  max="90"
-                  step="any"
-                  value={lat}
-                  onChange={(e) => setLat(e.target.value)}
-                />
-              </label>
-              <label>
-                Longitude
-                <input
-                  required
-                  name="lng"
-                  type="number"
-                  min="-180"
-                  max="180"
-                  step="any"
-                  value={lng}
-                  onChange={(e) => setLng(e.target.value)}
-                />
-              </label>
-            </>
-          )}
         </div>
-        <button type="button" className="market-text" onClick={locate}>
-          <LocateFixed size={16} />
-          Use my location
-        </button>
-        {message && <p role="status">{message}</p>}
       </details>
       <div className="market-controls-end">
         <Button type="submit" variant="outline">
@@ -287,6 +354,11 @@ export function FilterForm({
   return (
     <Dialog>
       <form
+        ref={form}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit(query);
+        }}
         action="/marketplace"
         className="market-filters responsive-filters"
         aria-label="Marketplace filters"

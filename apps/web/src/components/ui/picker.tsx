@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ListFilter } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Select } from "radix-ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -41,6 +42,8 @@ export function Picker({
   onValueChange,
   required = false,
 }: PickerProps) {
+  const reduced = useReducedMotion();
+  const [open, setOpen] = useState(false);
   const enhanced = useSyncExternalStore(
     noSubscription,
     () => true,
@@ -77,6 +80,8 @@ export function Picker({
     <span className="picker-control" data-enhanced={enhanced}>
       {enhanced && (
         <Select.Root
+          open={open}
+          onOpenChange={setOpen}
           value={key(selected)}
           onValueChange={(next) => update(next.slice("choice:".length))}
         >
@@ -92,7 +97,14 @@ export function Picker({
                 "Choose an option"}
             </span>
             <Select.Icon asChild>
-              <ChevronDown className="picker-caret" size={15} aria-hidden />
+              <motion.span
+                className="picker-affordance"
+                aria-hidden
+                animate={{ rotate: open && !reduced ? -12 : 0 }}
+                transition={{ duration: 0.16 }}
+              >
+                <ListFilter size={15} />
+              </motion.span>
             </Select.Icon>
           </Select.Trigger>
           <Select.Portal>
@@ -107,18 +119,24 @@ export function Picker({
                 <ChevronDown size={15} aria-hidden />
               </Select.ScrollUpButton>
               <Select.Viewport className="picker-options">
-                {options.map(({ value: optionValue, label: optionLabel }) => (
-                  <Select.Item
-                    className="choice-row"
-                    value={key(optionValue)}
-                    key={optionValue}
-                  >
-                    <Select.ItemText>{optionLabel}</Select.ItemText>
-                    <Select.ItemIndicator>
-                      <Check size={16} aria-hidden />
-                    </Select.ItemIndicator>
-                  </Select.Item>
-                ))}
+                <motion.div
+                  initial={reduced ? false : { opacity: 0, y: -3 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.16 }}
+                >
+                  {options.map(({ value: optionValue, label: optionLabel }) => (
+                    <Select.Item
+                      className="choice-row"
+                      value={key(optionValue)}
+                      key={optionValue}
+                    >
+                      <Select.ItemText>{optionLabel}</Select.ItemText>
+                      <Select.ItemIndicator>
+                        <Check size={16} aria-hidden />
+                      </Select.ItemIndicator>
+                    </Select.Item>
+                  ))}
+                </motion.div>
               </Select.Viewport>
               <Select.ScrollDownButton className="picker-scroll">
                 <ChevronDown size={15} aria-hidden />

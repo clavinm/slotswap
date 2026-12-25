@@ -47,6 +47,17 @@ void main() {
 
     final count = find.textContaining(RegExp(r'^\d+ openings?$'));
     expect(find.text("What's your plan today?"), findsOneWidget);
+    // Other suites can create catalogue entries ahead of this category.
+    await tester.scrollUntilVisible(
+      find.text('Sports courts'),
+      360,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text('Sports courts'), findsOneWidget);
     await capture('01-home');
     await tap(find.text('Explore'));
@@ -63,8 +74,17 @@ void main() {
 
     final loadMore = find.text('Load more openings');
     await tester.scrollUntilVisible(loadMore, 400, scrollable: pane);
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
     final firstExtent = scroll.position.maxScrollExtent;
-    await tap(loadMore);
+    await tester.tap(loadMore.hitTestable());
+    for (
+      var attempt = 0;
+      attempt < 60 && scroll.position.maxScrollExtent <= firstExtent;
+      attempt++
+    ) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
     expect(scroll.position.maxScrollExtent, greaterThan(firstExtent));
     scroll.jumpTo(0);
     await tester.pumpAndSettle();
@@ -72,11 +92,16 @@ void main() {
 
     await searchFor('Cobalt');
     await tap(find.widgetWithText(ChoiceChip, 'Sports courts'));
-    await tap(find.text('Filters'));
+    final filters = find.widgetWithText(OutlinedButton, 'Filters');
+    await tap(filters);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Lowest price'));
     await capture('03-filters');
     await tap(find.text('Show openings'));
-    expect(find.text('Lowest price'), findsOneWidget);
+    expect(find.text('Lowest price'), findsNothing);
+    expect(
+      find.descendant(of: filters, matching: find.text('1')),
+      findsOneWidget,
+    );
     await tap(find.byTooltip('Grid view'));
     scroll.jumpTo(0);
     await tester.pumpAndSettle();
@@ -85,7 +110,15 @@ void main() {
     await capture('04-grid');
     await tester.tap(cobalt.first.hitTestable());
     await tester.pumpAndSettle();
-    expect(find.text('Choose a time'), findsOneWidget);
+    final bookingButton = find.text('Choose a time');
+    for (
+      var attempt = 0;
+      attempt < 70 && bookingButton.evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    expect(bookingButton, findsOneWidget);
     await capture('05-opening');
     await tap(find.byTooltip('Back'));
 
@@ -101,7 +134,14 @@ void main() {
     expect(find.text('0 openings'), findsOneWidget);
     expect(find.text('No matching openings'), findsOneWidget);
     await capture('06-empty');
+    await tap(find.byTooltip('Clear search'));
+    await tap(filters);
     await tap(find.text('Clear all filters'));
+    await tap(find.text('Show openings'));
+    expect(
+      find.descendant(of: filters, matching: find.byType(Badge)),
+      findsNothing,
+    );
     expect(find.text('No matching openings'), findsNothing);
     expect(count, findsOneWidget);
   });

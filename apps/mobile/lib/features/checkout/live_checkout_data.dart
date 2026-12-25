@@ -9,6 +9,7 @@ import '../../core/config/api_config.dart';
 import '../../core/networking/api_client.dart';
 import '../../core/networking/api_failure.dart';
 import '../venue/live_venue_data.dart';
+import '../customer/customer_data.dart' show BookingReview, decodeBookingReview;
 
 enum TestOutcome {
   success('Success'),
@@ -36,6 +37,7 @@ class LiveCheckout {
     : id = data.text('id'),
       status = data.text('status'),
       expiresAt = data.optional('expiresAt', _instant),
+      review = data.optional('review', decodeBookingReview),
       observedAt = _instant(data.text('observedAt')),
       startsAt = _instant(data.text('startsAt')),
       endsAt = _instant(data.text('endsAt')),
@@ -43,7 +45,9 @@ class LiveCheckout {
       category = data.text('category'),
       resource = data.text('resource'),
       customerName = data.child('customer').text('name'),
-      customerEmail = data.child('customer').text('email'),
+      customerContact =
+          data.child('customer').optional('phoneNumber', _text) ??
+          data.child('customer').text('email'),
       business = data.child('branch').child('business').text('name'),
       businessId = data.child('branch').child('business').text('id'),
       branchId = data.child('branch').text('id'),
@@ -56,12 +60,29 @@ class LiveCheckout {
       original = data.amount('originalPaise'),
       total = data.amount('pricePaise'),
       fees = data.amount('feesPaise'),
+      tax = data.optional('taxPaise', (x) => x as int) ?? 0,
+      dealSaving = data.optional('dealSavingPaise', (x) => x as int),
+      _adjustments =
+          data.optional(
+            'adjustments',
+            (rows) => (rows as List)
+                .map(
+                  (r) => (
+                    code: r['code'] as String?,
+                    label: (r['code'] ?? r['title']) as String,
+                    amount: r['amount'] as int,
+                  ),
+                )
+                .toList(),
+          ) ??
+          [],
       leadMinutes = data.child('cancellation').amount('leadMinutes'),
       refundBps = data.child('cancellation').amount('refundBps'),
       canCancel = data.flag('canCancel'),
       venueAvailable = data.flag('venueAvailable'),
       refunded = data.amount('refundedPaise'),
       simulation = data.flag('simulation'),
+      gateway = data.optional('gateway', _text),
       ticket = data.optional('ticket', _token),
       redeemedAt = data.optional('redeemedAt', _instant),
       payment = data.optional('payment', (json) {
@@ -98,21 +119,38 @@ class LiveCheckout {
       category,
       resource,
       customerName,
-      customerEmail;
+      customerContact;
   final String business, businessId, branchId, branch, locality, timezone;
   final double latitude, longitude;
   final int original, total, fees, leadMinutes, refundBps, refunded;
   final bool canCancel, simulation, venueAvailable;
+  final String? gateway;
+  bool get usesRazorpay => gateway == 'razorpay';
   final DateTime startsAt, endsAt, observedAt;
   final DateTime? expiresAt, redeemedAt;
   final Uri? image;
   final String? ticket;
   final CheckoutPayment? payment;
+  final BookingReview? review;
 
   bool get held => status == 'RESERVED' || status == 'PAYMENT_PENDING';
   bool get confirmed => status == 'CONFIRMED' || status == 'COMPLETED';
   bool get failed => payment?.status == 'FAILED';
-  int get savings => original > total - fees ? original - (total - fees) : 0;
+  final int tax;
+  final int? dealSaving;
+  final List<({String? code, String label, int amount})> _adjustments;
+  List<({String label, int amount})> get adjustments => [
+    for (final line in _adjustments) (label: line.label, amount: line.amount),
+  ];
+  List<({String code, int amount})> get coupons => [
+    for (final line in _adjustments)
+      if (line.code case final String code when line.amount > 0)
+        (code: code, amount: line.amount),
+  ];
+  int get slotSaving =>
+      dealSaving ?? (original > total - fees ? original - (total - fees) : 0);
+  int get savings =>
+      slotSaving + _adjustments.fold<int>(0, (n, a) => n + a.amount);
   Uri get directions => Uri.https('www.google.com', '/maps/dir/', {
     'api': '1',
     'destination': '$latitude,$longitude',
@@ -123,7 +161,16 @@ final checkoutRepositoryProvider = Provider<CheckoutRepository>(
   (ref) => CheckoutRepository(ref.watch(apiClientProvider)),
 );
 
-class CheckoutRepository {
+abstract interface class PaymentProvider {
+  Future<void> start(String id, String method, TestOutcome scenario);
+  Future<void> reconcile(String id, {bool complete = false});
+}
+
+final paymentProvider = Provider<PaymentProvider>(
+  (ref) => ref.watch(checkoutRepositoryProvider),
+);
+
+class CheckoutRepository implements PaymentProvider {
   const CheckoutRepository(this._api);
   final ApiClient _api;
 
@@ -152,6 +199,7 @@ class CheckoutRepository {
     idempotencyKey: key,
   );
 
+  @override
   Future<void> start(String id, String method, TestOutcome scenario) =>
       _api.post(
         '/api/payments/checkout',
@@ -167,9 +215,40 @@ class CheckoutRepository {
         authenticated: true,
       );
 
+  @override
   Future<void> reconcile(String id, {bool complete = false}) => _api.post(
     '/api/payments/checkout',
     {'action': complete ? 'complete' : 'refresh', 'id': id, 'simulation': true},
+    (_) {},
+    authenticated: true,
+  );
+
+  Future<Uri?> startRazorpay(String id) => _api.post(
+    '/api/payments/checkout',
+    {'action': 'start', 'id': id, 'terms': true, 'method': 'Hosted checkout'},
+    (json) {
+      final url = _Fields(json).optional('checkoutUrl', _text);
+      if (url == null) return null;
+      final uri = Uri.tryParse(url);
+      if (uri == null ||
+          uri.scheme != 'https' ||
+          uri.hasPort ||
+          uri.userInfo.isNotEmpty ||
+          !const {
+            'rzp.io',
+            'razorpay.com',
+            'pages.razorpay.com',
+          }.contains(uri.host)) {
+        throw const FormatException('Invalid payment link');
+      }
+      return uri;
+    },
+    authenticated: true,
+  );
+
+  Future<void> checkRazorpay(String id) => _api.post(
+    '/api/payments/checkout',
+    {'action': 'refresh', 'id': id},
     (_) {},
     authenticated: true,
   );

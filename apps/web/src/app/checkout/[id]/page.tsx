@@ -1,3 +1,5 @@
+import type { Bill } from "@slotswap/domain/pricing";
+import { Fragment } from "react";
 import { Photo } from "@/features/marketplace/photos";
 import { Check } from "lucide-react";
 import { DisputeForm } from "@/features/reports/controls";
@@ -15,7 +17,12 @@ import {
   eligibleConfirmedCancellation,
   getBooking,
 } from "@slotswap/domain";
-import { configuredProvider, JUSPAY, LOCAL } from "@slotswap/domain/gateway";
+import {
+  configuredProvider,
+  JUSPAY,
+  LOCAL,
+  RAZORPAY,
+} from "@slotswap/domain/gateway";
 import { receiptTicket } from "@slotswap/domain/payments";
 import { viewer } from "@/server/auth";
 import { money, appointment } from "@/features/marketplace/query";
@@ -38,6 +45,7 @@ export default async function Checkout({
   const b = await database().booking.findFirst({
     where: { id, customerId: user.id },
     include: {
+      checkoutQuote: { select: { bill: true } },
       payments: { include: { refunds: true }, orderBy: { createdAt: "desc" } },
       checkIn: true,
       dispute: true,
@@ -67,10 +75,14 @@ export default async function Checkout({
           b.cancelLeadMinutes,
         ));
   const provider = p?.provider ?? configuredProvider(),
-    local = provider !== JUSPAY;
+    local = provider !== JUSPAY && provider !== RAZORPAY;
   const ticket = await receiptTicket(b);
   const status = b.status.toLowerCase().replaceAll("_", " "),
     original = b.originalPaise ?? b.pricePaise;
+  const bill = b.checkoutQuote?.bill as Bill | undefined;
+  const savings = bill
+    ? bill.original - bill.service
+    : Math.max(0, original - b.pricePaise);
   const lead = b.cancelLeadMinutes ?? cancellationLeadMinutes();
   const confirmed = b.status === "CONFIRMED" || b.status === "COMPLETED";
   return (
@@ -154,14 +166,26 @@ export default async function Checkout({
             <dd>{status}</dd>
             <dt>Appointment price</dt>
             <dd>{money(original)}</dd>
-            {original > b.pricePaise && (
+            {(bill ? bill.dealSaving : savings) > 0 && (
               <>
                 <dt>Offer savings</dt>
-                <dd>{money(original - b.pricePaise)}</dd>
+                <dd>{money(bill?.dealSaving ?? savings)}</dd>
+              </>
+            )}
+            {bill?.adjustments.map((a) => (
+              <Fragment key={a.promotionId}>
+                <dt>{a.code ?? a.title}</dt>
+                <dd>−{money(a.amount)}</dd>
+              </Fragment>
+            ))}
+            {!!bill?.tax && (
+              <>
+                <dt>Taxes</dt>
+                <dd>{money(bill.tax)}</dd>
               </>
             )}
             <dt>Additional fees</dt>
-            <dd>{money(0)}</dd>
+            <dd>{money(bill?.fee ?? 0)}</dd>
             <dt>Total</dt>
             <dd>
               <strong>{money(b.pricePaise)}</strong>
@@ -192,15 +216,18 @@ export default async function Checkout({
               ? "Your check-in ticket"
               : local
                 ? "Simulated payment"
-                : "Juspay sandbox payment"}
+                : provider === RAZORPAY
+                  ? "Payment"
+                  : "Juspay sandbox payment"}
           </h2>
           {held && b.expiresAt && (
             <HoldClock expires={b.expiresAt.toISOString()} />
           )}
-          {held && (!p || p.provider === JUSPAY) && (
+          {held && (!p || p.provider === JUSPAY || p.provider === RAZORPAY) && (
             <PayForm
               id={id}
               local={local}
+              razorpay={provider === RAZORPAY}
               summary={{
                 merchant: branch.business.name,
                 service: b.slot.service.name,
@@ -213,18 +240,37 @@ export default async function Checkout({
                 ),
                 total: money(b.pricePaise),
                 original: money(original),
-                savings:
-                  original > b.pricePaise
-                    ? money(original - b.pricePaise)
-                    : null,
+                discounts: [
+                  ...((bill?.dealSaving ?? savings) > 0
+                    ? [
+                        {
+                          id: "deal",
+                          label: "Appointment offer",
+                          amount: money(bill?.dealSaving ?? savings),
+                        },
+                      ]
+                    : []),
+                  ...(bill?.adjustments ?? []).map((a) => ({
+                    id: a.promotionId,
+                    label: a.code ?? a.title,
+                    amount: money(a.amount),
+                  })),
+                ],
+                fee: bill?.fee ? money(bill.fee) : null,
+                tax: bill?.tax ? money(bill.tax) : null,
+                savings: savings > 0 ? money(savings) : null,
               }}
             />
           )}
           {p && (
             <>
               <p>
-                {local ? "Simulated payment" : "Juspay sandbox"} ·{" "}
-                {p.method ?? "Test payment"} ·{" "}
+                {local
+                  ? "Simulated payment"
+                  : provider === RAZORPAY
+                    ? "Payment"
+                    : "Juspay sandbox"}{" "}
+                · {p.method ?? "Payment"} ·{" "}
                 {p.status.toLowerCase().replaceAll("_", " ")}
               </p>
               <p className="break-all">Payment reference {p.reference}</p>
@@ -253,7 +299,7 @@ export default async function Checkout({
                 p.scenario === "pending" && <Refresh id={id} complete />}
               {p.refunds.map((r) => (
                 <p key={r.id} className="break-all">
-                  Test refund · {money(r.amountPaise)} ·{" "}
+                  {local ? "Test refund" : "Refund"} · {money(r.amountPaise)} ·{" "}
                   {r.status.toLowerCase()} · {r.reference}
                 </p>
               ))}

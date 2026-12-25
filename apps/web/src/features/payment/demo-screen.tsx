@@ -1,5 +1,10 @@
 "use client";
-import { useState, type FormEventHandler, type ReactNode } from "react";
+import {
+  Fragment,
+  useState,
+  type FormEventHandler,
+  type ReactNode,
+} from "react";
 import Image from "next/image";
 import {
   ArrowLeft,
@@ -37,6 +42,9 @@ export type PaymentSummary = {
   total: string;
   original: string;
   savings: string | null;
+  discounts: { id: string; label: string; amount: string }[];
+  fee?: string | null;
+  tax?: string | null;
 };
 
 const methods = [
@@ -107,12 +115,14 @@ function BookingPhoto({ summary }: { summary: PaymentSummary }) {
 
 export function DemoScreen({
   summary,
+  hosted = false,
   terms,
   busy,
   error,
   onSubmit,
 }: {
   summary: PaymentSummary;
+  hosted?: boolean;
   terms: ReactNode;
   busy: boolean;
   error: string;
@@ -135,7 +145,7 @@ export function DemoScreen({
               <ArrowLeft />
             </DialogClose>
             <DialogTitle>Payments</DialogTitle>
-            <span>Test mode</span>
+            {!hosted && <span>Test mode</span>}
           </div>
           <div className="pay-booking pay-card">
             <BookingPhoto summary={summary} />
@@ -161,93 +171,116 @@ export function DemoScreen({
               <span>Booking discount applied</span>
             </div>
           )}
-          <h3>Choose payment method</h3>
-          <fieldset className="pay-options" disabled={busy}>
-            <legend className="sr-only">Payment method</legend>
-            {methods.map((m) => {
-              const selected = method.name === m.name;
-              return (
-                <div
-                  key={m.name}
-                  className="pay-option"
-                  data-selected={selected}
-                >
-                  <label className="pay-option-label">
-                    {m.icon ? (
-                      <m.icon className="pay-method-icon" />
-                    ) : (
-                      <span aria-hidden="true" className="pay-upi-mark" />
-                    )}
-                    <span>
-                      <b>{m.name}</b>
-                      <small>{m.detail}</small>
-                    </span>
-                    <input
-                      aria-label={m.name}
-                      type="radio"
-                      name="methodGroup"
-                      checked={selected}
-                      onChange={() => setMethod(m)}
-                    />
-                    {m.icon && (
-                      <ChevronDown className="pay-chevron" aria-hidden="true" />
-                    )}
-                  </label>
-                  {selected &&
-                    (m.name === "UPI" ? (
-                      <fieldset className="pay-upi-apps">
-                        <legend className="sr-only">Demo UPI account</legend>
-                        {upiApps.slice(0, 3).map((name, i) => (
-                          <label key={name} className="pay-app">
-                            <span
-                              aria-hidden="true"
-                              className={"pay-app-logo logo-" + i}
-                            >
-                              {["G", "पे", "paytm"][i]}
-                            </span>
-                            <span>{name}</span>
-                            <input
-                              aria-label={name}
-                              type="radio"
-                              name="upiApp"
-                              checked={app === name}
-                              onChange={() => setApp(name)}
-                            />
-                          </label>
-                        ))}
-                        <span className="pay-or">or</span>
-                        <label className="pay-vpa">
-                          <span className="pay-upi-mark" aria-hidden="true" />
-                          <span>Use demo ID · slotswap@demo</span>
-                          <input
-                            aria-label="Demo UPI ID"
-                            type="radio"
-                            name="upiApp"
-                            checked={app === "Demo UPI ID"}
-                            onChange={() => setApp("Demo UPI ID")}
+          {hosted ? (
+            <section className="pay-card pay-bill">
+              <h3>Pay with Razorpay</h3>
+              <p>Choose UPI, a card, net banking or a wallet at checkout.</p>
+            </section>
+          ) : (
+            <>
+              <h3>Choose payment method</h3>
+              <fieldset className="pay-options" disabled={busy}>
+                <legend className="sr-only">Payment method</legend>
+                {methods.map((m) => {
+                  const selected = method.name === m.name;
+                  return (
+                    <div
+                      key={m.name}
+                      className="pay-option"
+                      data-selected={selected}
+                    >
+                      <label className="pay-option-label">
+                        {m.icon ? (
+                          <m.icon className="pay-method-icon" />
+                        ) : (
+                          <span aria-hidden="true" className="pay-upi-mark" />
+                        )}
+                        <span>
+                          <b>{m.name}</b>
+                          <small>{m.detail}</small>
+                        </span>
+                        <input
+                          aria-label={m.name}
+                          type="radio"
+                          name="methodGroup"
+                          checked={selected}
+                          onChange={() => setMethod(m)}
+                        />
+                        {m.icon && (
+                          <ChevronDown
+                            className="pay-chevron"
+                            aria-hidden="true"
                           />
-                        </label>
-                      </fieldset>
-                    ) : (
-                      <div className="pay-instrument">
-                        <ShieldCheck />
-                        {m.instrument}
-                      </div>
-                    ))}
-                </div>
-              );
-            })}
-          </fieldset>
-          <input
-            type="hidden"
-            name="method"
-            value={method.name === "UPI" ? "Test UPI · " + app : method.value}
-          />
+                        )}
+                      </label>
+                      {selected &&
+                        (m.name === "UPI" ? (
+                          <fieldset className="pay-upi-apps">
+                            <legend className="sr-only">
+                              Demo UPI account
+                            </legend>
+                            {upiApps.slice(0, 3).map((name, i) => (
+                              <label key={name} className="pay-app">
+                                <span
+                                  aria-hidden="true"
+                                  className={"pay-app-logo logo-" + i}
+                                >
+                                  {["G", "पे", "paytm"][i]}
+                                </span>
+                                <span>{name}</span>
+                                <input
+                                  aria-label={name}
+                                  type="radio"
+                                  name="upiApp"
+                                  checked={app === name}
+                                  onChange={() => setApp(name)}
+                                />
+                              </label>
+                            ))}
+                            <span className="pay-or">or</span>
+                            <label className="pay-vpa">
+                              <span
+                                className="pay-upi-mark"
+                                aria-hidden="true"
+                              />
+                              <span>Use demo ID · slotswap@demo</span>
+                              <input
+                                aria-label="Demo UPI ID"
+                                type="radio"
+                                name="upiApp"
+                                checked={app === "Demo UPI ID"}
+                                onChange={() => setApp("Demo UPI ID")}
+                              />
+                            </label>
+                          </fieldset>
+                        ) : (
+                          <div className="pay-instrument">
+                            <ShieldCheck />
+                            {m.instrument}
+                          </div>
+                        ))}
+                    </div>
+                  );
+                })}
+              </fieldset>
+              <input
+                type="hidden"
+                name="method"
+                value={
+                  method.name === "UPI" ? "Test UPI · " + app : method.value
+                }
+              />
+            </>
+          )}
           <details className="pay-offer pay-card">
             <summary>
               <Ticket />
               <strong>Booking offers</strong>
-              <span>{summary.savings ? "1 applied" : "View"}</span>
+              <span>
+                {summary.discounts.length
+                  ? summary.discounts.length + " applied"
+                  : "View"}
+              </span>
               <ChevronDown />
             </summary>
             <p>
@@ -263,10 +296,22 @@ export function DemoScreen({
             <dl>
               <dt>Appointment price</dt>
               <dd>{summary.original}</dd>
-              {summary.savings && (
+              {summary.discounts.map((line) => (
+                <Fragment key={line.id}>
+                  <dt>{line.label}</dt>
+                  <dd className="pay-discount">−{line.amount}</dd>
+                </Fragment>
+              ))}
+              {summary.fee && (
                 <>
-                  <dt>Booking discount</dt>
-                  <dd className="pay-discount">−{summary.savings}</dd>
+                  <dt>Platform fee</dt>
+                  <dd>{summary.fee}</dd>
+                </>
+              )}
+              {summary.tax && (
+                <>
+                  <dt>Taxes</dt>
+                  <dd>{summary.tax}</dd>
                 </>
               )}
               <dt className="pay-due">To pay</dt>
@@ -278,7 +323,9 @@ export function DemoScreen({
           {terms}
           <DialogDescription>
             <ShieldCheck />
-            SlotSwap test payment · No money is charged
+            {hosted
+              ? "Secure checkout by Razorpay"
+              : "SlotSwap test payment · No money is charged"}
           </DialogDescription>
           {error && <p role="alert">{error}</p>}
           <button type="submit" className="pay-submit" disabled={busy}>

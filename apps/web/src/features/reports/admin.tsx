@@ -1,4 +1,6 @@
 import { Picker } from "@/components/ui/picker";
+import { Store, Search } from "lucide-react";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { RowActions } from "@/components/ui/row-actions";
 import { BusinessStatus, BookingStatus } from "@prisma/client";
 import { PortalNav } from "@/components/portal-nav";
@@ -30,6 +32,15 @@ const tabs = {
   events: "System events",
 };
 type Tab = keyof typeof tabs;
+function currentTab(section?: string): Tab {
+  return section && Object.hasOwn(tabs, section)
+    ? (section as Tab)
+    : "overview";
+}
+export function adminTitle(section?: string) {
+  const tab = currentTab(section);
+  return tab === "overview" ? "Platform overview" : tabs[tab];
+}
 export type AdminFilters = {
   section?: string;
   status?: string;
@@ -46,9 +57,7 @@ export async function Administration({
   actor: Actor;
   filters: AdminFilters;
 }) {
-  const tab: Tab = Object.hasOwn(tabs, filters.section ?? "")
-    ? (filters.section as Tab)
-    : "overview";
+  const tab = currentTab(filters.section);
   const page = Math.min(
       1000000,
       Math.max(1, Number.parseInt(filters.page ?? "1", 10) || 1),
@@ -75,6 +84,7 @@ export async function Administration({
     id: string;
     heading: string;
     detail: string;
+    businessStatus?: BusinessStatus;
     control?: ReactNode;
   }[] = [];
   let extra: ReactNode = null;
@@ -142,20 +152,56 @@ export async function Administration({
       );
       break;
     case "businesses": {
-      const data = await db.business.findMany({
-        ...slice,
-        where: {
-          archivedAt: null,
-          name: search,
-          status: status as BusinessStatus | undefined,
-        },
-        orderBy: [{ name: "asc" }, { id: "asc" }],
-        select: { id: true, name: true, status: true },
-      });
+      const [data, counts] = await Promise.all([
+        db.business.findMany({
+          ...slice,
+          where: {
+            archivedAt: null,
+            name: search,
+            status: status as BusinessStatus | undefined,
+          },
+          orderBy: [{ name: "asc" }, { id: "asc" }],
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            _count: { select: { branches: true } },
+          },
+        }),
+        db.business.groupBy({
+          by: ["status"],
+          where: { archivedAt: null, name: search },
+          _count: { _all: true },
+        }),
+      ]);
+      extra = (
+        <nav className="status-filters" aria-label="Business status filters">
+          {Object.values(BusinessStatus).map((state) => {
+            const count =
+              counts.find((row) => row.status === state)?._count._all ?? 0;
+            const params = new URLSearchParams({ section: "businesses" });
+            if (q) params.set("q", q);
+            if (state !== status) params.set("status", state);
+            return (
+              <Link
+                key={state}
+                href={"?" + params}
+                aria-current={state === status ? "page" : undefined}
+              >
+                <StatusBadge status={state} />
+                <b>{count}</b>
+              </Link>
+            );
+          })}
+        </nav>
+      );
       rows = data.map((b) => ({
         id: b.id,
         heading: b.name,
-        detail: b.status,
+        detail:
+          b._count.branches +
+          (b._count.branches === 1 ? " branch" : " branches"),
+        businessStatus: b.status,
         control:
           b.status === "PENDING" ? (
             <Review id={b.id} />
@@ -390,7 +436,6 @@ export async function Administration({
           }))}
         />
         <div className="portal-body">
-          {tab !== "overview" && <h2>{tabs[tab]}</h2>}
           {extra}
           {list && (
             <section className="desk-panel">
@@ -398,7 +443,15 @@ export async function Administration({
                 <input type="hidden" name="section" value={tab} />
                 <label>
                   Search {tabs[tab].toLowerCase()}{" "}
-                  <input name="q" maxLength={120} defaultValue={q} />
+                  <span className="admin-query">
+                    <Search size={16} aria-hidden />
+                    <input
+                      name="q"
+                      placeholder={"Find " + tabs[tab].toLowerCase()}
+                      maxLength={120}
+                      defaultValue={q}
+                    />
+                  </span>
                 </label>
                 {choices.length > 0 && (
                   <label>
@@ -420,13 +473,25 @@ export async function Administration({
                 <button>Search</button>
               </form>
               {rows.length ? (
-                <ul>
+                <ul
+                  className={
+                    tab === "businesses" ? "business-register" : undefined
+                  }
+                >
                   {rows.slice(0, limit).map((r) => (
                     <li key={r.id} className="desk-row">
+                      {r.businessStatus && (
+                        <span className="business-icon" aria-hidden>
+                          <Store size={18} />
+                        </span>
+                      )}
                       <div>
                         <strong>{r.heading}</strong>
                         <p className="break-words">{r.detail}</p>
                       </div>
+                      {r.businessStatus && (
+                        <StatusBadge status={r.businessStatus} />
+                      )}
                       {(tab === "users" || tab === "businesses") &&
                       r.control ? (
                         <RowActions>{r.control}</RowActions>

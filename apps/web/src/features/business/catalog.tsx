@@ -19,7 +19,7 @@ export function BranchEditor({
           action: "branch.save",
           id: branch?.id,
           name: v.name,
-          locality: v.locality,
+          locality: v.locality,city:v.city||null,
           latitude: Number(v.latitude),
           longitude: Number(v.longitude),
         })}
@@ -32,6 +32,7 @@ export function BranchEditor({
           name="locality"
           defaultValue={branch?.locality}
         />
+        <Field label="City" name="city" required={false} defaultValue={branch?.city??""}/>
         <Field
           label="Latitude"
           name="latitude"

@@ -155,7 +155,7 @@ async function apply(
   }
   if (input.action === "branch.save") {
     const { id, name, locality, latitude, longitude } = input;
-    const data = { name, locality, latitude, longitude };
+    const data = { name, locality, city:input.city,latitude, longitude };
     if (id) {
       requireMatch(
         (

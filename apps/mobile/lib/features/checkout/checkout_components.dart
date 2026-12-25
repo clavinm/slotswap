@@ -20,21 +20,29 @@ class CheckoutSurface extends StatelessWidget {
   );
 }
 
-class CheckoutBill extends StatelessWidget {
-  const CheckoutBill({
+class ExpandableBillDetails extends StatelessWidget {
+  const ExpandableBillDetails({
     super.key,
     required this.original,
     required this.savings,
     required this.fees,
     required this.total,
+    this.initiallyExpanded = true,
+    this.adjustments = const [],
+    this.tax = 0,
   });
   final int original, savings, fees, total;
+  final bool initiallyExpanded;
+  final List<({String label, int amount})> adjustments;
+  final int tax;
 
   @override
   Widget build(BuildContext context) => CheckoutSurface(
     child: ExpansionTile(
-      initiallyExpanded: true,
-      expansionAnimationStyle: sheetMotion(context),
+      initiallyExpanded: initiallyExpanded,
+      expansionAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : const AnimationStyle(duration: Duration(milliseconds: 250)),
       shape: const Border(),
       collapsedShape: const Border(),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
@@ -47,6 +55,13 @@ class CheckoutBill extends StatelessWidget {
             '−${marketMoney(savings)}',
             color: SlotColors.success(context),
           ),
+        for (final a in adjustments)
+          BillAmount(
+            a.label,
+            '−${marketMoney(a.amount)}',
+            color: SlotColors.success(context),
+          ),
+        if (tax > 0) BillAmount('Taxes', marketMoney(tax)),
         BillAmount('Additional fees', marketMoney(fees)),
         const Divider(height: 20),
         BillAmount('Amount payable', marketMoney(total), strong: true),
@@ -97,10 +112,14 @@ class CheckoutSavings extends StatelessWidget {
   final int amount;
   @override
   Widget build(BuildContext context) {
-    final tint = SlotColors.success(context);
+    final tint = Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xff49cb88)
+        : const Color(0xff13734f);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: SlotColors.successSurface(context),
+        color: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xff173327)
+            : const Color(0xffe9f7ef),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Padding(
@@ -182,13 +201,14 @@ class ReviewDock extends StatelessWidget {
 }
 
 class PaymentChoice extends StatelessWidget {
-  const PaymentChoice({super.key, required this.selected});
+  const PaymentChoice({super.key, required this.selected, this.duration});
+  final Duration? duration;
   final bool selected;
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return AnimatedContainer(
-      duration: motionDuration(context, responseMotion),
+      duration: duration ?? motionDuration(context, responseMotion),
       width: 25,
       height: 25,
       decoration: BoxDecoration(

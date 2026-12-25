@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'bolt_mark.dart';
+
 const responseMotion = Duration(milliseconds: 160);
 const entranceMotion = Duration(milliseconds: 340);
 const motionCurve = Curves.easeOutCubic;
@@ -169,19 +171,20 @@ class MotionProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       label: label,
       liveRegion: true,
       child: ExcludeSemantics(
         child: compact
-            ? SizedBox.square(
-                dimension: 16,
-                child: reduced
-                    ? const Icon(Icons.hourglass_top_rounded, size: 16)
-                    : const CircularProgressIndicator(strokeWidth: 2),
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const BoltLoader(size: 18),
+                  const SizedBox(width: 8),
+                  Flexible(child: Text(label)),
+                ],
               )
-            : LinearProgressIndicator(value: reduced ? .35 : null),
+            : const Center(child: BoltLoader(size: 28)),
       ),
     );
   }

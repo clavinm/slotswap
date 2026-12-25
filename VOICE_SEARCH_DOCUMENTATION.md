@@ -1,0 +1,19 @@
+# Voice search
+
+Tapping the microphone on web or Flutter starts listening after permission is granted. Customers can finish manually, pause after speaking, or wait for the recording limit. The app extracts the requested search from conversational openings such as “find me some salons” and shows matching appointments. The search field stays editable. Closing the panel cancels the operation. Location, inventory, prices and ranking use the same pipeline as typed searches.
+
+Enable AI_VOICE_SEARCH_ENABLED on the server and enable voice in Search intelligence. Set OPENAI_TRANSCRIPTION_MODEL and provide the server-side key. The default limits are 15 seconds and 5 MiB. The backend reports availability and duration before capture. The browser requires HTTPS or localhost, MediaRecorder and microphone permission. Flutter uses the native record plugin, Android RECORD_AUDIO and the iOS usage description. Rebuild native apps when changing microphone permissions.
+
+In recorded mode the browser uploads one audio blob and releases its microphone tracks and audio context. Flutter records a temporary AAC/M4A file and removes it on completion, cancellation or disposal. In live mode Flutter retains a duration-limited PCM buffer in memory so it can submit a WAV recording if streaming fails. The server reads a bounded multipart stream, checks the media container and audio packets, and calls OpenAI with a neutral filename. Audio is not stored in the application database. Speech is sent to the configured provider. Local temporary files can survive a forced OS process termination. Typed search remains available if permission is denied.
+
+Language is inferred by the transcription provider. detectedLanguage can be null and callers should use the editable transcript. See SEARCH_TEST_REPORT.md for actual language samples and outstanding acceptance tests. With the default settings the server transcribes one completed recording. The optional live mode can show partial words during capture.
+
+Web and Flutter use automatic language detection for recorded speech and live captions. Customers can edit the query in the results screen. The API also accepts an optional language hint for integrations.
+
+## Live captions
+
+Set AI_LIVE_VOICE_SEARCH_ENABLED=true on the web server while recorded voice is enabled. OPENAI_REALTIME_TRANSCRIPTION_MODEL defaults to gpt-live-transcribe. Configure AI_LIVE_VOICE_USD_PER_MINUTE and the shared daily and monthly caps. Keep buffering disabled for the live response at your reverse proxy. The normal recorded flow remains available during a connection failure or when live capture is unsupported.
+
+Web Audio and the native PCM recorder send mono 24 kHz audio to the application in bounded chunks. The server uses the OpenAI SDK and a transcription-only WebSocket, never transfers the provider key to a client, and enforces the configured recording duration by audio byte count and a wall-clock deadline. Redis pub/sub connects the incoming chunks to the correct stream across web replicas. The private response carries transcript updates and a short-lived random capability used only for that session. Search opens when transcription finishes. Long queries can be shortened before submitting. [OpenAI realtime transcription](https://developers.openai.com/api/docs/guides/realtime-transcription)
+
+A generated English sample exercised the real provider through the relay and through Chrome’s microphone, including partial captions, final editing and navigation. An Android emulator and an iOS 26.5 simulator streamed generated PCM through the native client and received partial words and a final transcript from the provider. A separate WAV fallback test checks the PCM rate and maximum length. Physical microphone and network interruption coverage is listed in SEARCH_TEST_REPORT.md.

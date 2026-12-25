@@ -1,11 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { database } from "@slotswap/database";
 import { requireTestServices } from "../../database/tests/local-target";
-export async function inventory() {
+export async function inventory(example?: {
+  category: string;
+  service: string;
+  locality: string;
+}) {
   requireTestServices();
   const db = database(),
     name = "Booking test " + randomUUID().slice(0, 8);
-  const category = await db.category.findFirstOrThrow();
+  const category = example
+    ? await db.category.upsert({
+        where: { name: example.category },
+        update: {},
+        create: { name: example.category },
+      })
+    : await db.category.findFirstOrThrow();
   const business = await db.business.create({
     data: { name, status: "APPROVED" },
   });
@@ -13,7 +23,7 @@ export async function inventory() {
     data: {
       businessId: business.id,
       name,
-      locality: "Kadri",
+      locality: example?.locality ?? "Kadri",
       latitude: 12.87,
       longitude: 74.84,
     },
@@ -25,7 +35,7 @@ export async function inventory() {
     data: {
       branchId: branch.id,
       categoryId: category.id,
-      name,
+      name: example?.service ?? name,
       durationMinutes: 30,
       pricePaise: 24000,
     },

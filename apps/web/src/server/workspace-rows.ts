@@ -7,7 +7,7 @@ import { ownerScope } from "./businesses";
 export function ownerBusinesses(userId: string) {
   return database().business.findMany({
     where: ownerScope(userId),
-    select: { id: true, name: true },
+    select: { id: true, name: true, status: true, _count: { select: { branches: true } } },
     orderBy: { name: "asc" },
   });
 }
@@ -28,6 +28,11 @@ export type CustomerBooking = {
   photo: string | null;
   pricePaise: number;
   canCancel: boolean;
+  review: {
+    rating: number;
+    body: string;
+    aspects: import("@prisma/client").Prisma.JsonValue;
+  } | null;
 };
 
 export async function customerBookings(
@@ -96,6 +101,7 @@ export async function customerBookings(
       status: true,
       expiresAt: true,
       pricePaise: true,
+      review: { select: { rating: true, body: true, aspects: true } },
       cancelLeadMinutes: true,
       slot: {
         select: {
@@ -129,6 +135,7 @@ export async function customerBookings(
         expiresAt,
         slot,
         pricePaise,
+        review,
         cancelLeadMinutes,
       }) => {
         if (
@@ -142,6 +149,7 @@ export async function customerBookings(
         return {
           id,
           status,
+          review,
           expiresAt: held ? expiresAt : null,
           venue: branch.business.name,
           businessId: branch.business.id,

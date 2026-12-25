@@ -1,41 +1,41 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 :root {
-  --brand: #ff5634;
-  --brand-hover: #e94829;
-  --background: #f7f7f5;
-  --foreground: #141414;
+  --brand: #6366f1;
+  --brand-hover: #4f46e5;
+  --background: #f9fafb;
+  --foreground: #111827;
   --card: #fff;
-  --border: #deded8;
-  --primary: #aa311b;
+  --border: #e2e5ed;
+  --primary: #4f46e5;
   --primary-foreground: #fff;
-  --muted: #eeeee9;
-  --muted-foreground: #5c5d58;
-  --accent: #fff1ed;
-  --accent-foreground: #94321f;
-  --ring: #b03e25;
+  --muted: #f1f3f7;
+  --muted-foreground: #596477;
+  --accent: #eef2ff;
+  --accent-foreground: #4338ca;
+  --ring: #6366f1;
   --success: #126d49;
   --warning: #935100;
   --error: #b52929;
-  --radius-control: 10px;
-  --radius-media: 16px;
+  --radius-control: 8px;
+  --radius-media: 12px;
   --shadow-float: 0 8px 24px #17151216;
   color-scheme: light;
 }
 .dark {
-  --brand: #ff825f;
-  --brand-hover: #ff997e;
-  --background: #181917;
-  --foreground: #f9f8f3;
-  --card: #222320;
-  --border: #43443e;
-  --primary: #ffa38a;
-  --primary-foreground: #331710;
-  --muted: #30322d;
-  --muted-foreground: #c4c4ba;
-  --accent: #422c24;
-  --accent-foreground: #ffc1ac;
-  --ring: #ffac90;
+  --brand: #818cf8;
+  --brand-hover: #a5b4fc;
+  --background: #0f172a;
+  --foreground: #f1f5f9;
+  --card: #1e293b;
+  --border: #334155;
+  --primary: #a5b4fc;
+  --primary-foreground: #1e1b4b;
+  --muted: #273449;
+  --muted-foreground: #b0bed1;
+  --accent: #292e54;
+  --accent-foreground: #c7d2fe;
+  --ring: #a5b4fc;
   --success: #8ed7ae;
   --warning: #ffbe75;
   --error: #ffa69e;
@@ -65,7 +65,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: "Manrope Variable", sans-serif;
+  font-family: "Geist Variable", sans-serif;
 }
 button {
   cursor: pointer;
@@ -172,7 +172,7 @@ nav a[aria-current="page"] {
 h1,
 h2,
 .feature strong {
-  font-family: "Manrope Variable", sans-serif;
+  font-family: "Geist Variable", sans-serif;
   font-weight: 700;
 }
 .intro h1 {

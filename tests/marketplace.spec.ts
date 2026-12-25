@@ -218,12 +218,12 @@ test("search combines public availability, price, discount, local date and radiu
   const all = new URLSearchParams({ q: fixture.business.name, sort: "price" });
   const first = await (await request.get(path + all)).json();
   expect(first.total).toBe(13);
-  expect(first.items).toHaveLength(9);
+  expect(first.items).toHaveLength(12);
   expect(first.items[0].id).toBe(slotId);
   expect(first.items[1].price).toBe(19995);
   all.set("page", "2");
   const next = await (await request.get(path + all)).json();
-  expect(next.items).toHaveLength(4);
+  expect(next.items).toHaveLength(1);
   expect(new Set([...first.items, ...next.items].map((s) => s.id)).size).toBe(
     13,
   );
@@ -250,11 +250,37 @@ test("map matches the filtered list, handles missing tiles and uses location onl
   );
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByText("Price, discount and location", { exact: true }).click();
-  await chooseOption(page, page, "Search from", "Enter coordinates");
-  await page.getByLabel("Latitude", { exact: true }).fill("12.87");
-  await page.getByLabel("Longitude", { exact: true }).fill("74.84");
+  await page.route("https://photon.komoot.io/**", (r) =>
+    r.fulfill({ json: { features: [] } }),
+  );
   await page.getByLabel("Radius (km)").fill("0.1");
-  await page.getByRole("button", { name: "Apply filters" }).click();
+  await page.getByRole("button", { name: "Search from", exact: true }).click();
+  const locationSheet = page.getByRole("dialog", { name: "Select a location" });
+  await locationSheet.getByRole("searchbox").fill("12.87, 74.84");
+  await locationSheet.getByRole("button", { name: /Pinned location/ }).click();
+  await locationSheet
+    .getByRole("button", { name: "Home", exact: true })
+    .click();
+  await locationSheet
+    .getByLabel("Address details (optional)")
+    .fill("Near the court");
+  await page.setViewportSize({ width: 360, height: 550 });
+  const scrollArea = locationSheet.locator(".area-scroll");
+  await scrollArea.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await locationSheet.locator(".area-map").hover();
+  const backgroundY = await page.evaluate(() => scrollY);
+  await page.mouse.wheel(0, 1200);
+  await expect(
+    locationSheet.getByRole("button", { name: "Save and use location" }),
+  ).toBeInViewport({ ratio: 1 });
+  expect(await scrollArea.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => scrollY)).toBe(backgroundY);
+  await locationSheet
+    .getByRole("button", { name: "Save and use location" })
+    .click();
+  await expect(page).toHaveURL(/radius=0.1/);
   await expect(
     page.getByRole("heading", { name: "13 openings" }),
   ).toBeVisible();
@@ -283,10 +309,16 @@ test("map matches the filtered list, handles missing tiles and uses location onl
     page.locator(".leaflet-popup-content a").first(),
   ).toHaveAttribute("href", /\/marketplace\/.+slot=/);
   await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await page.getByRole("button", { name: "Use my location" }).click();
+  await page.getByRole("button", { name: /Search from/ }).click();
   await expect(
-    page.getByRole("status").filter({ hasText: "Approximate location ready" }),
+    locationSheet.getByRole("heading", { name: "Saved addresses" }),
   ).toBeVisible();
+  await locationSheet
+    .getByRole("button", { name: /Use current location/ })
+    .click();
+  await expect(page.locator("header .area-trigger")).toHaveText(
+    "Current location",
+  );
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -317,10 +349,31 @@ test("listing selection, saved businesses, scoped history and cancellation persi
     "src",
     gallery,
   );
-  await page.getByRole("button", { name: "Save business" }).click();
-  await expect(
-    page.getByRole("button", { name: "Remove from saved" }),
-  ).toBeVisible();
+  for (const width of [1440, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    const toggle = page.locator(".venue-save-toggle");
+    const heading = page.locator(".market-title h1");
+    const tabs = page.getByRole("navigation", { name: "Listing branches" });
+    const before = await Promise.all([
+      heading.boundingBox(),
+      toggle.boundingBox(),
+      tabs.boundingBox(),
+    ]);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(
+      await Promise.all([
+        heading.boundingBox(),
+        toggle.boundingBox(),
+        tabs.boundingBox(),
+      ]),
+    ).toEqual(before);
+    if (width === 1440) {
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.reload();
   await expect(
     page.getByRole("button", { name: "Remove from saved" }),
@@ -370,7 +423,8 @@ test("listing selection, saved businesses, scoped history and cancellation persi
     await other.close();
   }
   await page.getByRole("button", { name: "Reserve this appointment" }).click();
-  await expect(page).toHaveURL(/workspace\/customer$/);
+  await expect(page).toHaveURL(/checkout\/[0-9a-f-]+$/);
+  await page.goto("/workspace/customer");
   const account = page.getByRole("navigation", { name: "Account sections" });
   await account.getByRole("link", { name: "Saved" }).click();
   await expect(page.locator("#saved")).toContainText(fixture.business.name);
@@ -703,4 +757,94 @@ test("mobile discovery sheet, removable filters and photo favourites use persist
     .click();
   await expect(page).not.toHaveURL(/category=/);
   await expect(card).toBeVisible();
+});
+
+test("one editable review per owned confirmed or completed booking", async ({
+  browser,
+  request,
+}) => {
+  const ctx = await browser.newContext({ baseURL: origin });
+  try {
+    const user = await signIn(ctx);
+    const f = await inventory();
+    const b = await db.booking.create({
+      data: {
+        slotId: (await f.slot()).id,
+        customerId: user.id,
+        status: "RESERVED",
+        expiresAt: new Date(Date.now() + 120000),
+        pricePaise: 20000,
+        commissionPaise: 2000,
+        commissionBps: 1000,
+      },
+    });
+    const path = "/api/bookings/" + b.id + "/review";
+    const data = { rating: 5, aspects: { service: 4 }, body: "Easy to book" };
+    const headers = { origin, "Idempotency-Key": randomUUID() };
+    expect((await request.post(path, { data, headers })).status()).toBe(401);
+    const post = (rating: number) =>
+      ctx.request.post(path, {
+        data: { ...data, rating },
+        headers: { ...headers, "Idempotency-Key": randomUUID() },
+      });
+    expect((await post(5)).status()).toBe(409);
+    await db.booking.update({
+      where: { id: b.id },
+      data: { status: "CONFIRMED", expiresAt: null },
+    });
+    expect((await post(6)).status()).toBe(400);
+    expect((await post(5)).status()).toBe(200);
+    const venue = async () =>
+      (await request.get("/api/marketplace/venues/" + f.business.id)).json();
+    expect(await venue()).toMatchObject({ rating: 5, reviewCount: 1 });
+    const cards = await (
+      await request.get("/api/marketplace", { params: { q: f.business.name } })
+    ).json();
+    expect(cards.items.length).toBeGreaterThan(0);
+    for (const card of cards.items)
+      expect(card).toMatchObject({ rating: 5, reviewCount: 1 });
+    const other = await browser.newContext({ baseURL: origin });
+    try {
+      await signIn(other);
+      expect((await other.request.post(path, { data, headers })).status()).toBe(
+        404,
+      );
+    } finally {
+      await other.close();
+    }
+    await db.booking.update({
+      where: { id: b.id },
+      data: { status: "COMPLETED" },
+    });
+    expect((await post(4)).status()).toBe(200);
+    expect(await venue()).toMatchObject({ rating: 4, reviewCount: 1 });
+    const listing = await ctx.newPage();
+    await listing.goto("/marketplace/" + f.business.id);
+    const reviewSection = listing.getByRole("region", {
+      name: "Customer reviews",
+    });
+    await expect(
+      reviewSection.getByRole("img", { name: "4 out of 5 stars" }),
+    ).toHaveCount(2);
+    await expect(
+      reviewSection.getByText("1 review", { exact: true }),
+    ).toBeVisible();
+    await expect(reviewSection.getByText(data.body)).toBeVisible();
+    await db.booking.update({
+      where: { id: b.id },
+      data: { status: "CANCELLED" },
+    });
+    expect((await post(3)).status()).toBe(409);
+    expect(await venue()).toMatchObject({ rating: null, reviewCount: 0 });
+    await listing.reload();
+    await expect(
+      reviewSection.getByRole("img", { name: "Unrated" }),
+    ).toBeVisible();
+    await expect(
+      reviewSection.getByText("No customer reviews yet."),
+    ).toBeVisible();
+    await expect(reviewSection.getByText(data.body)).toHaveCount(0);
+  } finally {
+    await ctx.close();
+  }
 });

@@ -3,44 +3,51 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
 
+import 'bolt_mark.dart';
 import 'motion.dart';
+import 'festival_style.dart';
+export 'festival_style.dart';
 import 'palette.dart';
 export 'palette.dart';
 
-const orange = SlotColors.orange;
 const court = Color(0xff122d25);
-const cream = Color(0xfffff8ef);
+const cream = Color(0xfffafbfe);
 const ink = SlotColors.ink;
 const paper = SlotColors.canvas;
 
-ThemeData slotTheme(Brightness brightness) {
+ThemeData slotTheme(Brightness brightness, {Festival? festival}) {
   final dark = brightness == Brightness.dark;
-  final background = dark ? SlotColors.night : paper;
+  final base = dark ? SlotColors.night : paper;
+  final background = festival?.tint(base, dark ? .115 : .066) ?? base;
+  Color surface(Color normal) =>
+      festival?.tint(normal, dark ? .105 : .028) ?? normal;
   final color = ColorScheme.fromSeed(
-    seedColor: orange,
+    seedColor: festival?.glow ?? Brand.seed,
     brightness: brightness,
-    primary: dark ? SlotColors.darkOrange : const Color(0xff9b3905),
+    primary: dark
+        ? festival?.light ?? Brand.light
+        : festival?.primary ?? Brand.primary,
     onPrimary: dark ? ink : Colors.white,
-    surface: dark ? SlotColors.charcoal : Colors.white,
+    surface: surface(dark ? SlotColors.charcoal : Colors.white),
     onSurface: dark ? SlotColors.snow : ink,
     onSurfaceVariant: dark ? SlotColors.nightSubtle : SlotColors.subtle,
-    secondary: dark ? const Color(0xff49cb88) : const Color(0xff176934),
-    primaryContainer: dark ? SlotColors.nightSoft : SlotColors.soft,
+    primaryContainer: dark
+        ? festival?.sky ?? Brand.darkSurface
+        : festival?.soft ?? Brand.soft,
     onPrimaryContainer: dark
-        ? const Color(0xffffcaac)
-        : const Color(0xff6d2d0c),
-    secondaryContainer: dark
-        ? const Color(0xff173326)
-        : const Color(0xffeaf7ee),
-    onSecondaryContainer: dark
-        ? const Color(0xffc5f2d8)
-        : const Color(0xff185c2f),
-    surfaceContainerLow: dark ? SlotColors.charcoal : const Color(0xfff8f8fa),
-    surfaceContainer: dark ? SlotColors.raised : const Color(0xfff8f8fa),
-    surfaceContainerHighest: dark ? SlotColors.input : const Color(0xffeff0f3),
-    outlineVariant: dark ? SlotColors.nightLine : SlotColors.line,
+        ? festival?.gold ?? Brand.soft
+        : festival?.sky ?? Brand.strong,
+    surfaceContainerLow: surface(
+      dark ? SlotColors.charcoal : const Color(0xfff8f8fa),
+    ),
+    surfaceContainer: surface(
+      dark ? SlotColors.raised : const Color(0xfff8f8fa),
+    ),
+    surfaceContainerHighest: surface(
+      dark ? SlotColors.input : const Color(0xffeff0f3),
+    ),
+    outlineVariant: surface(dark ? SlotColors.nightLine : SlotColors.line),
     error: dark ? SlotColors.nightDanger : SlotColors.danger,
     errorContainer: dark
         ? SlotColors.nightDangerSurface
@@ -57,7 +64,21 @@ ThemeData slotTheme(Brightness brightness) {
     ),
     fontFamily: 'Manrope',
     scaffoldBackgroundColor: background,
-    dividerColor: dark ? SlotColors.nightDivider : SlotColors.divider,
+    dividerColor: surface(dark ? SlotColors.nightDivider : SlotColors.divider),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: color.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: BorderSide(color: color.outlineVariant),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: BorderSide(color: color.primary, width: 2),
+      ),
+    ),
     chipTheme: ChipThemeData(
       selectedColor: color.primaryContainer,
       secondarySelectedColor: color.primaryContainer,
@@ -104,11 +125,6 @@ TextStyle type(
   fontVariations: [FontVariation('wght', weight.toDouble())],
   letterSpacing: tracking ?? (size >= 24 ? -size * .038 : 0),
 );
-
-final _rupees = NumberFormat.decimalPattern('en_IN');
-
-String money(int rupees) =>
-    "${rupees < 0 ? '-' : ''}₹${_rupees.format(rupees.abs())}";
 
 int photoDecodeWidth(
   BoxConstraints size,
@@ -164,29 +180,11 @@ class Photo extends StatelessWidget {
   );
 }
 
-class TicketMark extends StatelessWidget {
-  const TicketMark({
-    super.key,
-    this.size = 36,
-    this.progress = 1,
-    this.monochrome = false,
-  });
-  final double size, progress;
-  final bool monochrome;
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: size,
-    child: CustomPaint(painter: _TicketPainter(progress, monochrome)),
-  );
-}
-
-/// A successful payment changes the orange ticket into the receipt seal.
 class TicketSeal extends StatelessWidget {
   const TicketSeal({super.key});
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    duration: motionDuration(context, const Duration(milliseconds: 620)),
+    duration: motionDuration(context, const Duration(milliseconds: 600)),
     tween: Tween(begin: 0, end: 1),
     curve: motionCurve,
     builder: (context, progress, _) => SizedBox.square(
@@ -199,17 +197,25 @@ class TicketSeal extends StatelessWidget {
               opacity: 1 - progress,
               child: Transform.scale(
                 scale: 1 - progress * .25,
-                child: const TicketMark(size: 56),
+                child: const BoltMark(size: 56),
               ),
             ),
           Opacity(
             opacity: progress,
             child: Transform.scale(
               scale: .72 + .28 * progress,
-              child: const CircleAvatar(
-                radius: 26,
-                backgroundColor: Color(0xff16865c),
-                child: Icon(Icons.check_rounded, color: Colors.white, size: 32),
+              child: CircleAvatar(
+                radius: 28,
+                backgroundColor: SlotColors.successSurface(context),
+                child: SizedBox.square(
+                  dimension: 30,
+                  child: CustomPaint(
+                    painter: _ReceiptCheck(
+                      progress,
+                      SlotColors.success(context),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -219,61 +225,32 @@ class TicketSeal extends StatelessWidget {
   );
 }
 
-class _TicketPainter extends CustomPainter {
-  const _TicketPainter(this.progress, this.monochrome);
-  final bool monochrome;
+class _ReceiptCheck extends CustomPainter {
+  const _ReceiptCheck(this.progress, this.color);
   final double progress;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 40, size.height / 40);
-    canvas.rotate(-.09);
-    canvas.translate(-1, 2);
-    final spread =
-        (1 - Curves.easeOut.transform((progress / .62).clamp(0, 1))) * 6;
-    final ticket = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTWH(3, 6, 34, 27),
-          const Radius.circular(6),
-        ),
-      );
-    final cuts = Path()
-      ..addOval(Rect.fromCircle(center: const Offset(3, 19.5), radius: 3))
-      ..addOval(Rect.fromCircle(center: const Offset(37, 19.5), radius: 3));
-    final shape = Path.combine(PathOperation.difference, ticket, cuts);
-    for (final left in [true, false]) {
-      canvas.save();
-      canvas.translate(left ? -spread : spread, 0);
-      canvas.clipRect(
-        left
-            ? const Rect.fromLTWH(0, 0, 20, 40)
-            : const Rect.fromLTWH(20, 0, 20, 40),
-        doAntiAlias: false,
-      );
-      canvas.drawPath(shape, Paint()..color = monochrome ? ink : orange);
-      canvas.restore();
-    }
-    final bolt = Path()
-      ..moveTo(23, 9)
-      ..lineTo(13, 21)
-      ..lineTo(19, 21)
-      ..lineTo(17, 30)
-      ..lineTo(28, 17)
-      ..lineTo(21, 17)
-      ..close();
+    final path = Path()
+      ..moveTo(size.width * .19, size.height * .51)
+      ..lineTo(size.width * .42, size.height * .73)
+      ..lineTo(size.width * .82, size.height * .29);
+    final metric = path.computeMetrics().single;
     canvas.drawPath(
-      bolt,
+      metric.extractPath(0, metric.length * progress),
       Paint()
-        ..color = (monochrome ? cream : ink).withValues(
-          alpha: ((progress - .35) / .45).clamp(0, 1),
-        ),
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round,
     );
   }
 
   @override
-  bool shouldRepaint(_TicketPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.monochrome != monochrome;
+  bool shouldRepaint(_ReceiptCheck old) =>
+      old.progress != progress || old.color != color;
 }
 
 class Wordmark extends StatelessWidget {
@@ -286,7 +263,12 @@ class Wordmark extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      TicketMark(size: compact ? 29 : 34),
+      TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: motionDuration(context, const Duration(milliseconds: 620)),
+        builder: (_, progress, _) =>
+            BoltMark(size: compact ? 29 : 34, sheen: progress),
+      ),
       const SizedBox(width: 7),
       Flexible(
         child: Text.rich(
@@ -295,7 +277,7 @@ class Wordmark extends StatelessWidget {
               TextSpan(text: 'slotswap'),
               TextSpan(
                 text: '.',
-                style: TextStyle(color: orange),
+                style: TextStyle(color: Brand.primary),
               ),
             ],
           ),
@@ -343,8 +325,12 @@ class _PrimaryActionState extends State<PrimaryAction> {
       duration: motionDuration(context, const Duration(milliseconds: 110)),
       child: FilledButton(
         style: FilledButton.styleFrom(
-          backgroundColor: widget.dark ? court : orange,
-          foregroundColor: widget.dark ? cream : ink,
+          backgroundColor: widget.dark
+              ? court
+              : Theme.of(context).colorScheme.primary,
+          foregroundColor: widget.dark
+              ? cream
+              : Theme.of(context).colorScheme.onPrimary,
           minimumSize: const Size(0, SlotSpace.action),
           tapTargetSize: MaterialTapTargetSize.padded,
           textStyle: type(14, weight: 800),
@@ -365,84 +351,4 @@ class _PrimaryActionState extends State<PrimaryAction> {
       ),
     ),
   );
-}
-
-class PreviewTag extends StatelessWidget {
-  const PreviewTag({super.key, this.light = false});
-  final bool light;
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: light ? cream.withValues(alpha: .13) : c.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: light ? cream.withValues(alpha: .28) : c.outlineVariant,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Text(
-          'Design preview',
-          style: type(
-            10,
-            weight: 800,
-            color: light ? cream : c.onSurfaceVariant,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class BookingDock extends StatelessWidget {
-  const BookingDock({
-    super.key,
-    required this.caption,
-    required this.amount,
-    required this.action,
-  });
-  final String caption, amount;
-  final Widget action;
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border(top: BorderSide(color: c.outlineVariant)),
-      ),
-      child: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-        child: LayoutBuilder(
-          builder: (context, limits) {
-            final totals = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(caption, style: type(12, color: c.onSurfaceVariant)),
-                Text(amount, style: type(24, weight: 800)),
-              ],
-            );
-            return limits.maxWidth < 290 ||
-                    MediaQuery.textScalerOf(context).scale(14) > 20
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [totals, const SizedBox(height: 8), action],
-                  )
-                : Row(
-                    children: [
-                      Expanded(child: totals),
-                      const SizedBox(width: 12),
-                      Flexible(child: action),
-                    ],
-                  );
-          },
-        ),
-      ),
-    );
-  }
 }

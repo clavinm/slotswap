@@ -15,3 +15,8 @@ export function redis() {
   }
   return client;
 }
+
+export function disconnectRedis() {
+  client?.disconnect();
+  client = undefined;
+}

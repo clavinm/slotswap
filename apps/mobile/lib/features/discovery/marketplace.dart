@@ -1,24 +1,20 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:timezone/data/latest.dart' as zone_data;
 import 'package:timezone/timezone.dart' as zone;
 
-import '../../core/config/api_config.dart';
+import '../../core/storage/setup_preferences.dart';
 import '../../core/networking/api_client.dart';
-
-final liveMarketProvider = Provider<bool>(
-  (ref) =>
-      ref.watch(apiConfigProvider).configured &&
-      !(kDebugMode && const bool.fromEnvironment('SLOTSWAP_MARKET_PREVIEW')),
-);
 
 enum MarketSort {
   soonest('Soonest'),
   price('Lowest price'),
   discount('Best savings'),
-  distance('Nearest');
+  distance('Nearest'),
+  relevance('Most relevant'),
+  rating('Top rated'),
+  popular('Most booked');
 
   const MarketSort(this.label);
   final String label;
@@ -51,14 +47,15 @@ const defaultMarketFilters = (
 );
 
 typedef MarketQuery = ({
-  String location,
+  MarketPlace? location,
   String keyword,
+  String omitted,
   String? category,
   MarketFilters filters,
   MarketCollection? collection,
 });
 
-double defaultRadius(String location) => location == 'Mangaluru' ? 8 : 2;
+double defaultRadius(MarketPlace? location) => location?.city == true ? 15 : 8;
 
 final _zones = (() {
   zone_data.initializeTimeZones();
@@ -106,6 +103,9 @@ class MarketOffer {
     this.image,
     this.cutoffAt,
     this.rating,
+    this.reviewCount = 0,
+    this.availableCount,
+    this.startingPrice,
   });
 
   final String id, businessId, branchId, business, locality, category;
@@ -116,6 +116,8 @@ class MarketOffer {
   final Uri? image;
   final DateTime? cutoffAt;
   final double? rating;
+  final int reviewCount;
+  final int? availableCount, startingPrice;
 
   int get savings => original > price ? original - price : 0;
 
@@ -170,6 +172,9 @@ class MarketOffer {
         price: price,
         original: original,
         discount: discount,
+        availableCount: json['availableCount'] as int?,
+        startingPrice: json['startingPrice'] as int?,
+        reviewCount: json['reviewCount'] as int? ?? 0,
         rating: rating is num && rating >= 1 && rating <= 5
             ? rating.toDouble()
             : null,
@@ -186,12 +191,57 @@ class MarketOffer {
   }
 }
 
+typedef GuideVenue = ({String name, String area, String services, Uri url});
+
+List<GuideVenue> _guideVenues(Object? raw) {
+  if (raw is! List) return [];
+  return [
+    for (final item in raw)
+      if (item case {
+        'name': final String name,
+        'area': final String area,
+        'services': final String services,
+        'url': final String source,
+      })
+        if (Uri.tryParse(source) case final uri?
+            when uri.scheme == 'https' && uri.host.isNotEmpty)
+          (name: name, area: area, services: services, url: uri),
+  ];
+}
+
 typedef MarketPage = ({
+  List<GuideVenue> guide,
   List<MarketOffer> items,
+  Map<String, String> intentChips,
+  bool needsLocation,
+  String? correctedQuery,
   int total,
   int page,
   int pages,
 });
+
+Map<String, String> describeIntent(Object? raw) {
+  if (raw is! Map) return {};
+  String clock(int minutes) =>
+      '${(minutes ~/ 60).toString().padLeft(2, "0")}:${(minutes % 60).toString().padLeft(2, "0")}';
+  return {
+    if (raw['day'] case final String day)
+      'day': day == 'weekend' ? 'This weekend' : toBeginningOfSentenceCase(day),
+    if (raw['afterMinute'] case final int value)
+      'afterMinute': 'From ${clock(value)}',
+    if (raw['beforeMinute'] case final int value)
+      'beforeMinute': 'Before ${clock(value)}',
+    if (raw['withinMinutes'] case final int value)
+      'withinMinutes': 'Next $value min',
+    if (raw['maxPricePaise'] case final int value)
+      'maxPricePaise': 'Up to ${marketMoney(value)}',
+    if (raw['minDiscountBps'] case final int value)
+      'minDiscountBps': 'At least ${value / 100}% off',
+    if (raw['radiusKm'] case final num value) 'radiusKm': 'Within $value km',
+    if (raw['minimumCapacity'] case final int value)
+      'minimumCapacity': '$value people',
+  };
+}
 
 final marketRepositoryProvider = Provider<MarketRepository>(
   (ref) => MarketRepository(ref.watch(apiClientProvider)),
@@ -219,7 +269,7 @@ class MarketRepository {
 
   Future<MarketPage> search(MarketQuery query, int page, CancelToken cancel) =>
       _api.get(
-        '/api/marketplace',
+        query.keyword.isEmpty ? '/api/marketplace' : '/api/search',
         (json) {
           if (json
               case {
@@ -231,23 +281,35 @@ class MarketRepository {
               when total >= 0 && page > 0 && page <= pages) {
             return (
               items: List.unmodifiable(items.map(MarketOffer.decode)),
-              total: total,
+              intentChips: describeIntent((json as Map)['intent']),
+              guide: _guideVenues(json['guide']),
+              correctedQuery: json['correctedQuery'] as String?,
+              needsLocation: json['needsLocation'] == true,
+              total: json['openings'] as int? ?? total,
               page: page,
               pages: pages,
             );
           }
           throw const FormatException('Unexpected marketplace page');
         },
-        query: parameters(query, page),
+        query: {
+          ...parameters(query, page),
+          if (query.keyword.isNotEmpty) 'grouped': true,
+        },
         cancelToken: cancel,
       );
 
   static Map<String, Object> parameters(MarketQuery query, int page) {
     final filters = query.filters;
     return {
-      'location': query.location,
-      'radius': filters.radius ?? defaultRadius(query.location),
+      if (query.location case final area?) ...{
+        'location': 'Custom',
+        'lat': area.point.latitude,
+        'lng': area.point.longitude,
+        'radius': filters.radius ?? defaultRadius(area),
+      },
       'sort': filters.sort.name,
+      if (query.omitted.isNotEmpty) 'omit': query.omitted,
       'page': page,
       if (query.keyword.isNotEmpty) 'q': query.keyword,
       if (query.category case final category?) 'category': category,

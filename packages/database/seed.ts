@@ -1,7 +1,14 @@
+import { seedPromotions } from "./promotion-seed";
 import { createHash } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
-import type { Role } from "@prisma/client";
+import type { Prisma, Role } from "@prisma/client";
 import { database } from "./index";
+import {
+  hostedDemoCode,
+  hostedDemoEmail,
+  hostedDemoPhone,
+  isHostedDemoDatabase,
+} from "./hosted-demo";
 
 const hour = 3_600_000,
   day = 24 * hour;
@@ -54,7 +61,114 @@ const names = [
   "Saffron",
   "Indigo",
 ];
-export async function seed(now = new Date()) {
+// Separate stable keys keep these examples independent of the original booking fixtures.
+const activityExamples = [
+  ["Badminton Hall", "Sports courts", "Indoor badminton court", 4, 350],
+  ["Football Turf", "Sports courts", "Football turf", 10, 900],
+  ["Cricket Nets", "Sports courts", "Cricket turf nets", 6, 450],
+  ["Tennis Club", "Sports courts", "Tennis court", 4, 450],
+  ["Pool Club", "Fitness", "Swimming pool session", 8, 250],
+  ["Dining Room", "Restaurants", "Restaurant dining table", 4, 350],
+  ["Gaming Lounge", "Gaming centres", "PlayStation console gaming", 2, 200],
+  ["Studio", "Studios", "Photo studio session", 4, 800],
+  ["Work Club", "Coworking", "Coworking desk", 1, 250],
+  ["Fitness Studio", "Fitness", "Yoga class", 8, 250],
+  ["City Hotel", "Hotels", "Hotel day room", 2, 1200],
+] as const;
+
+async function seedActivityExamples(tx: Prisma.TransactionClient, now: Date) {
+  const midnight =
+    Math.floor((now.getTime() + 5.5 * hour) / day) * day - 5.5 * hour;
+  for (const [
+    name,
+    categoryName,
+    service,
+    capacity,
+    rupees,
+  ] of activityExamples) {
+    const businessId = fixture("activity-demo", name);
+    const category = await tx.category.upsert({
+      where: { name: categoryName },
+      update: {},
+      create: { id: fixture(categoryName), name: categoryName },
+    });
+    await tx.business.createMany({
+      data: [{ id: businessId, name: name + " (Demo)", status: "APPROVED" }],
+      skipDuplicates: true,
+    });
+    for (const [i, locality] of ["Kadri", "Bejai"].entries()) {
+      const branchId = fixture(businessId, locality);
+      const resourceId = fixture(branchId, "resource");
+      const serviceId = fixture(branchId, "service");
+      await tx.businessBranch.createMany({
+        data: [
+          {
+            id: branchId,
+            businessId,
+            name: name + " · " + locality + " (Demo)",
+            locality,
+            city: "Mangaluru",
+            latitude: 12.88 + i * 0.015,
+            longitude: 74.85 - i * 0.01,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      await tx.service.createMany({
+        data: [
+          {
+            id: serviceId,
+            name: service,
+            branchId,
+            categoryId: category.id,
+            durationMinutes: 60,
+            pricePaise: rupees * 100,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      await tx.resource.createMany({
+        data: [
+          {
+            id: resourceId,
+            name: service,
+            capacity,
+            branchId,
+            categoryId: category.id,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      await tx.operatingHour.createMany({
+        data: Array.from({ length: 7 }, (_, weekday) => ({
+          branchId,
+          weekday,
+          openMinute: 540,
+          closeMinute: 1320,
+        })),
+        skipDuplicates: true,
+      });
+      const slots = [];
+      for (let offset = 0; offset < 7; offset++) {
+        for (const clockHour of [10, 14, 19, 21]) {
+          const start = midnight + offset * day + clockHour * hour;
+          if (start <= now.getTime()) continue;
+          slots.push({
+            id: fixture(resourceId, start),
+            branchId,
+            resourceId,
+            serviceId,
+            startsAt: new Date(start),
+            endsAt: new Date(start + hour),
+          });
+        }
+      }
+      await tx.slot.createMany({ data: slots, skipDuplicates: true });
+    }
+  }
+}
+
+export async function seed(now = new Date(), activitiesOnly = false) {
   const url = new URL(process.env.DATABASE_URL ?? "");
   if (
     process.env.NODE_ENV === "production" ||
@@ -64,6 +178,13 @@ export async function seed(now = new Date()) {
     throw new Error(
       "Seed requires the local SlotSwap development or test database.",
     );
+  const db = database();
+  if (activitiesOnly) {
+    await db.$transaction((tx) => seedActivityExamples(tx, now), {
+      timeout: 90000,
+    });
+    return;
+  }
   const password = process.env.DEMO_PASSWORD;
   if (!password || password.length < 12)
     throw new Error(
@@ -75,7 +196,6 @@ export async function seed(now = new Date()) {
   const morning =
     Math.floor((now.getTime() + 5.5 * hour) / day) * day + 3.5 * hour;
   const dateKey = new Date(morning).toISOString().slice(0, 10);
-  const db = database();
   await db.$transaction(
     async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(1640276)`;
@@ -145,11 +265,17 @@ export async function seed(now = new Date()) {
                 name: name + " " + locality,
                 businessId,
                 locality,
+                city: "Mangaluru",
                 latitude: 12.87 + i * 0.001,
                 longitude: 74.84 + b * 0.015,
               },
             ],
             skipDuplicates: true,
+          });
+          // Existing demo branches predate the city column.
+          await tx.businessBranch.updateMany({
+            where: { id: branchId, locality, city: null },
+            data: { city: "Mangaluru" },
           });
           await tx.resource.createMany({
             data: [{ id: resourceId, name: kind.resource + " A", branchId }],
@@ -341,6 +467,14 @@ export async function seed(now = new Date()) {
         ],
         skipDuplicates: true,
       });
+      await seedActivityExamples(tx, now);
+      await seedPromotions(
+        tx,
+        now,
+        customerId,
+        fixture(kinds[0].name),
+        fixture("business", 0),
+      );
       await tx.notification.createMany({
         data: [
           {
@@ -356,13 +490,60 @@ export async function seed(now = new Date()) {
     { timeout: 90000 },
   );
 }
+async function seedHostedDemo(now = new Date()) {
+  if (
+    !hostedDemoCode() ||
+    (process.env.DIRECT_DATABASE_URL &&
+      !isHostedDemoDatabase(process.env.DIRECT_DATABASE_URL))
+  )
+    throw new Error(
+      "Configure the isolated slotswap_demo database and demo checkout.",
+    );
+
+  await database().$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(1640276)`;
+      const account = await tx.user.findUnique({
+        where: { phoneNumber: hostedDemoPhone },
+      });
+      if (account) {
+        if (
+          !account.isDemo ||
+          account.role !== "CUSTOMER" ||
+          account.email !== hostedDemoEmail
+        ) {
+          throw new Error(
+            "The reserved demo number belongs to a different account.",
+          );
+        }
+      } else {
+        await tx.user.create({
+          data: {
+            email: hostedDemoEmail,
+            name: "SlotSwap demo customer",
+            phoneNumber: hostedDemoPhone,
+            phoneNumberVerified: true,
+            isDemo: true,
+          },
+        });
+      }
+      await seedActivityExamples(tx, now);
+    },
+    { timeout: 120000 },
+  );
+}
+
 if (import.meta.url === new URL(process.argv[1], "file:").href) {
   try {
-    await seed();
+    if (process.argv.includes("--hosted-demo")) {
+      await seedHostedDemo();
+    } else {
+      await seed(new Date(), process.argv.includes("--activities-only"));
+    }
     console.log("Fictional SlotSwap fixtures ready.");
   } catch {
     console.error(
-      "Seed failed. Check local database, migrations and development password.",
+      "Seed failed. Check the target database, migrations and demo configuration.",
     );
     process.exitCode = 1;
   } finally {

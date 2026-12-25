@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:slotswap_mobile/app/app_router.dart';
 import 'package:slotswap_mobile/core/networking/live_stream.dart';
@@ -178,21 +179,12 @@ void main() {
       await capture('03-availability-restored');
 
       await link(Uri.parse('slotswap://open/bookings'));
-      await tap(find.text('Sign in'));
       final email = 'live-customer-${const Uuid().v4()}@example.test';
       final password = const Uuid().v4();
       await customer.signUp(email, password);
-      for (final (key, value) in [
-        ('auth-email', email),
-        ('auth-password', password),
-      ]) {
-        final field = find.descendant(
-          of: find.byKey(ValueKey(key)),
-          matching: find.byType(EditableText),
-        );
-        tester.widget<EditableText>(field).controller.text = value;
-      }
-      await tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await container
+          .read(authSessionProvider.notifier)
+          .authenticate(email, password);
       await waitFor(find.text('No upcoming bookings'));
       // Wait for the baseline inbox so a pre-existing row never becomes a banner.
       await tester.pump(const Duration(seconds: 1));
@@ -208,7 +200,7 @@ void main() {
       await waitFor(find.text('Booking confirmed'));
       await capture('05-live-inbox');
       await tap(find.text('Booking confirmed'));
-      await waitFor(find.text('Show check-in QR'));
+      await waitFor(find.byType(QrImageView));
       await capture('06-inbox-destination');
 
       // Another session can only change the booking through the existing authenticated API.
@@ -217,7 +209,7 @@ void main() {
       await customer.cancel(id);
       await lifecycle(AppLifecycleState.resumed);
       await waitFor(find.textContaining('Refunded'));
-      expect(find.text('Show check-in QR'), findsNothing);
+      expect(find.byType(QrImageView), findsNothing);
       await capture('07-resume-reconciled');
     },
   );

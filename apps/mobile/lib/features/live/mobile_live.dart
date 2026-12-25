@@ -56,9 +56,7 @@ class MobileLive {
 
   Stream<void> get availability => _availability.stream;
 
-  bool get _enabled =>
-      _ref.read(liveMarketProvider) &&
-      _ref.read(apiConfigProvider).origin != null;
+  bool get _enabled => _ref.read(apiConfigProvider).origin != null;
 
   void resume() {
     if (_foreground || !_enabled) return;

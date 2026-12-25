@@ -1,3 +1,5 @@
+import '../../shared/activity_art.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -93,6 +95,7 @@ class _InboxState extends ConsumerState<_Inbox> {
         const SizedBox(height: 8),
       ],
       empty: const MarketStatus(
+        art: ActivityArt.alerts,
         title: 'You’re all caught up',
         detail: 'Booking updates and matching openings will appear here.',
       ),

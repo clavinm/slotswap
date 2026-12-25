@@ -50,7 +50,7 @@ export const command = z.discriminatedUnion("action", [
     action: z.literal("branch.save"),
     id: id.optional(),
     name,
-    locality: name,
+    locality: name,city:name.nullable().optional(),
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
   }),

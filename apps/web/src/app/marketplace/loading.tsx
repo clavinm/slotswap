@@ -1,3 +1,4 @@
+import { MARKETPLACE_PAGE_SIZE } from "@/features/marketplace/query";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
@@ -8,7 +9,7 @@ export default function Loading() {
       </p>
       <Skeleton className="mb-5 h-24 w-full" />
       <div className="offer-grid" aria-hidden="true">
-        {[0, 1, 2].map((card) => (
+        {Array.from({ length: MARKETPLACE_PAGE_SIZE }, (_, card) => (
           <div className="offer-card" key={card}>
             <Skeleton className="offer-media mb-3 w-full" />
             <Skeleton className="mb-2 h-8 w-3/4" />

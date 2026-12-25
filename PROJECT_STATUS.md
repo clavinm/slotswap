@@ -523,3 +523,17 @@ Replaced interactive native select menus throughout the storefront, customer wor
 Chrome checks covered desktop and mobile placement at 320, 390, 768 and 1440 pixels in both themes, including the mobile filter sheet, Escape and focus restoration. A waitlist picker scrolled through 21 entries. Eight axe scans of open pickers and header menus reported zero violations.
 
 The clean run passed formatting, ESLint, TypeScript, the production build, all 41 Vitest cases and all 42 Playwright cases. Each 100-request contention test persisted one hold. Isolated test services stopped after verification.
+
+## Booking promotions · B0
+Traced discovery, mobile reservation, payment confirmation, release, refunds, commission and workspace permissions in BOOKING_FLOW_AUDIT.md. No database changes were required for the audit.
+
+B1 added the campaign, code, assignment, restriction, redemption, cart, quote and settlement schema and an additive migration. The isolated PostgreSQL database accepted the migration. Booking history and inventory tables retain their records.
+B2 introduced shared slot pricing, half-up integer basis-point calculations, separately configured branch fees and tax rates, and funding-aware settlement calculations. B3 added campaign eligibility and ordered single-code scenarios. Integration results are recorded in PROMOTION_TEST_REPORT.md.
+B4 added versioned single-selection carts and expiring database quotes. B5 connected final quote validation, ledger authorization, and booking transitions to the existing inventory transaction. Payment adapters continue to receive the stored booking amount.
+B6 routes Flutter slot selection through a server cart before reservation. B7 adds scoped campaign management, draft previews, access control, history and export. B8 ties restoration to the reserved policy and records a funding-aware settlement on confirmation. Refunds use the captured payment amount.
+
+B9 verification on 7 December 2026 passed 58 backend/database/worker tests, 52 Chrome browser and HTTP tests, 62 Flutter tests, web lint, TypeScript, Prisma validation and the optimized web build. In the cross-slot contention test, ten of 100 eligible requests reserved ₹50 each, holding its entire ₹500 budget until payment or release. Native checkout completed in light and dark mode on the Pixel emulator. The local admin endpoint served all nine seeded campaigns after the development server reloaded, and the development worker reported a fresh heartbeat. The release checks used local services and simulated payments. Production tax configuration and physical-device verification remain outside this run. [Detailed test report and screenshots](PROMOTION_TEST_REPORT.md)
+
+## Marketplace search
+
+[Search implementation status](SEARCH_IMPLEMENTATION_PROGRESS.md) and [measured performance](SEARCH_PERFORMANCE_REPORT.md) track the web and native rollout.

@@ -2,14 +2,28 @@
 import Image from "next/image";
 import { useState } from "react";
 
-const collections: Record<string, string[]> = {
+export const categoryPhotos: Record<string, string[]> = {
   "Sports courts": ["tennis", "football", "clay-court"],
+  Studios: ["photo-studio"],
+  Coworking: ["coworking"],
+  Fitness: ["fitness-weights", "yoga"],
+  Restaurants: ["restaurant-dining"],
+  Hotels: ["hotel-room"],
   Salons: ["salon-cut", "salon-wash"],
   "Gaming centres": ["gaming-desk", "gaming-keys"],
+};
+const activityPhotos: Record<string, string> = {
+  badminton: "badminton",
+  football: "football",
+  cricket: "cricket",
+  tennis: "tennis",
+  swimming: "swimming",
+  yoga: "yoga",
 };
 export function Photo({
   category,
   identity,
+  service = "",
   src,
   alt,
   priority = false,
@@ -17,13 +31,20 @@ export function Photo({
 }: {
   category: string;
   identity: string;
+  service?: string;
   src?: string | null;
   alt?: string;
   priority?: boolean;
   sizes?: string;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
-  const photos = collections[category];
+  const activity = service
+    .toLowerCase()
+    .split(/\W+/)
+    .find((word) => Object.hasOwn(activityPhotos, word));
+  const photos = activity
+    ? [activityPhotos[activity]]
+    : categoryPhotos[category];
   const choice = Array.from(identity).reduce((n, c) => n + c.charCodeAt(0), 0);
   const remote = src?.startsWith("https://") && failed !== src ? src : null;
   if (!remote && !photos)

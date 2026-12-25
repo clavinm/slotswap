@@ -1,10 +1,14 @@
+import '../customer/booking_review.dart';
+
 import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+
+import 'booking_pass.dart';
+
 import 'package:uuid/uuid.dart';
 
 import '../../core/config/api_config.dart';
@@ -19,6 +23,7 @@ import '../venue/live_venue_data.dart';
 import '../live/mobile_live.dart';
 import 'live_checkout_data.dart';
 import 'payment_screen.dart';
+import 'payment_result.dart';
 
 class LiveCheckoutScreen extends ConsumerStatefulWidget {
   const LiveCheckoutScreen(this.id, {super.key, this.details = false});
@@ -38,9 +43,8 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
   LiveCheckout? _booking;
   Object? _error;
   bool _busy = false;
-  bool _submittingPayment = false;
+  ({String method, int total, Object token})? _processingPayment;
   bool _active = true;
-  bool _showQr = false;
   bool _unverified = false;
   Duration _lastPoll = Duration.zero;
 
@@ -56,7 +60,14 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
         if (state == AppLifecycleState.resumed && !_active) {
           _active = true;
           _startClock();
-          if (!_busy) unawaited(_refresh());
+          if (!_busy) {
+            if (_booking?.usesRazorpay == true &&
+                _booking?.status == 'PAYMENT_PENDING') {
+              unawaited(_checkRazorpay());
+            } else {
+              unawaited(_refresh());
+            }
+          }
         } else if (state == AppLifecycleState.paused ||
             state == AppLifecycleState.hidden ||
             state == AppLifecycleState.detached) {
@@ -93,7 +104,9 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
           !_now!.isBefore(due) &&
           (_age.elapsed - _lastPoll).inSeconds >= 3) {
         _lastPoll = _age.elapsed;
-        unawaited(_command((api) => api.reconcile(widget.id)));
+        unawaited(
+          _command(() => ref.read(paymentProvider).reconcile(widget.id)),
+        );
       } else if ((booking.status == 'PAYMENT_PENDING' ||
               booking.status == 'REFUND_PENDING' ||
               booking.ticket != null) &&
@@ -120,14 +133,14 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
       if (_booking != null &&
           !_booking!.confirmed &&
           result.confirmed &&
-          !widget.details) {
+          !widget.details &&
+          _processingPayment == null) {
         selectionFeedback(context);
       }
       setState(() {
         _booking = result;
         _error = null;
         _unverified = false;
-        if (result.ticket == null) _showQr = false;
         _lastPoll = Duration.zero;
         _age
           ..reset()
@@ -146,7 +159,6 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
               ApiFailureKind.forbidden,
             ].contains(error.kind)) {
           _booking = null;
-          _showQr = false;
         }
       });
     } finally {
@@ -154,7 +166,7 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
     }
   }
 
-  Future<void> _command(Future<void> Function(CheckoutRepository) run) async {
+  Future<void> _command(Future<void> Function() run) async {
     if (_busy || !mounted) return;
     setState(() {
       _busy = true;
@@ -164,7 +176,7 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
     final prior = _booking;
     Object? problem;
     try {
-      await run(ref.read(checkoutRepositoryProvider));
+      await run();
     } catch (error) {
       problem = error;
     }
@@ -178,9 +190,71 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
           _booking?.status == prior?.status &&
           _booking?.payment == prior?.payment) {
         _error = problem;
+        if (_processingPayment != null &&
+            problem is ApiFailure &&
+            const {
+              ApiFailureKind.offline,
+              ApiFailureKind.timeout,
+              ApiFailureKind.unavailable,
+              ApiFailureKind.invalidResponse,
+            }.contains(problem.kind)) {
+          _unverified = true;
+        }
       }
     });
   }
+
+  Future<void> _submitPayment(
+    LiveCheckout booking,
+    String method,
+    TestOutcome outcome,
+  ) async {
+    if (_busy ||
+        _unverified ||
+        _processingPayment != null ||
+        _holdSeconds.value <= 0) {
+      return;
+    }
+    final attempt = (method: method, total: booking.total, token: Object());
+    setState(() => _processingPayment = attempt);
+    if (booking.usesRazorpay) {
+      await _openRazorpay();
+    } else {
+      await Future.wait<void>([
+        Future<void>.delayed(testPaymentLoaderDuration),
+        _command(
+          () => ref.read(paymentProvider).start(widget.id, method, outcome),
+        ),
+      ]);
+    }
+    if (!mounted || _processingPayment != attempt) return;
+    setState(() => _processingPayment = null);
+    if (_booking?.confirmed == true && !widget.details) {
+      selectionFeedback(context);
+    }
+  }
+
+  Future<void> _openRazorpay() async {
+    Uri? url;
+    await _command(() async {
+      url = await ref.read(checkoutRepositoryProvider).startRazorpay(widget.id);
+    });
+    if (!mounted || url == null) return;
+    try {
+      if (await ref.read(marketLinkLauncherProvider)(url!)) return;
+    } catch (_) {
+      // The pending reservation still has a link the customer can reopen.
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open Razorpay. Try again.')),
+      );
+    }
+  }
+
+  Future<void> _checkRazorpay() => _command(
+    () => ref.read(checkoutRepositoryProvider).checkRazorpay(widget.id),
+  );
 
   Future<void> _askCancel() async {
     final confirmed = await showDialog<bool>(
@@ -194,7 +268,7 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
         content: Text(
           _booking?.held == true
               ? 'This will release the time for another customer.'
-              : 'The cancellation terms apply to your test payment.',
+              : 'The cancellation terms apply to your payment.',
         ),
         actions: [
           TextButton(
@@ -209,8 +283,10 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
       ),
     );
     if (mounted && confirmed == true) {
-      await _command((api) async {
-        await api.cancel(widget.id, _cancelKey);
+      await _command(() async {
+        await ref
+            .read(checkoutRepositoryProvider)
+            .cancel(widget.id, _cancelKey);
         if (!mounted) return;
         ref.invalidate(bookingHistoryProvider);
         ref.invalidate(marketFirstPageProvider);
@@ -247,7 +323,7 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
         _read?.cancel();
         setState(() {
           _booking = null;
-          _showQr = false;
+          _processingPayment = null;
           _error = const ApiFailure(ApiFailureKind.signIn);
         });
         if (after.value != null) unawaited(_refresh());
@@ -256,99 +332,36 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
     final booking = _booking;
     final issue = _error;
     final error = issue == null ? null : marketError(issue);
-    if (booking != null &&
+    final processing = _processingPayment;
+    final canShowOptions =
+        booking != null &&
         booking.status == 'RESERVED' &&
         booking.payment == null &&
-        booking.simulation) {
-      final processing = _submittingPayment && _busy;
+        (booking.simulation || booking.usesRazorpay);
+    if (canShowOptions || processing != null) {
       return Stack(
         fit: StackFit.expand,
         children: [
-          Offstage(
-            offstage: processing,
-            child: NativePaymentScreen(
-              booking: booking,
-              holdSeconds: _holdSeconds,
-              busy: _busy,
-              canPay: !_unverified,
-              onCheck: _unverified && !_busy ? _refresh : null,
-              error: error,
-              onPay: (method, outcome) async {
-                if (_busy) return;
-                _submittingPayment = true;
-                try {
-                  await _command(
-                    (api) => api.start(widget.id, method, outcome),
-                  );
-                } finally {
-                  _submittingPayment = false;
-                }
-              },
-              onCancel: booking.canCancel && !_busy ? _askCancel : null,
-            ),
-          ),
-          if (processing)
-            Scaffold(
-              appBar: AppBar(title: const Text('Test payment')),
-              body: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(28),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Semantics(
-                        liveRegion: true,
-                        label: 'Awaiting test payment confirmation',
-                        child: ExcludeSemantics(
-                          child: SizedBox.square(
-                            dimension: 102,
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                if (MediaQuery.disableAnimationsOf(context))
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .outlineVariant,
-                                        width: 2,
-                                      ),
-                                    ),
-                                  )
-                                else
-                                  const Positioned.fill(
-                                    child: CircularProgressIndicator(
-                                      color: SlotColors.orange,
-                                      strokeWidth: 3,
-                                    ),
-                                  ),
-                                TweenAnimationBuilder<double>(
-                                  tween: Tween(begin: 0, end: 1),
-                                  duration: motionDuration(
-                                    context,
-                                    entranceMotion,
-                                  ),
-                                  builder: (_, progress, _) =>
-                                      TicketMark(size: 70, progress: progress),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Text(
-                        'Processing test payment',
-                        style: type(23, weight: 800),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(marketMoney(booking.total), style: type(21)),
-                    ],
-                  ),
-                ),
+          if (canShowOptions)
+            Offstage(
+              offstage: processing != null,
+              child: NativePaymentScreen(
+                booking: booking,
+                holdSeconds: _holdSeconds,
+                busy: _busy || processing != null,
+                canPay: !_unverified,
+                onCheck: _unverified && !_busy ? _refresh : null,
+                error: error,
+                onPay: (method, outcome) =>
+                    _submitPayment(booking, method, outcome),
+                onCancel: booking.canCancel && !_busy ? _askCancel : null,
               ),
+            ),
+          if (processing != null)
+            PaymentProcessingScreen(
+              amount: marketMoney(processing.total),
+              method: processing.method,
+              hosted: booking?.usesRazorpay == true,
             ),
         ],
       );
@@ -399,40 +412,54 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (booking.failed || pending || booking.status == 'EXPIRED')
-            MotionEntrance(
-              key: ValueKey(booking.status),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
-                child: Icon(
-                  pending
-                      ? Icons.schedule_rounded
-                      : booking.failed
-                      ? Icons.error_outline_rounded
-                      : Icons.timer_off_outlined,
-                  color: pending
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.error,
-                  size: 48,
-                ),
-              ),
+          if (pending)
+            PaymentPendingScreen(
+              detail: !booking.simulation
+                  ? 'SlotSwap is waiting for the payment result.'
+                  : delayed
+                  ? 'The scheduled test confirmation will appear here automatically.'
+                  : 'SlotSwap is waiting for the test payment result.',
+            )
+          else if (booking.status == 'EXPIRED')
+            const PaymentFailureScreen(
+              icon: Icons.timer_off_outlined,
+              title: 'Your hold ended',
+              detail: 'Choose a new time to try again.',
+            )
+          else if (booking.status == 'CANCELLED')
+            PaymentFailureScreen(
+              icon: booking.failed
+                  ? Icons.error_outline
+                  : Icons.event_busy_outlined,
+              title: booking.failed
+                  ? 'Payment declined'
+                  : 'Reservation released',
+              detail: 'You can choose another appointment time.',
             ),
+          const SizedBox(height: 12),
           CheckoutOrder(booking),
           const SizedBox(height: 16),
           if (booking.held)
             CheckoutHoldLabel(_holdSeconds, style: type(16, weight: 800)),
           if (pending) ...[
-            Text(
-              delayed
-                  ? 'The test confirmation is scheduled. This screen will update automatically.'
-                  : 'Awaiting test payment confirmation.',
-            ),
-            const SizedBox(height: 12),
+            if (booking.usesRazorpay) ...[
+              OutlinedButton(
+                onPressed: _busy ? null : _checkRazorpay,
+                child: const Text('Check payment status'),
+              ),
+              if (booking.held)
+                FilledButton(
+                  onPressed: _busy ? null : _openRazorpay,
+                  child: const Text('Continue to Razorpay'),
+                ),
+            ],
             if (booking.simulation)
               OutlinedButton(
                 onPressed: _busy
                     ? null
-                    : () => _command((api) => api.reconcile(widget.id)),
+                    : () => _command(
+                        () => ref.read(paymentProvider).reconcile(widget.id),
+                      ),
                 child: const Text('Check payment status'),
               ),
             if (booking.simulation && booking.payment?.scenario == 'pending')
@@ -440,15 +467,30 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
                 onPressed: _busy
                     ? null
                     : () => _command(
-                        (api) => api.reconcile(widget.id, complete: true),
+                        () => ref
+                            .read(paymentProvider)
+                            .reconcile(widget.id, complete: true),
                       ),
                 child: const Text('Complete simulated payment'),
               ),
           ],
           if (_busy) const MotionProgress('Updating checkout'),
-          if (error != null) Text(error),
-          if (booking.failed) const Text('Your reservation was released.'),
-          if (booking.held && !booking.simulation && origin != null)
+          if (error != null) ...[
+            const SizedBox(height: 8),
+            PaymentFailureScreen(
+              icon: Icons.info_outline_rounded,
+              title: 'Couldn’t refresh checkout',
+              detail: error,
+            ),
+            TextButton(
+              onPressed: _busy ? null : _refresh,
+              child: const Text('Refresh booking status'),
+            ),
+          ],
+          if (booking.held &&
+              !booking.simulation &&
+              !booking.usesRazorpay &&
+              origin != null)
             FilledButton(
               onPressed: () => openMarketLink(
                 context,
@@ -482,195 +524,134 @@ class _LiveCheckoutState extends ConsumerState<LiveCheckoutScreen> {
   }
 
   Widget _confirmation(LiveCheckout booking, String? error) {
-    final colors = Theme.of(context).colorScheme;
     final ended = !booking.endsAt.isAfter(booking.observedAt);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.details ? 'Booking details' : 'Confirmation'),
+    final title = booking.status == 'COMPLETED' || ended
+        ? 'Appointment ended'
+        : 'Booking confirmed';
+    void close() {
+      if (widget.details && context.canPop()) {
+        context.pop();
+      } else {
+        context.go(widget.details ? '/bookings' : '/home');
+      }
+    }
+
+    return BookingPass(
+      onHelp: () => context.push('/account/help'),
+      key: ValueKey(booking.id),
+      onRefresh: _refresh,
+      onClose: close,
+      venue: booking.business,
+      service: booking.service,
+      locality: '${booking.branch} · ${booking.locality}',
+      appointment: marketAppointment(booking.startsAt, booking.timezone),
+      resource: booking.resource,
+      photo: MarketImage(
+        booking.category,
+        uri: booking.image,
+        identity: booking.businessId,
       ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(18, 6, 18, 20),
-          children: [
-            const Center(child: TicketSeal()),
-            const SizedBox(height: 9),
-            Text(
-              booking.status == 'COMPLETED' || ended
-                  ? 'Appointment ended'
-                  : 'Booking confirmed',
-              textAlign: TextAlign.center,
-              style: type(27, weight: 800),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              booking.simulation
-                  ? 'Simulated payment successful'
-                  : 'Payment confirmed',
-              textAlign: TextAlign.center,
-              style: type(13, color: colors.onSurfaceVariant),
-            ),
-            const SizedBox(height: 15),
-            MotionEntrance(
-              duration: const Duration(milliseconds: 480),
-              travel: -18,
-              child: Card(
-                margin: EdgeInsets.zero,
-                color: colors.surface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  side: BorderSide(color: colors.outlineVariant),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ReceiptStage(.12, child: CheckoutOrder(booking)),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(13, 9, 13, 4),
-                      child: ReceiptStage(.34, child: _ReceiptFacts(booking)),
-                    ),
-                    const _TicketPerforation(),
-                    if (booking.ticket != null) ...[
-                      if (_showQr) ...[
-                        QrImageView(
-                          data: booking.ticket!,
-                          size: 176,
-                          backgroundColor: Colors.white,
-                          semanticsLabel: 'One-time check-in QR ticket',
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.all(8),
-                          child: Text(
-                            'Show this QR at the branch from 30 minutes before your appointment until it ends.',
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ] else
-                        TextButton.icon(
-                          onPressed: error != null
-                              ? null
-                              : () => setState(() => _showQr = true),
-                          icon: const Icon(Icons.qr_code_2_rounded),
-                          label: const Text('Show check-in QR'),
-                        ),
-                    ] else if (booking.redeemedAt != null)
-                      const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: Text('Ticket checked in'),
-                      ),
-                  ],
-                ),
+      status: title,
+      reference: booking.id,
+      total: marketMoney(booking.total),
+      qr: !ended && booking.redeemedAt == null ? booking.ticket : null,
+      coupons: booking.coupons,
+      note: booking.redeemedAt != null
+          ? 'Ticket checked in'
+          : ended
+          ? 'This appointment has ended.'
+          : booking.canCancel
+          ? booking.refundBps == 0
+                ? 'This booking has no refundable amount after payment.'
+                : 'Refund cutoff · ${marketAppointment(booking.startsAt.subtract(Duration(minutes: booking.leadMinutes)), booking.timezone)}'
+          : 'Cancellation is unavailable for this booking.',
+      actions: Wrap(
+        alignment: WrapAlignment.center,
+        children: [
+          TextButton.icon(
+            onPressed: () => openMarketLink(context, ref, booking.directions),
+            icon: const Icon(Icons.near_me_outlined),
+            label: const Text('Directions'),
+          ),
+          if (booking.venueAvailable)
+            TextButton.icon(
+              onPressed: () => context.push(
+                liveVenueLocation(booking.businessId, branch: booking.branchId),
+              ),
+              icon: const Icon(Icons.storefront_outlined),
+              label: Text(
+                ended || booking.status == 'COMPLETED'
+                    ? 'Book again'
+                    : 'View venue',
               ),
             ),
-            const SizedBox(height: 9),
-            if (error != null) Text(error),
-            Wrap(
-              alignment: WrapAlignment.center,
-              children: [
-                TextButton.icon(
-                  onPressed: () =>
-                      openMarketLink(context, ref, booking.directions),
-                  icon: const Icon(Icons.near_me_outlined),
-                  label: const Text('Directions'),
-                ),
-                if (booking.venueAvailable)
-                  TextButton.icon(
-                    onPressed: () => context.push(
-                      liveVenueLocation(
-                        booking.businessId,
-                        branch: booking.branchId,
-                      ),
-                    ),
-                    icon: const Icon(Icons.storefront_outlined),
-                    label: Text(
-                      ended || booking.status == 'COMPLETED'
-                          ? 'Book again'
-                          : 'View venue',
-                    ),
-                  ),
-                if (booking.canCancel)
-                  TextButton(
-                    onPressed: _busy ? null : _askCancel,
-                    child: const Text('Cancel booking'),
-                  ),
-              ],
+          if (booking.canCancel)
+            TextButton(
+              onPressed: _busy ? null : _askCancel,
+              child: const Text('Cancel booking'),
             ),
-          ],
-        ),
+        ],
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(16, 5, 16, 9),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!widget.details)
-              SizedBox(
-                width: double.infinity,
-                child: PrimaryAction(
-                  'View booking',
+      bill: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TicketBillRow('Slot price', marketMoney(booking.original)),
+          if (booking.slotSaving > 0)
+            TicketBillRow(
+              'Slot discount',
+              '−${marketMoney(booking.slotSaving)}',
+            ),
+          for (final a in booking.adjustments)
+            TicketBillRow(a.label, '−${marketMoney(a.amount)}'),
+          if (booking.tax > 0) TicketBillRow('Taxes', marketMoney(booking.tax)),
+          TicketBillRow('Fees', marketMoney(booking.fees)),
+          Text(
+            booking.simulation
+                ? 'Simulated payment successful'
+                : 'Payment confirmed',
+            style: type(12, weight: 750),
+          ),
+          if (booking.ticket != null)
+            const Text(
+              'Show this QR at the branch from 30 minutes before your appointment until it ends.',
+            ),
+          _ReceiptFacts(booking),
+        ],
+      ),
+      footer: Column(
+        children: [
+          BookingReviewAction(
+            id: booking.id,
+            venue: booking.business,
+            service: booking.service,
+            appointment: marketAppointment(booking.startsAt, booking.timezone),
+            review: booking.review,
+            onSaved: _refresh,
+          ),
+          if (error != null) Text(error),
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              if (!widget.details)
+                TextButton(
                   onPressed: () => context.pushReplacement(
                     '/reservation/${booking.id}/details',
                   ),
+                  child: const Text('View booking'),
+                ),
+              TextButton(
+                onPressed: () =>
+                    context.go(widget.details ? '/bookings' : '/home'),
+                child: Text(
+                  widget.details ? 'Back to bookings' : 'Back to home',
                 ),
               ),
-            TextButton(
-              onPressed: () =>
-                  context.go(widget.details ? '/bookings' : '/home'),
-              child: Text(widget.details ? 'Back to bookings' : 'Back to home'),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }
-}
-
-class _TicketPerforation extends StatelessWidget {
-  const _TicketPerforation();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        _notch(
-          theme.scaffoldBackgroundColor,
-          const BorderRadius.horizontal(right: Radius.circular(8)),
-        ),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (_, constraints) => Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (var i = 0; i < constraints.maxWidth ~/ 9; i++)
-                  SizedBox(
-                    width: 4,
-                    child: Divider(
-                      thickness: 1,
-                      color: theme.colorScheme.outlineVariant,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        _notch(
-          theme.scaffoldBackgroundColor,
-          const BorderRadius.horizontal(left: Radius.circular(8)),
-        ),
-      ],
-    );
-  }
-
-  Widget _notch(Color color, BorderRadius radius) => SizedBox(
-    width: 8,
-    height: 16,
-    child: DecoratedBox(
-      decoration: BoxDecoration(color: color, borderRadius: radius),
-    ),
-  );
 }
 
 class _ReceiptFacts extends StatelessWidget {
@@ -680,24 +661,11 @@ class _ReceiptFacts extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      if (booking.confirmed)
-        Text(
-          'Amount paid ${marketMoney(booking.total)}',
-          style: type(16, weight: 800),
-        ),
-      if (booking.confirmed && booking.savings > 0)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            'Saved ${marketMoney(booking.savings)}',
-            style: type(14, color: Theme.of(context).colorScheme.secondary),
-          ),
-        ),
       Text('Booking reference', style: type(12, weight: 800)),
       SelectableText(booking.id, style: type(11)),
       const SizedBox(height: 7),
       Text('Customer · ${booking.customerName}', style: type(12)),
-      Text(booking.customerEmail, style: type(11)),
+      Text(booking.customerContact, style: type(11)),
       if (booking.status == 'REFUND_PENDING') const Text('Refund pending'),
       if (booking.refunded > 0)
         Text(

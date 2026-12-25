@@ -47,7 +47,7 @@ for (const width of [320, 768, 1440]) {
       await skip.focus();
       await skip.press("Enter");
       await expect(page.getByRole("main")).toBeFocused();
-      const search = page.getByRole("searchbox", {
+      const search = page.getByRole("combobox", {
         name: "Search appointments",
       });
       await search.fill(business.business.name);
@@ -64,6 +64,8 @@ for (const width of [320, 768, 1440]) {
       await page
         .getByRole("button", { name: "Reserve this appointment" })
         .click();
+      await expect(page).toHaveURL(/checkout\/[0-9a-f-]+$/);
+      await page.getByRole("link", { name: "Booking history" }).click();
       const ticket = page.getByRole("link", { name: "Continue payment" });
       await expect(ticket).toBeInViewport({ ratio: 1 });
       await fits(page);

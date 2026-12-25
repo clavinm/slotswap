@@ -37,5 +37,14 @@ Use venue-provided HTTPS photography when available. The local sports, salon and
 | salon-wash.webp | [Pexels 3993449](https://www.pexels.com/photo/3993449/) |
 | gaming-desk.webp | [Pexels 3165335](https://www.pexels.com/photo/3165335/) |
 | gaming-keys.webp | [Pexels 735911](https://www.pexels.com/photo/735911/) |
+| badminton.webp | [Pexels 2202685](https://www.pexels.com/photo/2202685/) |
+| cricket.webp | [Pexels 20652481](https://www.pexels.com/photo/20652481/) |
+| swimming.webp | [Pexels 261185](https://www.pexels.com/photo/261185/) |
+| yoga.webp | [Pexels 23095853](https://www.pexels.com/photo/23095853/) |
+| fitness-weights.webp | [Pexels 260352](https://www.pexels.com/photo/260352/) |
+| photo-studio.webp | [Pexels 3379934](https://www.pexels.com/photo/3379934/) |
+| coworking.webp | [Pexels 3184357](https://www.pexels.com/photo/3184357/) |
+| restaurant-dining.webp | [Pexels 15297129](https://www.pexels.com/photo/15297129/) |
+| hotel-room.webp | [Pexels 271624](https://www.pexels.com/photo/271624/) |
 
-The six additional images are locally compressed WebP assets distributed under the [Pexels license](https://www.pexels.com/license/). Theme tokens live in [globals.css](apps/web/src/app/globals.css), responsive compositions in [product.css](apps/web/src/app/product.css), and payment-sheet styles in [demo-screen.css](apps/web/src/features/payment/demo-screen.css).
+The Pexels images are locally compressed WebP assets distributed under the [Pexels license](https://www.pexels.com/license/). Theme tokens live in [globals.css](apps/web/src/app/globals.css), responsive compositions in [product.css](apps/web/src/app/product.css), and payment-sheet styles in [demo-screen.css](apps/web/src/features/payment/demo-screen.css).

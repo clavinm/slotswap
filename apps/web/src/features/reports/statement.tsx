@@ -1,7 +1,7 @@
 import { money } from "@/features/marketplace/query";
 import { analytics, reportRange } from "@/server/reports/analytics";
 import { ManagementError, type Actor } from "@/server/management/http";
-import { Trends } from "./trends";
+import { Trends, CategoryBookings } from "./trends";
 export async function Statement({
   actor,
   businessId,
@@ -83,7 +83,10 @@ export async function Statement({
           </div>
         ))}
       </dl>
-      <Trends days={report.daily} />
+      <div className="report-charts">
+        <Trends days={report.daily} />
+        <CategoryBookings categories={report.categories} />
+      </div>
       <details className="desk-details">
         <summary>Revenue breakdown</summary>
         <dl className="report-metrics">

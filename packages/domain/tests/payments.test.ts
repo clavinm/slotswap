@@ -11,7 +11,7 @@ import {
   settle,
   ticketToken,
 } from "../payments";
-import { LOCAL, JUSPAY } from "../gateway";
+import { LOCAL, JUSPAY, RAZORPAY } from "../gateway";
 import { redis } from "../redis";
 import { inventory } from "./fixture";
 import { requireTestServices } from "../../database/tests/local-target";
@@ -369,4 +369,94 @@ test("a confirmed payment wins before expiry and retries leave its slot booked",
   expect(
     (await db.deal.findUniqueOrThrow({ where: { id: unusedOffer.id } })).status,
   ).toBe("WITHDRAWN");
+});
+
+test("Razorpay reuses one link and confirms only a matching captured payment", async () => {
+  const holdBooking = await hold();
+  vi.stubEnv("PAYMENT_GATEWAY", RAZORPAY);
+  vi.stubEnv("RAZORPAY_KEY_ID", "rzp_test_fixture");
+  vi.stubEnv("RAZORPAY_KEY_SECRET", "fixture-secret");
+  let captures = false,
+    amountMatches = true,
+    created = 0;
+  let orderReference = "";
+  const linkId = "plink_Fixture";
+  const payId = "pay_Fixture";
+  const link = () => ({
+    id: linkId,
+    reference_id: orderReference,
+    currency: "INR",
+    amount: amountMatches ? holdBooking.pricePaise : holdBooking.pricePaise + 1,
+    amount_paid: captures ? holdBooking.pricePaise : 0,
+    status: captures ? "paid" : "created",
+    short_url: "https://rzp.io/rzp/fixture",
+    payments: captures
+      ? [
+          {
+            payment_id: payId,
+            amount: holdBooking.pricePaise,
+            status: "captured",
+            plink_id: linkId,
+          },
+        ]
+      : null,
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string, init: RequestInit) => {
+      const url = new URL(input);
+      expect(url.origin).toBe("https://api.razorpay.com");
+      if (init.method === "POST" && url.pathname === "/v1/payment_links") {
+        created++;
+        const payload = JSON.parse(String(init.body));
+        orderReference = payload.reference_id;
+        expect(payload.amount).toBe(holdBooking.pricePaise);
+        expect(payload.accept_partial).toBe(false);
+        expect(payload.notify).toEqual({ sms: false, email: false });
+        return Response.json(link());
+      }
+      if (url.pathname === "/v1/payment_links")
+        return Response.json({ payment_links: [] });
+      expect(url.pathname).toBe("/v1/payment_links/" + linkId);
+      return Response.json(link());
+    }),
+  );
+  try {
+    const first = await start(holdBooking.id, "success");
+    expect(first.checkoutUrl).toBe(link().short_url);
+    expect(await start(holdBooking.id, "success")).toEqual(first);
+    expect(created).toBe(1);
+    await refreshCheckout(customer, holdBooking.id);
+    expect((await getBooking(customer, holdBooking.id)).status).toBe(
+      "PAYMENT_PENDING",
+    );
+
+    captures = true;
+    amountMatches = false;
+    await expect(
+      refreshCheckout(customer, holdBooking.id),
+    ).rejects.toMatchObject({ code: "RAZORPAY_RESPONSE" });
+    expect((await getBooking(customer, holdBooking.id)).status).toBe(
+      "PAYMENT_PENDING",
+    );
+
+    amountMatches = true;
+    await refreshCheckout(customer, holdBooking.id);
+    expect((await getBooking(customer, holdBooking.id)).status).toBe(
+      "CONFIRMED",
+    );
+    expect(
+      await db.checkIn.count({ where: { bookingId: holdBooking.id } }),
+    ).toBe(1);
+    expect(
+      await db.payment.findUnique({ where: { reference: first.reference } }),
+    ).toMatchObject({
+      provider: RAZORPAY,
+      providerOrderId: linkId,
+      status: "SUCCEEDED",
+    });
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
 });

@@ -1,10 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+export 'brand.g.dart';
+
 abstract final class SlotColors {
-  static const orange = Color(0xfffc8019);
-  static const strong = Color(0xffff5200);
-  static const pressed = Color(0xffe85a00);
-  static const darkOrange = Color(0xffff702a);
   static const canvas = Color(0xfff5f6f8);
   static const night = Color(0xff101114);
   static const charcoal = Color(0xff1b1c21);
@@ -18,9 +16,6 @@ abstract final class SlotColors {
   static const nightLine = Color(0xff34363d);
   static const divider = Color(0xffecedef);
   static const nightDivider = Color(0xff292b31);
-  static const soft = Color(0xfffff3e8);
-  static const nightSoft = Color(0xff392318);
-  static const orangeBorder = Color(0xffffd8b5);
   static const danger = Color(0xffd93636);
   static const nightDanger = Color(0xffff6b6b);
   static const dangerSurface = Color(0xfffff0f0);

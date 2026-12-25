@@ -2,7 +2,6 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowUpRight,
   Bell,
   Building2,
   CalendarClock,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react";
 import { database } from "@slotswap/database";
 import { Card } from "@/components/ui/card";
+import { AreaPicker } from "../location/picker";
 import { SignOut } from "@/components/sign-out";
 import { Register } from "@/features/business/forms";
 import { customerHref, type CustomerSection } from "@/lib/customer-sections";
@@ -265,7 +265,6 @@ async function Notifications({
                       {n.href ? (
                         <Link href={n.href} className="alert-title">
                           {n.message}
-                          <ArrowUpRight size={14} aria-hidden />
                         </Link>
                       ) : (
                         <p className="alert-title">{n.message}</p>
@@ -347,7 +346,14 @@ function Profile({ user }: { user: { name: string; email: string } }) {
           <h2 id="personal-details">Personal details</h2>
           <AccountName name={user.name} />
         </section>
-        <section className="profile-shortcuts" aria-label="Partner and session">
+        <section
+          className="profile-shortcuts"
+          aria-label="Location, partner and session"
+        >
+          <div className="profile-area">
+            <strong>Location</strong>
+            <AreaPicker variant="profile" />
+          </div>
           <Link className="profile-partner" href={customerHref("partner")}>
             <span className="account-symbol">
               <Building2 size={18} aria-hidden />
@@ -356,7 +362,6 @@ function Profile({ user }: { user: { name: string; email: string } }) {
               <strong>Become a partner</strong>
               <small>List your business on SlotSwap.</small>
             </span>
-            <ArrowUpRight size={17} aria-hidden />
           </Link>
           <div className="profile-session">
             <SignOut />

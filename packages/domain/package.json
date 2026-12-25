@@ -4,15 +4,27 @@
   "type": "module",
   "exports": {
     ".": "./bookings.ts",
+    "./cart": "./promotions/cart.ts",
+    "./pricing": "./promotions/pricing.ts",
+    "./campaigns": "./promotions/management.ts",
     "./notifications": "./notifications.ts",
     "./recovery": "./recovery.ts",
     "./payments": "./payments.ts",
     "./gateway": "./gateway.ts",
-    "./redis": "./redis.ts"
+    "./redis": "./redis.ts",
+    "./search/intent": "./search/intent.ts",
+    "./search/provider": "./search/provider.ts",
+    "./search/indexer": "./search/indexer.ts",
+    "./search/settings": "./search/settings.ts",
+    "./search/budget": "./search/budget.ts",
+    "./search/attribution": "./search/attribution.ts"
   },
   "dependencies": {
-    "@slotswap/database": "*",
+    "@opensearch-project/opensearch": "^3.10.0",
     "@prisma/client": "7.10.1",
-    "ioredis": "6.1.1"
+    "@slotswap/database": "*",
+    "ioredis": "6.1.1",
+    "openai": "^7.74.0",
+    "zod": "4.6.7"
   }
 }

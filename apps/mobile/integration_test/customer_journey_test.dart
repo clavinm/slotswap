@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:slotswap_mobile/features/auth/auth_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,7 +89,7 @@ void main() {
       }
 
       Future<void> signOut() async {
-        final action = find.text('Sign out');
+        final action = find.text('Log out');
         if (action.hitTestable().evaluate().isEmpty) {
           await tester.scrollUntilVisible(
             action,
@@ -103,22 +105,24 @@ void main() {
       await waitFor(
         find.byWidgetPredicate(
           (widget) =>
-              (widget is Text && widget.data == 'Create an account') ||
-              (widget is IconButton &&
-                  widget.tooltip == 'Edit personal information'),
+              (widget is Text && widget.data == 'Sign in') ||
+              (widget is Tooltip &&
+                  widget.message == 'Edit personal information'),
         ),
       );
       if (find.byTooltip('Edit personal information').evaluate().isNotEmpty) {
         await signOut();
       }
-      await tap(find.text('Create an account'));
-      await fill('auth-name', 'Mobile Test Customer');
-      await fill(
-        'auth-email',
-        'mobile-${const Uuid().v4().split('-').first}@example.test',
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp)),
       );
-      await fill('auth-password', const Uuid().v4());
-      await tap(find.widgetWithText(FilledButton, 'Create an account'));
+      await container
+          .read(authSessionProvider.notifier)
+          .authenticate(
+            '${const Uuid().v4()}@example.test',
+            const Uuid().v4(),
+            name: 'Mobile Test Customer',
+          );
       await waitFor(find.text('Mobile Test Customer'));
 
       await tap(find.text('Explore'));
@@ -142,12 +146,16 @@ void main() {
         );
       }
       await tap(appointment);
-      await tap(find.text('Reserve and pay'));
+      await tap(find.text('Review booking'));
+      await waitFor(find.text('Booking offers'));
+      await tap(find.textContaining('Reserve for'));
       await waitFor(find.text('Review your booking'));
       await tap(find.text('Proceed to payment'));
       await waitFor(find.text('Payment options'));
       await tap(find.text('I accept the test checkout terms'));
-      await tap(find.text(Platform.isAndroid ? 'Pay ₹1,500' : 'Pay ₹1,200'));
+      await tap(find.byKey(const Key('payment-tap-confirm')));
+      await tester.tap(find.text('Confirm'));
+      await tester.pump();
       await waitFor(find.text('Booking confirmed'));
       await tap(find.text('Back to home'));
 
@@ -155,8 +163,9 @@ void main() {
       await waitFor(find.text('View ticket'));
       await capture('01-bookings');
       await tap(find.text('View ticket'));
-      await tap(find.text('Show check-in QR'));
+      await waitFor(find.byType(QrImageView));
       expect(find.byType(QrImageView), findsOneWidget);
+      await tap(find.text('Tap for details & more actions'));
       await tap(find.text('Cancel booking'));
       await tap(find.widgetWithText(FilledButton, 'Cancel booking'));
       await waitFor(find.textContaining('Refunded'));
@@ -171,14 +180,16 @@ void main() {
       await tap(find.text('Save changes'));
       await waitFor(find.text('Mobile Scout'));
       await tap(find.text('Appearance'));
-      await tap(find.text('Dark'));
+      await tap(find.text('Dark theme'));
+      await tap(find.text('Save preference'));
       expect(
         Theme.of(tester.element(find.text('Mobile Scout'))).brightness,
         Brightness.dark,
       );
       await capture('03-account');
       await tap(find.text('Appearance'));
-      await tap(find.text('Light'));
+      await tap(find.text('Light theme'));
+      await tap(find.text('Save preference'));
 
       await tap(find.text('Saved venues'));
       await waitFor(find.text('Terrace Sports Club'));

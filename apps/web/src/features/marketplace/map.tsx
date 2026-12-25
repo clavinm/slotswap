@@ -1,5 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { Map as MapIcon } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import type { Map as LeafletMap } from "leaflet";
 import type { Offer } from "@/server/marketplace/search";
 import { appointment, detailHref, money } from "./query";
@@ -103,18 +111,29 @@ export function ResultsMap({
 export function BranchMap({
   items,
   centre,
+  name,
 }: {
   items: Offer[];
   centre: readonly [number, number];
+  name: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [lat, lng] = centre;
   return (
-    <details
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-      className="branch-map"
-    >
-      <summary>Show branch map</summary>
-      {open && <ResultsMap items={items} centre={centre} />}
-    </details>
+    <Dialog>
+      <DialogTrigger className="visit-map-trigger">
+        <MapIcon size={16} aria-hidden />
+        Show branch map
+      </DialogTrigger>
+      <DialogContent className="visit-map-dialog">
+        <DialogTitle>Branch map</DialogTitle>
+        <DialogDescription>{name}</DialogDescription>
+        <ResultsMap items={items} centre={centre} />
+        <a
+          href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`}
+        >
+          View location on OpenStreetMap
+        </a>
+      </DialogContent>
+    </Dialog>
   );
 }

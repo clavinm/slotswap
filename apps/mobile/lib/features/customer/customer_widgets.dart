@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/design.dart';
+import '../../shared/ticket_refresh_indicator.dart';
 import '../auth/auth_session.dart';
 import '../discovery/market_widgets.dart';
 import 'customer_data.dart';
@@ -77,6 +78,7 @@ class CustomerList<T> extends StatelessWidget {
     required this.item,
     required this.empty,
     this.header = const [],
+    this.endLabel,
   });
   final AsyncValue<CustomerPage<T>> result;
   final int page;
@@ -85,9 +87,10 @@ class CustomerList<T> extends StatelessWidget {
   final Widget Function(T) item;
   final Widget empty;
   final List<Widget> header;
+  final String? endLabel;
 
   @override
-  Widget build(BuildContext context) => RefreshIndicator(
+  Widget build(BuildContext context) => TicketRefreshIndicator(
     onRefresh: refresh,
     child: ListView(
       key: ValueKey(page),
@@ -111,6 +114,21 @@ class CustomerList<T> extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 9),
               child: item(row),
+            ),
+          if (endLabel != null &&
+              result.value!.next == null &&
+              result.value!.items.isNotEmpty)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  endLabel!,
+                  style: type(
+                    12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             ),
           if (page > 1 || result.value!.next != null)
             Wrap(

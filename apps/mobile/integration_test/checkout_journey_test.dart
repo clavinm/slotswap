@@ -81,18 +81,17 @@ void main() {
       await binding.takeScreenshot(name);
     }
 
-    Future<void> fill(String key, String value) async {
-      final field = find.descendant(
-        of: find.byKey(ValueKey(key)),
-        matching: find.byType(EditableText),
-      );
-      tester.widget<EditableText>(field).controller.text = value;
-      await tester.pump();
-    }
-
+    await scope
+        .read(authSessionProvider.notifier)
+        .authenticate(
+          '${const Uuid().v4()}@example.test',
+          const Uuid().v4(),
+          name: 'Mobile Test Customer',
+        );
     if (const bool.fromEnvironment('SLOTSWAP_CAPTURE_DARK')) {
       await capture('00-home-dark');
     }
+    await waitFor(find.text('Explore'));
     await tap(find.text('Explore'));
     final search = tester.widget<TextField>(find.byType(TextField));
     search.controller!.text = 'Terrace Sports';
@@ -111,57 +110,73 @@ void main() {
     if (const bool.fromEnvironment('SLOTSWAP_CAPTURE_DARK')) {
       await capture('00-live-slots');
     }
-    await tap(find.text('Reserve and pay'));
-    if (find.text('Create an account').evaluate().isNotEmpty) {
-      await tap(find.text('Create an account').last);
-      await fill('auth-name', 'Mobile Test Customer');
-      await fill('auth-email', '${const Uuid().v4()}@example.test');
-      await fill('auth-password', const Uuid().v4());
-      await tap(find.widgetWithText(FilledButton, 'Create an account'));
-    }
+    await tap(find.text('Review booking'));
+    await waitFor(find.text('Booking offers'));
+    await capture('00-booking-offers');
+    await tap(find.text('View all coupons ›'));
+    await capture('00-coupon-picker');
+    final ticket = find.byKey(const ValueKey('SLOT20'));
+    await tap(find.descendant(of: ticket, matching: find.text('APPLY')));
+    await waitFor(find.text('Yay!'));
+    await capture('00-coupon-confirmation');
+    await tap(find.text('Yay!'));
+    await waitFor(find.text('SLOT20 applied'));
+    await capture('00-coupon-applied');
+    await tap(find.textContaining('Reserve for'));
     await waitFor(find.text('Review your booking'));
     await capture('00-booking-review');
     await tap(find.text('Proceed to payment'));
     await waitFor(find.text('Payment options'));
     expect(find.text('Test mode'), findsOneWidget);
     expect(find.textContaining('No money is charged'), findsOneWidget);
-    final payLabel = Platform.isAndroid ? 'Pay ₹1,500' : 'Pay ₹780';
-    final pay = find.widgetWithText(FilledButton, payLabel);
-    expect(tester.widget<FilledButton>(pay).onPressed, isNull);
-    await capture('01-payment-upi');
-    if (find.text('Cards').hitTestable().evaluate().isEmpty) {
-      await tester.scrollUntilVisible(
-        find.text('Cards'),
-        110,
-        scrollable: find.byType(Scrollable).first,
-      );
-    }
-    await tap(find.text('Cards'));
-    expect(find.text('Demo debit card •••• 4242'), findsOneWidget);
-    await capture('02-payment-card');
+    final confirm = find.byKey(const Key('payment-tap-confirm'));
+    final thumb = find.byKey(const Key('swipe-to-pay-thumb'));
+    expect(tester.widget<TextButton>(confirm).onPressed, isNull);
+    expect(find.bySemanticsLabel('Pay using Google Pay'), findsOneWidget);
     await tap(find.text('I accept the test checkout terms'));
-    await tester.scrollUntilVisible(
-      find.text('Bill details'),
-      90,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await capture('01-payment-upi');
+    await tester.drag(thumb, const Offset(85, 0));
     await tester.pumpAndSettle();
+    expect(find.text('Payment options'), findsOneWidget);
+    await tap(find.text('PhonePe'));
+    expect(find.bySemanticsLabel('Pay using PhonePe'), findsOneWidget);
+    await capture('02-payment-phonepe');
+
+    Future<void> openSection(String title) async {
+      final section = find.text(title);
+      if (section.hitTestable().evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          section,
+          85,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await Scrollable.ensureVisible(tester.element(section), alignment: .55);
+        await tester.pumpAndSettle();
+      }
+      await tap(section);
+    }
+
+    await openSection('Bill details');
     await capture('03-bill');
     if (decline || pending) {
-      await tester.scrollUntilVisible(
-        find.text('Test outcome'),
-        110,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tap(find.text('Test outcome'));
+      await tap(confirm);
+      await tap(find.text('Go back'));
+      await openSection('Test outcome');
       await tap(find.text(decline ? 'Failure' : 'Pending'));
-      await tester.tap(pay);
+      await tap(confirm);
+      await tester.tap(find.text('Confirm'));
       await tester.pump();
+      if (const bool.fromEnvironment('SLOTSWAP_CAPTURE_PROCESSING')) {
+        await tester.pump(const Duration(milliseconds: 330));
+        expect(find.text('Processing test payment'), findsOneWidget);
+      }
       if (find.text('Processing test payment').evaluate().isNotEmpty) {
         await binding.takeScreenshot('processing');
       }
       if (decline) {
         await waitFor(find.text('Payment unsuccessful'));
+        expect(find.text('Book again'), findsOneWidget);
+        expect(find.text('Booking confirmed'), findsNothing);
         await capture('payment-failure');
         return;
       }
@@ -170,16 +185,40 @@ void main() {
       await tap(find.text('Complete simulated payment'));
     }
 
-    if (!pending) await tap(pay);
+    if (!pending) {
+      final start = tester.getCenter(thumb);
+      final screenWidth = tester.getSize(find.byType(Scaffold).last).width;
+      final gesture = await tester.startGesture(start);
+      await gesture.moveBy(Offset(screenWidth * .4, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+      await binding.takeScreenshot('04-swipe-in-progress');
+      await gesture.moveBy(Offset(screenWidth * .47, 0));
+      await tester.pump();
+      if (find.text('Processing test payment').evaluate().isNotEmpty) {
+        await tester.pump(const Duration(milliseconds: 120));
+        if (find.text('Processing test payment').evaluate().isNotEmpty) {
+          await binding.takeScreenshot('05-processing');
+        }
+      }
+      await gesture.up();
+    }
     await waitFor(find.text('Booking confirmed'));
-    await capture('04-confirmation');
-    await tap(find.text('Show check-in QR'));
     expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.text('SLOT20'), findsOneWidget);
+    expect(find.text('₹150'), findsOneWidget);
     await tap(find.text('View booking'));
     await waitFor(find.text('Booking confirmed'));
+    await capture('04-confirmation');
+    if (!const bool.fromEnvironment('SLOTSWAP_REDUCED_MOTION')) {
+      await tester.tap(find.text('SLOT20').hitTestable());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 360));
+      await binding.takeScreenshot('04-coupon-tab-in-motion');
+      await tester.pumpAndSettle();
+    }
     await tap(find.text('Back to bookings'));
     await waitFor(find.text('View ticket'));
     await tap(find.text('View ticket'));
-    await waitFor(find.text('Show check-in QR'));
+    await waitFor(find.byType(QrImageView));
   });
 }

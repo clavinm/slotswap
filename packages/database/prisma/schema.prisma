@@ -55,26 +55,32 @@ enum PaymentStatus {
 }
 
 model User {
-  suspended     Boolean              @default(false)
-  alertChannels String[]             @default(["in_app"])
-  id            String               @id @default(uuid()) @db.Uuid
-  name          String
-  email         String               @unique
-  emailVerified Boolean              @default(false)
-  image         String?
-  role          Role                 @default(CUSTOMER)
-  isDemo        Boolean              @default(false)
-  createdAt     DateTime             @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime             @updatedAt @db.Timestamptz(3)
-  accounts      Account[]
-  sessions      Session[]
-  memberships   BusinessMembership[]
-  bookings      Booking[]
-  waitlists     Waitlist[]
-  notifications Notification[]
-  favourites    Favourite[]
-  audits        AuditLog[]
-  requests      IdempotencyRecord[]
+  assignments         PromotionAssignment[]
+  restrictions        PromotionRestriction[]
+  carts               BookingCart[]
+  couponRedemptions   CouponRedemption[]
+  suspended           Boolean                @default(false)
+  alertChannels       String[]               @default(["in_app"])
+  id                  String                 @id @default(uuid()) @db.Uuid
+  name                String
+  email               String                 @unique
+  emailVerified       Boolean                @default(false)
+  phoneNumber         String?                @unique
+  phoneNumberVerified Boolean                @default(false)
+  image               String?
+  role                Role                   @default(CUSTOMER)
+  isDemo              Boolean                @default(false)
+  createdAt           DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime               @updatedAt @db.Timestamptz(3)
+  accounts            Account[]
+  sessions            Session[]
+  memberships         BusinessMembership[]
+  bookings            Booking[]
+  waitlists           Waitlist[]
+  notifications       Notification[]
+  favourites          Favourite[]
+  audits              AuditLog[]
+  requests            IdempotencyRecord[]
 }
 
 model Session {
@@ -122,6 +128,8 @@ model Verification {
 }
 
 model Business {
+  promotionTargets   PromotionTarget[]
+  promotions         Promotion[]
   autoPublish        Boolean              @default(false)
   dynamicPricing     Boolean              @default(true)
   defaultDiscountBps Int                  @default(0)
@@ -155,56 +163,66 @@ model BusinessMembership {
 }
 
 model BusinessBranch {
-  id         String            @id @default(uuid()) @db.Uuid
-  name       String
-  locality   String
-  timezone   String            @default("Asia/Kolkata")
-  latitude   Float
-  longitude  Float
-  businessId String            @db.Uuid
-  business   Business          @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  services   Service[]
-  resources  Resource[]
-  hours      OperatingHour[]
-  holidays   BusinessHoliday[]
+  promotionTargets PromotionTarget[]
+  city             String?
+  promotions       Promotion[]
+  charges          BranchCharges?
+  id               String            @id @default(uuid()) @db.Uuid
+  name             String
+  locality         String
+  timezone         String            @default("Asia/Kolkata")
+  latitude         Float
+  longitude        Float
+  businessId       String            @db.Uuid
+  business         Business          @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  services         Service[]
+  resources        Resource[]
+  hours            OperatingHour[]
+  holidays         BusinessHoliday[]
 }
 
 model Category {
-  resources Resource[]
-  id        String     @id @default(uuid()) @db.Uuid
-  name      String     @unique
-  services  Service[]
-  waitlists Waitlist[]
+  promotionTargets PromotionTarget[]
+  promotions       Promotion[]
+  resources        Resource[]
+  id               String            @id @default(uuid()) @db.Uuid
+  name             String            @unique
+  services         Service[]
+  waitlists        Waitlist[]
 }
 
 model Service {
-  id              String         @id @default(uuid()) @db.Uuid
-  name            String
-  durationMinutes Int
-  pricePaise      Int
-  archivedAt      DateTime?      @db.Timestamptz(3)
-  branchId        String         @db.Uuid
-  branch          BusinessBranch @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  categoryId      String         @db.Uuid
-  category        Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  slots           Slot[]
+  promotionTargets PromotionTarget[]
+  promotions       Promotion[]
+  id               String            @id @default(uuid()) @db.Uuid
+  name             String
+  durationMinutes  Int
+  pricePaise       Int
+  archivedAt       DateTime?         @db.Timestamptz(3)
+  branchId         String            @db.Uuid
+  branch           BusinessBranch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  categoryId       String            @db.Uuid
+  category         Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  slots            Slot[]
 
   @@unique([branchId, id])
 }
 
 model Resource {
-  categoryId String?        @db.Uuid
-  category   Category?      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  imageUrls  String[]       @default([])
-  pricePaise Int?
-  id         String         @id @default(uuid()) @db.Uuid
-  name       String
-  capacity   Int            @default(1)
-  archivedAt DateTime?      @db.Timestamptz(3)
-  branchId   String         @db.Uuid
-  branch     BusinessBranch @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  slots      Slot[]
-  waitlists  Waitlist[]
+  promotionTargets PromotionTarget[]
+  promotions       Promotion[]
+  categoryId       String?           @db.Uuid
+  category         Category?         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  imageUrls        String[]          @default([])
+  pricePaise       Int?
+  id               String            @id @default(uuid()) @db.Uuid
+  name             String
+  capacity         Int               @default(1)
+  archivedAt       DateTime?         @db.Timestamptz(3)
+  branchId         String            @db.Uuid
+  branch           BusinessBranch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  slots            Slot[]
+  waitlists        Waitlist[]
 
   @@unique([branchId, id])
 }
@@ -230,16 +248,17 @@ model BusinessHoliday {
 }
 
 model Slot {
-  retiredAt  DateTime?  @db.Timestamptz(3)
-  id         String     @id @default(uuid()) @db.Uuid
-  branchId   String     @db.Uuid
-  serviceId  String     @db.Uuid
-  resourceId String     @db.Uuid
-  service    Service    @relation(fields: [branchId, serviceId], references: [branchId, id], onDelete: Restrict)
-  resource   Resource   @relation(fields: [branchId, resourceId], references: [branchId, id], onDelete: Restrict)
-  startsAt   DateTime   @db.Timestamptz(3)
-  endsAt     DateTime   @db.Timestamptz(3)
-  status     SlotStatus @default(AVAILABLE)
+  carts      BookingCart[]
+  retiredAt  DateTime?     @db.Timestamptz(3)
+  id         String        @id @default(uuid()) @db.Uuid
+  branchId   String        @db.Uuid
+  serviceId  String        @db.Uuid
+  resourceId String        @db.Uuid
+  service    Service       @relation(fields: [branchId, serviceId], references: [branchId, id], onDelete: Restrict)
+  resource   Resource      @relation(fields: [branchId, resourceId], references: [branchId, id], onDelete: Restrict)
+  startsAt   DateTime      @db.Timestamptz(3)
+  endsAt     DateTime      @db.Timestamptz(3)
+  status     SlotStatus    @default(AVAILABLE)
   deals      Deal[]
   bookings   Booking[]
 
@@ -249,24 +268,28 @@ model Slot {
 }
 
 model Deal {
-  managed         Boolean    @default(false)
+  carts           BookingCart[]
+  managed         Boolean       @default(false)
   fixedPricePaise Int?
-  id              String     @id @default(uuid()) @db.Uuid
+  id              String        @id @default(uuid()) @db.Uuid
   originalPaise   Int
   pricePaise      Int
-  cutoffAt        DateTime   @db.Timestamptz(3)
-  status          DealStatus @default(DRAFT)
-  slotId          String     @db.Uuid
-  slot            Slot       @relation(fields: [slotId], references: [id], onDelete: Restrict)
-  bookings        Booking[]  @relation("Offer")
-  sourceBookingId String?    @unique @db.Uuid
-  sourceBooking   Booking?   @relation("Replacement", fields: [sourceBookingId], references: [id], onDelete: Restrict)
+  cutoffAt        DateTime      @db.Timestamptz(3)
+  status          DealStatus    @default(DRAFT)
+  slotId          String        @db.Uuid
+  slot            Slot          @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  bookings        Booking[]     @relation("Offer")
+  sourceBookingId String?       @unique @db.Uuid
+  sourceBooking   Booking?      @relation("Replacement", fields: [sourceBookingId], references: [id], onDelete: Restrict)
 
   @@unique([slotId, id])
   @@index([status, cutoffAt])
 }
 
 model Booking {
+  checkoutQuote     CheckoutQuote?
+  redemptions       CouponRedemption[]
+  settlement        BookingSettlement?
   cancelLeadMinutes Int?
   refundBps         Int                    @default(10000)
   originalPaise     Int?
@@ -304,31 +327,33 @@ model BookingStatusHistory {
 }
 
 model Payment {
-  method      String?
-  scenario    String?
-  dueAt       DateTime?     @db.Timestamptz(3)
-  checkoutUrl String?
-  id          String        @id @default(uuid()) @db.Uuid
-  amountPaise Int
-  status      PaymentStatus
-  provider    String        @default("simulation")
-  reference   String        @unique
-  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
-  bookingId   String        @db.Uuid
-  booking     Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  refunds     Refund[]
+  method          String?
+  scenario        String?
+  dueAt           DateTime?     @db.Timestamptz(3)
+  checkoutUrl     String?
+  providerOrderId String?
+  id              String        @id @default(uuid()) @db.Uuid
+  amountPaise     Int
+  status          PaymentStatus
+  provider        String        @default("simulation")
+  reference       String        @unique
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  bookingId       String        @db.Uuid
+  booking         Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  refunds         Refund[]
 
   @@index([bookingId])
 }
 
 model Refund {
-  status      String   @default("SUCCEEDED")
-  id          String   @id @default(uuid()) @db.Uuid
-  amountPaise Int
-  reference   String   @unique
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  paymentId   String   @db.Uuid
-  payment     Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  settlementReversal SettlementReversal?
+  status             String              @default("SUCCEEDED")
+  id                 String              @id @default(uuid()) @db.Uuid
+  amountPaise        Int
+  reference          String              @unique
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  paymentId          String              @db.Uuid
+  payment            Payment             @relation(fields: [paymentId], references: [id], onDelete: Restrict)
 
   @@index([paymentId])
 }
@@ -391,6 +416,7 @@ model Favourite {
 }
 
 model Review {
+  aspects   Json    @default("{}")
   id        String  @id @default(uuid()) @db.Uuid
   rating    Int
   body      String
@@ -470,6 +496,12 @@ model OutboxEvent {
   @@index([deliveredAt, createdAt])
 }
 
+model FestivalSchedule {
+  id        Int  @id
+  revision  Int  @default(0)
+  overrides Json @default("{}")
+}
+
 model PlatformSettings {
   id            Int @id
   commissionBps Int
@@ -483,4 +515,282 @@ model Dispute {
   createdAt  DateTime  @default(now()) @db.Timestamptz(3)
   resolution String?
   resolvedAt DateTime? @db.Timestamptz(3)
+}
+
+enum CampaignState {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  EXHAUSTED
+  EXPIRED
+  ARCHIVED
+}
+
+enum RedemptionState {
+  RESERVED
+  REDEEMED
+  RELEASED
+  EXPIRED
+  REVERSED
+}
+
+enum CouponAccess {
+  PUBLIC
+  HIDDEN
+  PRIVATE
+  FIRST_TIME_CUSTOMERS
+  SELECTED_CUSTOMERS
+}
+
+enum FundingSource {
+  MERCHANT
+  PLATFORM
+  SHARED
+  PAYMENT_PARTNER
+}
+
+model PromotionGroup {
+  id           String                 @id @default(uuid()) @db.Uuid
+  name         String
+  perCustomer  Int
+  promotions   Promotion[]
+  restrictions PromotionRestriction[]
+}
+
+model Promotion {
+  targets          PromotionTarget[]
+  merchantBudget   Int?
+  platformBudget   Int?
+  city             String?
+  id               String                 @id @default(uuid()) @db.Uuid
+  name             String
+  title            String
+  description      String                 @default("")
+  terms            String                 @default("")
+  state            CampaignState          @default(DRAFT)
+  version          Int                    @default(1)
+  access           CouponAccess           @default(PUBLIC)
+  listed           Boolean                @default(true)
+  automatic        Boolean                @default(false)
+  percent          Boolean                @default(false)
+  value            Int
+  cap              Int?
+  minimum          Int                    @default(0)
+  originalBase     Boolean                @default(false)
+  startsAt         DateTime               @db.Timestamptz(3)
+  endsAt           DateTime               @db.Timestamptz(3)
+  appointmentFrom  DateTime?              @db.Timestamptz(3)
+  appointmentUntil DateTime?              @db.Timestamptz(3)
+  weekdays         Int[]                  @default([])
+  minuteFrom       Int?
+  minuteUntil      Int?
+  locality         String?
+  businessId       String?                @db.Uuid
+  business         Business?              @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branchId         String?                @db.Uuid
+  branch           BusinessBranch?        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  categoryId       String?                @db.Uuid
+  category         Category?              @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  serviceId        String?                @db.Uuid
+  service          Service?               @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  resourceId       String?                @db.Uuid
+  resource         Resource?              @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  firstOnly        Boolean                @default(false)
+  perUser          Int?
+  totalLimit       Int?
+  daily            Int?
+  weekly           Int?
+  monthly          Int?
+  budget           Int?
+  funding          FundingSource          @default(PLATFORM)
+  merchantBps      Int                    @default(0)
+  stackDeal        Boolean                @default(false)
+  stackAuto        Boolean                @default(false)
+  exclusiveGroup   String?
+  priority         Int                    @default(0)
+  restoration      String                 @default("NEVER_RESTORE")
+  cutoffMinutes    Int                    @default(0)
+  groupId          String?                @db.Uuid
+  group            PromotionGroup?        @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  codes            CouponCode[]
+  assignments      PromotionAssignment[]
+  restrictions     PromotionRestriction[]
+  redemptions      CouponRedemption[]
+  events           PromotionEvent[]
+
+  @@index([state, startsAt, endsAt])
+  @@index([businessId])
+}
+
+model CouponCode {
+  id          String             @id @default(uuid()) @db.Uuid
+  code        String             @unique
+  promotionId String             @db.Uuid
+  promotion   Promotion          @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  expiresAt   DateTime?          @db.Timestamptz(3)
+  redemptions CouponRedemption[]
+  carts       BookingCart[]
+}
+
+model PromotionAssignment {
+  promotionId String    @db.Uuid
+  customerId  String    @db.Uuid
+  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  customer    User      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@id([promotionId, customerId])
+}
+
+model PromotionRestriction {
+  id          String          @id @default(uuid()) @db.Uuid
+  customerId  String          @db.Uuid
+  customer    User            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  promotionId String?         @db.Uuid
+  promotion   Promotion?      @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  groupId     String?         @db.Uuid
+  group       PromotionGroup? @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  reason      String
+  until       DateTime?       @db.Timestamptz(3)
+  revokedAt   DateTime?       @db.Timestamptz(3)
+
+  @@index([customerId, revokedAt])
+}
+
+model BookingCart {
+  id         String          @id @default(uuid()) @db.Uuid
+  customerId String          @db.Uuid
+  customer   User            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  slotId     String          @db.Uuid
+  slot       Slot            @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  dealId     String?         @db.Uuid
+  deal       Deal?           @relation(fields: [dealId], references: [id], onDelete: Restrict)
+  couponId   String?         @db.Uuid
+  coupon     CouponCode?     @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  version    Int             @default(1)
+  status     String          @default("OPEN")
+  updatedAt  DateTime        @updatedAt @db.Timestamptz(3)
+  quotes     CheckoutQuote[]
+
+  @@index([customerId, status])
+}
+
+model CheckoutQuote {
+  id        String      @id @default(uuid()) @db.Uuid
+  cartId    String      @db.Uuid
+  cart      BookingCart @relation(fields: [cartId], references: [id], onDelete: Restrict)
+  version   Int
+  bill      Json
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime    @db.Timestamptz(3)
+  bookingId String?     @unique @db.Uuid
+  booking   Booking?    @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([cartId, version])
+}
+
+model CouponRedemption {
+  id            String          @id @default(uuid()) @db.Uuid
+  promotionId   String          @db.Uuid
+  promotion     Promotion       @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  groupSnapshot String?         @db.Uuid
+  couponId      String?         @db.Uuid
+  coupon        CouponCode?     @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  customerId    String          @db.Uuid
+  customer      User            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  bookingId     String          @db.Uuid
+  booking       Booking         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  firstOnly     Boolean
+  amount        Int
+  merchant      Int
+  platform      Int
+  restoration   String
+  cutoffMinutes Int
+  status        RedemptionState @default(RESERVED)
+  createdAt     DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime        @updatedAt @db.Timestamptz(3)
+
+  @@unique([bookingId, promotionId])
+  @@index([promotionId, status, createdAt])
+  @@index([customerId, status])
+}
+
+model PromotionEvent {
+  id          String     @id @default(uuid()) @db.Uuid
+  promotionId String?    @db.Uuid
+  promotion   Promotion? @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  actorId     String?    @db.Uuid
+  action      String
+  details     Json
+  at          DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@index([promotionId, at])
+}
+
+model BookingSettlement {
+  reversals     SettlementReversal[]
+  bookingId     String               @id @db.Uuid
+  booking       Booking              @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  bill          Json
+  merchantPaise Int
+  platformPaise Int
+}
+
+model BranchCharges {
+  branchId      String         @id @db.Uuid
+  branch        BusinessBranch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  feePaise      Int            @default(0)
+  serviceTaxBps Int            @default(0)
+  feeTaxBps     Int            @default(0)
+}
+
+model SettlementReversal {
+  id                      String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  refundId                String?           @unique @db.Uuid
+  refund                  Refund?           @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  bookingId               String            @db.Uuid
+  settlement              BookingSettlement @relation(fields: [bookingId], references: [bookingId], onDelete: Restrict)
+  paidRefundPaise         Int
+  merchantReversalPaise   Int
+  commissionReversalPaise Int
+  platformReversalPaise   Int
+  taxReversalPaise        Int
+  at                      DateTime          @default(now()) @db.Timestamptz(3)
+
+  @@index([bookingId])
+}
+
+model PromotionTarget {
+  id          String          @id @default(uuid()) @db.Uuid
+  promotionId String          @db.Uuid
+  promotion   Promotion       @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  businessId  String?         @db.Uuid
+  business    Business?       @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branchId    String?         @db.Uuid
+  branch      BusinessBranch? @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  categoryId  String?         @db.Uuid
+  category    Category?       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  serviceId   String?         @db.Uuid
+  service     Service?        @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  resourceId  String?         @db.Uuid
+  resource    Resource?       @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+
+  @@index([promotionId])
+}
+
+model SearchControl {
+  id Int @id @default(1)
+  settings Json @default("{}")
+  rebuildRequested Boolean @default(false)
+  trackChanges Boolean @default(false)
+  lastSyncAt DateTime? @db.Timestamptz(3)
+  indexedCount Int @default(0)
+}
+
+
+model SearchChange {
+  transactionId BigInt @map("transaction_id")
+  scope String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@id([transactionId,scope])
 }

@@ -6,7 +6,7 @@
   --ink: var(--foreground);
 }
 body {
-  font-family: "Manrope Variable", Manrope, Arial, sans-serif;
+  font-family: "Geist Variable", Arial, sans-serif;
   font-size: 15px;
   line-height: 1.55;
 }
@@ -149,17 +149,12 @@ textarea {
   background: var(--muted);
   outline: none;
 }
-.quick-search,
 .hero-search,
 .resource-picker {
   display: flex;
   gap: 8px;
   align-items: center;
 }
-.quick-search input {
-  flex: 1;
-}
-.quick-search button,
 .hero-search > button[type="submit"],
 .mobile-bookbar a,
 .filter-launch,
@@ -535,7 +530,7 @@ body:has(.auth-layout) {
 }
 .offer-card h3 {
   font:
-    750 clamp(16px, 1.35vw, 19px)/1.3 "Manrope Variable",
+    750 clamp(16px, 1.35vw, 19px)/1.3 "Geist Variable",
     sans-serif;
   letter-spacing: -0.035em;
   margin: 4px 0;
@@ -1773,16 +1768,15 @@ body[data-scroll-locked] .site-header {
 }
 .customer-layout {
   display: grid;
-  grid-template-columns: 176px minmax(0, 1fr);
-  gap: clamp(24px, 4.2vw, 56px);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
 }
-.customer-rail nav {
-  position: sticky;
-  top: 18px;
-  display: grid;
+.customer-tabs nav {
+  display: flex;
+  flex-wrap: wrap;
   gap: 5px;
 }
-.customer-rail a,
+.customer-tabs a,
 .booking-filters a {
   display: inline-flex;
   align-items: center;
@@ -1795,12 +1789,12 @@ body[data-scroll-locked] .site-header {
   font-weight: 750;
   white-space: nowrap;
 }
-.customer-rail a:hover,
+.customer-tabs a:hover,
 .booking-filters a:hover {
   background: var(--muted);
   color: var(--ink);
 }
-.customer-rail a[aria-current],
+.customer-tabs a[aria-current],
 .booking-filters a[aria-current] {
   background: var(--accent);
   color: var(--accent-foreground);
@@ -1839,7 +1833,7 @@ body[data-scroll-locked] .site-header {
   justify-content: center;
   flex: 1 0 auto;
 }
-.customer-rail a:focus-visible,
+.customer-tabs a:focus-visible,
 .booking-filters a:focus-visible {
   outline-offset: -2px;
 }
@@ -1979,7 +1973,8 @@ body[data-scroll-locked] .site-header {
     grid-template-columns: minmax(0, 1fr);
     gap: 13px;
   }
-  .customer-rail nav {
+  .customer-tabs nav {
+    flex-wrap: nowrap;
     display: flex;
     gap: 4px;
     overflow-x: auto;
@@ -1987,7 +1982,7 @@ body[data-scroll-locked] .site-header {
     border-bottom: 1px solid var(--line);
     padding-bottom: 5px;
   }
-  .customer-rail a {
+  .customer-tabs a {
     flex: 1 0 auto;
     justify-content: center;
     padding-inline: 8px;
@@ -2002,16 +1997,16 @@ body[data-scroll-locked] .site-header {
   .customer-title h1 {
     font-size: clamp(27px, 7.5vw, 36px);
   }
-  .customer-rail a svg {
+  .customer-tabs a svg {
     display: none;
   }
-  .customer-rail nav,
+  .customer-tabs nav,
   .booking-filters {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2px;
   }
-  .customer-rail a,
+  .customer-tabs a,
   .booking-filters a {
     padding-inline: 2px;
     font-size: clamp(11px, 3.1vw, 13px);
@@ -2644,88 +2639,45 @@ a.alert-title:hover {
   width: 100%;
 }
 
-main
-  :is(
-    .desk-details,
-    .branch-map,
-    .advanced-filters,
-    .desk-row details,
-    .ticket-page details
-  )
-  > summary {
+:is(.workspace, .market) details > summary,
+.customer-page .desk-details > summary {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
   padding: 6px 10px;
-  border-radius: 9px;
-  color: var(--ink);
+  border-radius: 8px;
   cursor: pointer;
   list-style: none;
 }
-main
-  :is(
-    .desk-details,
-    .branch-map,
-    .advanced-filters,
-    .desk-row details,
-    .ticket-page details
-  )
-  > summary::-webkit-details-marker {
+:is(.workspace, .market, .customer-page) summary::-webkit-details-marker {
   display: none;
 }
-main
-  :is(
-    .desk-details,
-    .branch-map,
-    .advanced-filters,
-    .desk-row details,
-    .ticket-page details
-  )
-  > summary::after {
-  content: "";
+:is(.workspace, .market, .customer-page) details > summary::after {
+  content: "+";
+  display: inline-grid;
+  place-items: center;
   flex: none;
-  width: 7px;
-  height: 7px;
-  margin-inline: auto 4px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  rotate: 45deg;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  border-radius: 7px;
+  font:
+    500 17px/1 system-ui,
+    sans-serif;
+  background: var(--muted);
+  color: var(--muted-foreground);
 }
-main
-  :is(
-    .desk-details,
-    .branch-map,
-    .advanced-filters,
-    .desk-row details,
-    .ticket-page details
-  )[open]
-  > summary::after {
-  rotate: 225deg;
+:is(.workspace, .market, .customer-page) details[open] > summary::after {
+  content: "−";
 }
-main
-  :is(
-    .desk-details,
-    .branch-map,
-    .advanced-filters,
-    .desk-row details,
-    .ticket-page details
-  )
-  > summary:hover {
-  background: var(--accent);
-  color: var(--accent-foreground);
+:is(.workspace, .market, .customer-page) details > summary:hover {
+  background: var(--muted);
 }
-
 @media (max-width: 460px) {
   .hero-search .picker-control {
     grid-column: 1 / 3;
     grid-row: 2;
     width: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .choice-panel[data-state="open"] {
-    animation: open-item 140ms ease-out;
   }
 }

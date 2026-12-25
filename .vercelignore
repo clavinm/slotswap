@@ -1,0 +1,10 @@
+.env
+.env.*
+**/.env
+**/.env.*
+.slotswap-local/
+apps/mobile/
+docs/
+playwright-report/
+test-results/
+coverage/

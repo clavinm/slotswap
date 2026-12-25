@@ -38,6 +38,10 @@ test("a customer reserves and cancels from the workspace and only they can read 
     .first()
     .click();
   await page.getByRole("button", { name: "Reserve this appointment" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Reservation checkout" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Booking history" }).click();
   await expect(page.getByText(/Hold ends/)).toBeVisible();
   const held = await db.booking.findFirstOrThrow({
     where: { customer: { email }, status: "RESERVED" },

@@ -1,3 +1,9 @@
+import { venueGuide } from "@/server/marketplace/venue-guide";
+import { IntentChips } from "@/features/marketplace/intent-chips";
+import { SearchDiscovery } from "@/features/marketplace/discovery";
+import { profileEnabled } from "@/server/search/activity";
+import { selectedArea } from "@/features/location/preference";
+import { areaFilters } from "@/features/location/place";
 import { cardDetails } from "@/server/marketplace/card-details";
 import {
   CategoryRail,
@@ -12,6 +18,7 @@ import { database } from "@slotswap/database";
 import { FilterForm } from "@/features/marketplace/filters";
 import {
   centre,
+  MARKETPLACE_PAGE_SIZE,
   marketHref,
   parseFilters,
   type Params,
@@ -25,7 +32,21 @@ export default async function Page({
 }: {
   searchParams: Promise<Params>;
 }) {
-  const input = parseFilters(await searchParams);
+  const params = await searchParams;
+  const saved = await selectedArea();
+  const fallback =
+    saved &&
+    !params.location &&
+    params.lat === undefined &&
+    params.lng === undefined
+      ? areaFilters(saved)
+      : {};
+  const input = parseFilters({
+    ...Object.fromEntries(
+      Object.entries(fallback).map(([k, v]) => [k, String(v)]),
+    ),
+    ...params,
+  });
   if (!input.success)
     return (
       <main id="main" tabIndex={-1} className="wrap market">
@@ -39,14 +60,22 @@ export default async function Page({
       </main>
     );
   const f = input.data;
-  const [user, results, categories] = await Promise.all([
-    viewer(await headers()),
-    search(f),
+  const user = await viewer(await headers());
+  if (f.q && !params.sort) f.sort = "relevance";
+  const personalId =
+    user &&
+    f.sort === "relevance" &&
+    (await profileEnabled(user.id).catch(() => false))
+      ? user.id
+      : undefined;
+  const [results, categories] = await Promise.all([
+    search(f, {}, MARKETPLACE_PAGE_SIZE, { grouped: true, personalId }),
     database().category.findMany({
       select: { name: true },
       orderBy: { name: "asc" },
     }),
   ]);
+  const guide = venueGuide(f, results.intent);
   const info = await cardDetails(results.items, user);
   return (
     <main id="main" tabIndex={-1} className="wrap market">
@@ -65,9 +94,51 @@ export default async function Page({
         categories={categories.map((c) => c.name)}
       />
       <FilterChips f={f} />
+      {results.correctedQuery && (
+        <p className="text-sm" role="status">
+          Showing results for{" "}
+          <Link
+            className="font-semibold underline"
+            href={marketHref(f, { q: results.correctedQuery, page: 1 })}
+          >
+            {results.correctedQuery}
+          </Link>
+        </p>
+      )}
+      <IntentChips intent={results.intent} f={f} />
+      {!f.q && <SearchDiscovery f={f} />}
+      {guide.length > 0 && (
+        <details
+          key={f.category + "|" + f.q}
+          open={Boolean(f.category || f.q)}
+          className="my-4 rounded-xl border bg-card p-4"
+        >
+          <summary className="cursor-pointer font-semibold">
+            Mangaluru venue guide
+          </summary>
+          <p className="my-3 text-sm text-muted-foreground">
+            Check availability directly with these venues.
+          </p>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {guide.map((venue) => (
+              <li key={venue.url} className="rounded-xl border bg-card p-4">
+                <a
+                  className="font-semibold underline underline-offset-4"
+                  href={venue.url}
+                >
+                  {venue.name}
+                </a>
+                <p className="text-sm text-muted-foreground">
+                  {venue.area} · {venue.services}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="market-resultbar">
-        <h2>
-          {results.total} {results.total === 1 ? "opening" : "openings"}
+        <h2 id="openings" tabIndex={-1} className="scroll-mt-4">
+          {results.openings} {results.openings === 1 ? "opening" : "openings"}
         </h2>
         <nav aria-label="Results view">
           {(["list", "map"] as const).map((view) => (
@@ -96,6 +167,7 @@ export default async function Page({
               key={o.id}
               o={o}
               role={user?.role}
+              trackSearch={!!f.q}
               {...info.get(o.businessId)}
             />
           ))}
@@ -104,13 +176,20 @@ export default async function Page({
         <div className="empty-filter">
           <CalendarSearch aria-hidden />
           <h3>No openings match these filters</h3>
-          <p>Try another date or widen your search radius.</p>
+          <p>
+            {results.needsLocation
+              ? "Choose your location to see nearby openings."
+              : "Try another date or widen your search radius."}
+          </p>
           <Link href="/marketplace" className="action-link">
             Show all appointments
           </Link>
         </div>
       )}
-      <Pager {...results} href={(page) => marketHref(f, { page })} />
+      <Pager
+        {...results}
+        href={(page) => marketHref(f, { page }) + "#openings"}
+      />
     </main>
   );
 }

@@ -6,11 +6,13 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/config/api_config.dart';
 import '../../core/networking/api_failure.dart';
 import '../../shared/design.dart';
+import '../../shared/ticket_refresh_indicator.dart';
 import '../../shared/motion.dart';
 import '../discovery/market_widgets.dart';
 import '../customer/favourite_button.dart';
 import '../discovery/marketplace.dart';
 import 'live_venue_data.dart';
+import 'venue_visit_details.dart';
 
 class LiveVenueScreen extends ConsumerWidget {
   const LiveVenueScreen({
@@ -51,6 +53,7 @@ class LiveVenueScreen extends ConsumerWidget {
                       tag: seed.heroTag,
                       child: MarketImage(
                         seed.offer.category,
+                        service: seed.offer.service,
                         uri: seed.offer.image,
                         identity: seed.offer.businessId,
                       ),
@@ -97,7 +100,7 @@ class LiveVenueScreen extends ConsumerWidget {
     final currency = marketMoney;
     final theme = Theme.of(context).colorScheme;
     return Scaffold(
-      body: RefreshIndicator(
+      body: TicketRefreshIndicator(
         onRefresh: () async {
           await Future.wait([
             ref
@@ -169,9 +172,34 @@ class LiveVenueScreen extends ConsumerWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       if (venue.rating case final rating?)
-                        Text(
-                          '★ ${rating.toStringAsFixed(1)} · ${venue.reviewCount} ${venue.reviewCount == 1 ? 'review' : 'reviews'}',
-                          style: type(13, weight: 800),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: theme.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.star_rounded,
+                                  size: 17,
+                                  color: theme.primary,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    '${rating.toStringAsFixed(1)} · ${venue.reviewCount} ${venue.reviewCount == 1 ? 'review' : 'reviews'}',
+                                    style: type(13, weight: 800),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       TextButton.icon(
                         onPressed: () =>
@@ -222,12 +250,10 @@ class LiveVenueScreen extends ConsumerWidget {
                         _HorizontalChoices(
                           children: [
                             for (final slot in openings.take(4))
-                              ActionChip(
-                                label: Text(
-                                  '${_time(slot.startsAt, venue.timezone)} · ${currency(slot.quote!.price)}',
-                                ),
-                                onPressed: () =>
-                                    onChooseTime(venue, date, slot.id),
+                              _OpeningTimeCard(
+                                time: _time(slot.startsAt, venue.timezone),
+                                price: currency(slot.quote!.price),
+                                onTap: () => onChooseTime(venue, date, slot.id),
                               ),
                           ],
                         ),
@@ -258,6 +284,14 @@ class LiveVenueScreen extends ConsumerWidget {
                           ),
                       ],
                     ),
+                  _VenueSection(
+                    'Opening hours',
+                    children: [VenueOpeningHours(venue: venue)],
+                  ),
+                  _VenueSection(
+                    'Customer reviews',
+                    children: [VenueCustomerReviews(venue: venue)],
+                  ),
                   _VenueSection(
                     'About this venue',
                     children: [
@@ -293,22 +327,6 @@ class LiveVenueScreen extends ConsumerWidget {
                     ],
                   ),
                   _VenueSection(
-                    'Opening hours',
-                    children: [
-                      if (venue.hours.isEmpty)
-                        const Text('Hours have not been posted.'),
-                      for (final hours in venue.hours)
-                        _VenueInfo(
-                          _weekdays[hours.weekday],
-                          '${_clock(hours.opens)}–${_clock(hours.closes)}',
-                        ),
-                      if (venue.holidays.isNotEmpty)
-                        Text(
-                          'Closed ${venue.holidays.map(DateFormat('d MMM').format).join(', ')}',
-                        ),
-                    ],
-                  ),
-                  _VenueSection(
                     'Cancellation policy',
                     children: [
                       Text(
@@ -319,18 +337,6 @@ class LiveVenueScreen extends ConsumerWidget {
                       Text(
                         'Eligible cancellations receive ${NumberFormat.decimalPattern().format(venue.refundBps / 100)}% of the paid amount.',
                       ),
-                    ],
-                  ),
-                  _VenueSection(
-                    'Customer reviews',
-                    children: [
-                      if (venue.reviews.isEmpty)
-                        const Text('No completed booking reviews yet.'),
-                      for (final review in venue.reviews)
-                        _VenueInfo(
-                          review.body ?? 'Completed booking',
-                          '★ ${review.rating} / 5',
-                        ),
                     ],
                   ),
                 ],
@@ -414,7 +420,11 @@ class _VenueGalleryState extends State<_VenueGallery> {
     final entry = widget.entry;
     final images = venue.images;
     final stock = images.isEmpty
-        ? marketCategoryPhotos(venue.category, venue.id)
+        ? marketCategoryPhotos(
+            venue.category,
+            venue.id,
+            entry?.offer.service ?? venue.services.firstOrNull?.name,
+          )
         : const <String>[];
     final count = images.isNotEmpty
         ? images.length
@@ -483,6 +493,43 @@ class _VenueFailure extends StatelessWidget {
           : marketError(error),
       action: missing ? null : 'Try again',
       onAction: missing ? null : onRetry,
+    );
+  }
+}
+
+class _OpeningTimeCard extends StatelessWidget {
+  const _OpeningTimeCard({
+    required this.time,
+    required this.price,
+    required this.onTap,
+  });
+
+  final String time, price;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: colors.surface,
+        side: BorderSide(color: colors.outlineVariant),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(time, style: type(14, weight: 800, color: colors.primary)),
+          const SizedBox(height: 3),
+          Text(
+            price,
+            style: type(12, weight: 700, color: colors.onSurfaceVariant),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -627,16 +674,3 @@ class VenueDock extends StatelessWidget {
 
 String _time(DateTime instant, String timezone) =>
     DateFormat('h:mm a').format(marketLocalTime(instant, timezone));
-String _clock(int minute) => minute == 1440
-    ? '24:00'
-    : DateFormat('h:mm a')
-          .format(DateTime(2000, 1, 1, minute ~/ 60, minute % 60));
-const _weekdays = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-];

@@ -1,3 +1,5 @@
+import '../../shared/activity_art.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,7 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../preview/preview_state.dart';
+import '../location/location_picker.dart';
 import '../../shared/design.dart';
 import '../../shared/motion.dart';
 import '../discovery/market_widgets.dart';
@@ -147,6 +149,7 @@ class _AlertsState extends ConsumerState<_Alerts> {
           ref.invalidate(provider);
         },
         empty: const MarketStatus(
+          art: ActivityArt.alerts,
           title: 'No matching deals right now',
           detail: 'New openings appear here when they fit an active alert.',
         ),
@@ -200,6 +203,7 @@ class _AlertsState extends ConsumerState<_Alerts> {
         ref.invalidate(provider);
       },
       empty: const MarketStatus(
+        art: ActivityArt.alerts,
         title: 'No active alerts',
         detail: 'Choose a time and price to watch for.',
       ),
@@ -307,7 +311,7 @@ class _AlertFormState extends ConsumerState<_AlertForm> {
         ? const TimeOfDay(hour: 20, minute: 0)
         : TimeOfDay.fromDateTime(end);
     _locality = TextEditingController(
-      text: data?.locality ?? ref.read(previewDiscoveryProvider).area,
+      text: data?.locality ?? ref.read(marketAreaProvider)?.name ?? '',
     );
     _budget = TextEditingController(
       text: data == null

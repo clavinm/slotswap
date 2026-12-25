@@ -19,7 +19,22 @@ typedef VenueSummary = ({
   Uri? photo,
 });
 typedef BookingEvent = ({String status, DateTime at});
+typedef BookingReview = ({int rating, String body, Map<String, int> aspects});
+
+BookingReview decodeBookingReview(Object? json) {
+  if (json case {'rating': final int rating, 'body': final String body}
+      when rating >= 1 && rating <= 5) {
+    return (
+      rating: rating,
+      body: body,
+      aspects: Map<String, int>.from((json as Map)['aspects'] as Map? ?? {}),
+    );
+  }
+  throw const FormatException('Invalid booking review');
+}
+
 typedef BookingSummary = ({
+  BookingReview? review,
   List<BookingEvent> timeline,
   String id,
   String status,
@@ -136,6 +151,9 @@ class CustomerRepository {
       (m) => (
         id: m.text('id'),
         status: m.text('status'),
+        review: m.values['review'] == null
+            ? null
+            : decodeBookingReview(m.values['review']),
         timeline: [
           for (final entry in m.values['timeline'] as List? ?? [])
             (
@@ -308,6 +326,11 @@ class CustomerRepository {
   Future<void> saveChannels(Set<String> channels) => _write(
     '/api/notifications',
     {'action': 'preferences', 'channels': channels.toList()},
+  );
+
+  Future<void> saveReview(String id, BookingReview review) => _write(
+    '/api/bookings/$id/review',
+    {'rating': review.rating, 'body': review.body, 'aspects': review.aspects},
   );
 
   Future<void> rename(String name) => _write('/api/account', {'name': name});

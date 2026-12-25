@@ -1,9 +1,13 @@
 import { isIP } from "node:net";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { razorpay } from "./razorpay";
+export { razorpayReturnValid } from "./razorpay";
 import { BookingError } from "./state";
 
 export const LOCAL = "local-simulation";
 export const JUSPAY = "juspay-sandbox";
+export const RAZORPAY = "razorpay";
+export const checkoutProviders = [LOCAL, JUSPAY, RAZORPAY];
 export const scenarios = [
   "success",
   "failure",
@@ -17,6 +21,9 @@ export type Order = {
   amountPaise: number;
   customerId: string;
   scenario: string | null;
+  expiresAt?: Date | null;
+  closed?: boolean;
+  providerOrderId?: string | null;
 };
 export type Outcome = "paid" | "failed" | "pending";
 export type Evidence = {
@@ -59,7 +66,7 @@ export function configuredProvider() {
     process.env.JUSPAY_CLIENT_ID
       ? JUSPAY
       : LOCAL);
-  if (mode !== JUSPAY && mode !== LOCAL)
+  if (!checkoutProviders.includes(mode))
     throw new BookingError(
       503,
       "GATEWAY_CONFIG",
@@ -251,6 +258,7 @@ export function juspay(request: typeof fetch = fetch): PaymentGateway {
 }
 export function gateway(provider: string) {
   if (provider === JUSPAY) return juspay();
+  if (provider === RAZORPAY) return razorpay();
   if (provider === LOCAL) return simulated;
   throw new BookingError(
     409,

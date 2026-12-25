@@ -1,10 +1,13 @@
-import { Picker } from "@/components/ui/picker";
+import { HomeVoiceSearch } from "@/features/marketplace/home-voice-search";
+import { AreaPicker } from "@/features/location/picker";
+import { selectedArea } from "@/features/location/preference";
+import { areaFilters } from "@/features/location/place";
 import { headers } from "next/headers";
 import { viewer } from "@/server/auth";
 import { database } from "@slotswap/database";
-import Image from "next/image";
+import { Photo } from "@/features/marketplace/photos";
 import Link from "next/link";
-import { ArrowUpRight, ArrowRight, MapPin, Search, Clock3 } from "lucide-react";
+import { MapPin, Search, Clock3 } from "lucide-react";
 import { Hero } from "@/components/hero";
 import { Directory } from "@/components/directory";
 import { LiveUpdates } from "@/components/live-updates";
@@ -16,14 +19,15 @@ import {
   detailHref,
   money,
   appointment,
-  places,
 } from "@/features/marketplace/query";
 export const dynamic = "force-dynamic";
 export default async function Home() {
+  const area = await selectedArea();
+  const filters = { ...defaults, ...(area ? areaFilters(area) : {}) };
   const [user, offers, nearby, categories] = await Promise.all([
     viewer(await headers()),
-    search({ ...defaults, discount: 1, sort: "discount" }, {}, 72),
-    search({ ...defaults, sort: "distance" }, {}, 72),
+    search({ ...filters, discount: 1, sort: "discount" }, {}, 72),
+    search({ ...filters, sort: "distance" }, {}, 72),
     database().category.findMany({
       orderBy: { name: "asc" },
       select: { name: true },
@@ -51,43 +55,45 @@ export default async function Home() {
         <div className="intro">
           <span className="city-label">
             <MapPin size={14} />
-            Mangaluru, Karnataka
+            {area?.name || "Local appointments"}
           </span>
           <h1>Make the most of an open slot.</h1>
-          <p>
-            Courts, salon appointments and gaming sessions that just opened up
-            near you.
-          </p>
+          <p>Find a court, a table, a workspace or an appointment near you.</p>
           <form className="hero-search" action="/marketplace">
             <Search size={17} />
             <input
               name="q"
+              autoComplete="off"
               aria-label="Search local experiences"
               placeholder="Find a slot"
             />
-            <Picker
-              label="Search neighbourhood"
-              name="location"
-              options={Object.keys(places).map((name) => ({
-                value: name,
-                label: name,
-              }))}
-            />
-            <button aria-label="Search deals">
-              Search <ArrowRight size={16} aria-hidden />
+            <HomeVoiceSearch />
+            <AreaPicker variant="hero" />
+            {area &&
+              Object.entries(areaFilters(area)).map(([name, value]) => (
+                <input key={name} type="hidden" name={name} value={value} />
+              ))}
+            <button type="submit" aria-label="Search deals">
+              Search
             </button>
           </form>
           <Link className="hero-browse" href="/marketplace">
-            Browse all openings <ArrowRight size={16} aria-hidden />
+            Browse all openings
           </Link>
         </div>
         <figure className="feature">
-          <Image
-            src="/images/tennis.webp"
-            fill
+          <Photo
+            category={featured?.category ?? "Sports courts"}
+            service={featured?.service ?? "tennis"}
+            identity={featured?.businessId ?? "tennis"}
+            src={featured?.image}
             priority
-            sizes="(max-width:1440px) 94vw, 1440px"
-            alt="A player serving on a sunlit clay tennis court"
+            sizes="(max-width:700px) 100vw, 50vw"
+            alt={
+              featured
+                ? featured.resource + " at " + featured.branch
+                : undefined
+            }
           />
           {featured && (
             <figcaption>
@@ -118,9 +124,7 @@ export default async function Home() {
             <section className="deal-shelf" key={String(title)}>
               <div className="shelf-head">
                 <h2>{String(title)}</h2>
-                <Link href={String(url)}>
-                  See all <ArrowRight size={15} />
-                </Link>
+                <Link href={String(url)}>See all</Link>
               </div>
               <ul className="offer-grid">
                 {(items as Offer[]).map((o) => (
@@ -143,15 +147,12 @@ export default async function Home() {
             recover.
           </p>
           <Link href="/workspace/customer?section=partner">
-            List your business <ArrowUpRight size={16} />
+            List your business
           </Link>
         </div>
       </section>
       <footer className="product-footer">
-        <div>
-          <b>slotswap.</b>
-          <p>Good things come last minute.</p>
-        </div>
+        <p>Good things come last minute.</p>
         <nav aria-label="Footer">
           <a href="#categories">Explore categories</a>
           <Link href="/marketplace">Browse deals</Link>

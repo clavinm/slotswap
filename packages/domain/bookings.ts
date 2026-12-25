@@ -1,4 +1,14 @@
-import { expireDeals, publish, quote } from "./recovery";
+import {
+  attachQuote,
+  clock,
+  finalQuote,
+  rate,
+  settleTransition,
+} from "./promotions/cart";
+import { evaluate, ledgerLock } from "./promotions/eligibility";
+import { basis, slotPrice } from "./promotions/pricing";
+import { expireDeals, publish } from "./recovery";
+import { setTimeout as delay } from "node:timers/promises";
 import { randomBytes, createHash, randomUUID } from "node:crypto";
 import { database } from "@slotswap/database";
 import { type Booking, type BookingStatus, Prisma } from "@prisma/client";
@@ -10,6 +20,7 @@ const holds: BookingStatus[] = ["RESERVED", "PAYMENT_PENDING"];
 const options = { maxWait: 20000, timeout: 20000 };
 
 export type Reservation = {
+  quoteId?: string;
   slotId: string;
   dealId?: string;
   expectedPricePaise?: number;
@@ -102,6 +113,7 @@ export async function transition(
         unavailable();
       throw error;
     });
+  await settleTransition(tx, b, to, actorId, at);
   await record(tx, updated, businessId, actorId, at);
   return updated;
 }
@@ -125,6 +137,15 @@ export async function release(
     await tx.payment.updateMany({
       where: { bookingId: b.id, status: "PENDING" },
       data: { status: "FAILED" },
+    });
+    await tx.payment.updateMany({
+      where: {
+        bookingId: b.id,
+        provider: "razorpay",
+        status: "FAILED",
+        dueAt: { not: null },
+      },
+      data: { dueAt: now },
     });
   }
   return updated;
@@ -177,6 +198,25 @@ export async function reserve(
   key: string,
   input: Reservation,
 ) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await reserveAttempt(customerId, key, input);
+    } catch (e) {
+      if (
+        attempt >= 2 ||
+        !(e instanceof Prisma.PrismaClientKnownRequestError) ||
+        e.code !== "P2034"
+      )
+        throw e;
+      await delay(15 * (1 + attempt));
+    }
+  }
+}
+async function reserveAttempt(
+  customerId: string,
+  key: string,
+  input: Reservation,
+) {
   const { slotId, dealId, expectedPricePaise } = input;
   const lock = "slotswap:reserve:" + slotId;
   const token = randomUUID();
@@ -186,7 +226,7 @@ export async function reserve(
       customerId,
       "booking.reserve",
       key,
-      { slotId, dealId, expectedPricePaise },
+      { slotId, dealId, expectedPricePaise, quoteId: input.quoteId },
       async (tx) => {
         try {
           acquired =
@@ -199,55 +239,65 @@ export async function reserve(
           );
         }
         if (!acquired) unavailable();
-        const { business, now } = await lockSlot(tx, slotId);
+        if (input.quoteId)
+          await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${"cart/" + customerId},1))`;
+        const { business, now: lockTime } = await lockSlot(tx, slotId);
         if (business.status !== "APPROVED" || business.archivedAt)
           unavailable();
-        await expireLocked(tx, slotId, business.id, now);
-        const slot = await tx.slot.findUniqueOrThrow({
-          where: { id: slotId },
-          include: { resource: true, service: true },
-        });
+        await expireLocked(tx, slotId, business.id, lockTime);
+        if (input.quoteId) await ledgerLock(tx);
+        const now = input.quoteId ? await clock(tx) : lockTime;
+        const selection = await slotPrice(tx, slotId, dealId ?? null, now);
+        const { slot, original: originalPaise } = selection;
+        const commissionBps = await commissionRate(tx);
+        const accepted = input.quoteId
+          ? await finalQuote(
+              tx,
+              customerId,
+              input.quoteId,
+              selection,
+              commissionBps,
+            )
+          : null;
         if (
-          slot.retiredAt ||
-          slot.status !== "AVAILABLE" ||
-          slot.startsAt <= now ||
-          slot.service.archivedAt ||
-          slot.resource.archivedAt
+          !accepted &&
+          selection.slot.branch.charges &&
+          (selection.slot.branch.charges.feePaise ||
+            selection.slot.branch.charges.serviceTaxBps ||
+            selection.slot.branch.charges.feeTaxBps)
         )
-          unavailable();
-        let pricePaise = slot.resource.pricePaise ?? slot.service.pricePaise;
-        let originalPaise = pricePaise;
-        if (dealId) {
-          const deal = await tx.deal.findFirst({
+          throw new BookingError(
+            409,
+            "QUOTE_REQUIRED",
+            "Review the booking bill before reserving.",
+          );
+        if (
+          !accepted &&
+          (await tx.promotion.count({
             where: {
-              id: dealId,
-              slotId,
-              status: "ACTIVE",
-              cutoffAt: { gt: now },
+              automatic: true,
+              state: { in: ["ACTIVE", "SCHEDULED"] },
+              OR: [{ businessId: null }, { businessId: business.id }],
             },
-          });
-          if (!deal)
+          }))
+        ) {
+          const current = await evaluate(
+            tx,
+            selection,
+            customerId,
+            now,
+            null,
+            commissionBps,
+            true,
+          );
+          if (current.bill.adjustments.length)
             throw new BookingError(
               409,
-              "DEAL_UNAVAILABLE",
-              "This offer is no longer available.",
+              "QUOTE_REQUIRED",
+              "Review your automatic booking offer before reserving.",
             );
-          originalPaise = deal.managed
-            ? Math.min(originalPaise, deal.originalPaise)
-            : deal.originalPaise;
-          const offered = deal.managed
-            ? await quote(
-                tx,
-                business.id,
-                originalPaise,
-                deal.fixedPricePaise,
-                slot.startsAt,
-                now,
-              )
-            : deal.pricePaise;
-          if (offered === null) unavailable();
-          pricePaise = offered;
         }
+        const pricePaise = accepted?.bill.total ?? selection.sale;
         if (
           expectedPricePaise !== undefined &&
           expectedPricePaise !== pricePaise
@@ -257,7 +307,6 @@ export async function reserve(
             "PRICE_CHANGED",
             "The price has changed. Refresh before reserving.",
           );
-        const commissionBps = await commissionRate(tx);
         const expiresAt = new Date(
           Math.min(
             +slot.startsAt,
@@ -275,11 +324,21 @@ export async function reserve(
             cancelLeadMinutes: business.cancelLeadMinutes,
             refundBps: business.refundBps,
             commissionBps,
-            commissionPaise: Math.round((pricePaise * commissionBps) / 10000),
+            commissionPaise:
+              accepted?.bill.commission ?? basis(pricePaise, commissionBps),
             createdAt: now,
             expiresAt,
           },
         });
+        if (accepted && input.quoteId)
+          await attachQuote(
+            tx,
+            accepted.cart,
+            input.quoteId,
+            accepted.bill,
+            booking.id,
+            expiresAt,
+          );
         await record(tx, booking, business.id, customerId, now);
         const held = await transition(
           tx,
@@ -320,10 +379,7 @@ export function eligibleConfirmedCancellation(
   return +startsAt > +now + 60000 * (lead ?? cancellationLeadMinutes());
 }
 export async function commissionRate(tx: Tx) {
-  const settings = await tx.platformSettings.findUnique({ where: { id: 1 } });
-  return (
-    settings?.commissionBps ?? setting("BOOKING_COMMISSION_BPS", 1000, 0, 10000)
-  );
+  return rate(tx);
 }
 export function cancel(customerId: string, key: string, id: string) {
   return once(customerId, "booking.cancel", key, { id }, (tx) =>
@@ -404,10 +460,25 @@ export async function cancelBooking(
     const payment = await tx.payment.findFirst({
       where: { bookingId: id, status: "SUCCEEDED" },
     });
-    if (payment) {
-      const amountPaise = Math.round(
-        (payment.amountPaise * b.refundBps) / 10000,
-      );
+    if (payment?.amountPaise === 0) {
+      const settlement = await tx.bookingSettlement.findUnique({
+        where: { bookingId: id },
+      });
+      if (settlement && b.refundBps > 0) {
+        const merchant = basis(settlement.merchantPaise, b.refundBps);
+        await tx.settlementReversal.create({
+          data: {
+            bookingId: id,
+            paidRefundPaise: 0,
+            merchantReversalPaise: merchant,
+            platformReversalPaise: -merchant,
+            commissionReversalPaise: basis(b.commissionPaise, b.refundBps),
+            taxReversalPaise: 0,
+          },
+        });
+      }
+    } else if (payment) {
+      const amountPaise = basis(payment.amountPaise, b.refundBps);
       if (amountPaise > 0) {
         await tx.refund.create({
           data: {

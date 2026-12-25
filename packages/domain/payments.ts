@@ -1,3 +1,4 @@
+import { settlementReversal } from "./promotions/cart";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { database } from "@slotswap/database";
 import {
@@ -9,12 +10,15 @@ import {
 } from "./bookings";
 import {
   configuredProvider,
+  checkoutProviders,
+  RAZORPAY,
   gateway,
   JUSPAY,
   LOCAL,
   type Evidence,
   type Scenario,
 } from "./gateway";
+import { razorpay } from "./razorpay";
 
 const ref = () => randomBytes(10).toString("hex");
 const digest = (token: string) =>
@@ -80,12 +84,17 @@ async function order(reference: string) {
   const p = await database().payment.findUnique({
     where: { reference },
     include: {
-      booking: { select: { customerId: true, status: true } },
+      booking: { select: { customerId: true, status: true, expiresAt: true } },
       refunds: true,
     },
   });
   if (!p) missing();
-  return { ...p, customerId: p.booking.customerId };
+  return {
+    ...p,
+    customerId: p.booking.customerId,
+    expiresAt: p.booking.expiresAt,
+    closed: ["EXPIRED", "CANCELLED"].includes(p.booking.status),
+  };
 }
 export async function beginCheckout(
   customerId: string,
@@ -108,27 +117,41 @@ export async function beginCheckout(
     const b = await tx.booking.findUniqueOrThrow({ where: { id } });
     if (b.status === "EXPIRED") return null;
     const existing = await tx.payment.findFirst({
-      where: { bookingId: id, provider: { in: [JUSPAY, LOCAL] } },
+      where: { bookingId: id, provider: { in: checkoutProviders } },
     });
     if (simulationOnly && existing && existing.provider !== LOCAL)
       simulationRequired();
-    if (existing && existing.status !== "PENDING") return existing;
+    if (existing && existing.status !== "PENDING")
+      return { ...existing, expiresAt: b.expiresAt };
     if (business.status !== "APPROVED" || business.archivedAt) return null;
-    if (existing && b.status === "PAYMENT_PENDING") return existing;
+    if (existing && b.status === "PAYMENT_PENDING")
+      return { ...existing, expiresAt: b.expiresAt };
     if (b.status !== "RESERVED") return null;
+    if (provider === RAZORPAY && b.pricePaise < 100) {
+      throw new BookingError(
+        409,
+        "MINIMUM_PAYMENT",
+        "Razorpay payments start at ₹1.",
+      );
+    }
     gateway(provider); // Validate merchant settings before moving the hold into checkout.
     await transition(tx, b, "PAYMENT_PENDING", business.id, customerId, now);
-    return tx.payment.create({
+    const created = await tx.payment.create({
       data: {
         bookingId: id,
         reference: ref(),
         amountPaise: b.pricePaise,
         provider,
         status: "PENDING",
-        method: provider === LOCAL ? method : "Juspay HyperCheckout",
+        method:
+          provider === LOCAL
+            ? method
+            : provider === RAZORPAY
+              ? "Razorpay"
+              : "Juspay HyperCheckout",
         scenario: provider === LOCAL ? scenario : null,
         dueAt:
-          provider === JUSPAY
+          provider !== LOCAL
             ? new Date(+now + 60000)
             : scenario === "delayed"
               ? new Date(+now + 10000)
@@ -137,14 +160,37 @@ export async function beginCheckout(
                 : now,
       },
     });
+    return { ...created, expiresAt: b.expiresAt };
   }, options);
   if (!payment) closed();
   if (payment.status !== "PENDING")
     return { reference: payment.reference, checkoutUrl: null };
   const o = { ...payment, customerId };
-  if (payment.provider === JUSPAY) {
+  if (payment.provider === RAZORPAY) {
+    const link =
+      payment.checkoutUrl && payment.providerOrderId
+        ? { url: payment.checkoutUrl, id: payment.providerOrderId }
+        : await razorpay().createLink(o);
+    const active = await db.payment.updateMany({
+      where: {
+        id: payment.id,
+        status: "PENDING",
+        booking: { status: "PAYMENT_PENDING", expiresAt: { gt: new Date() } },
+      },
+      data: { checkoutUrl: link.url, providerOrderId: link.id },
+    });
+    if (!active.count) {
+      await db.payment.updateMany({
+        where: { id: payment.id, status: { in: ["PENDING", "FAILED"] } },
+        data: { providerOrderId: link.id, dueAt: new Date() },
+      });
+      closed();
+    }
+    return { reference: o.reference, checkoutUrl: link.url };
+  }
+  if (payment.provider !== LOCAL) {
     const checkoutUrl =
-      payment.checkoutUrl ?? (await gateway(JUSPAY).session(o));
+      payment.checkoutUrl ?? (await gateway(payment.provider).session(o));
     if (!payment.checkoutUrl)
       await db.payment.update({
         where: { id: payment.id },
@@ -314,6 +360,7 @@ export async function reconcileRefund(reference: string) {
         dueAt: null,
       },
     });
+    await settlementReversal(tx, b.id, intent.id, intent.amountPaise);
     const current = await tx.booking.findUniqueOrThrow({ where: { id: b.id } });
     if (current.status === "REFUND_PENDING")
       await transition(tx, current, "REFUNDED", business.id, null, now);
@@ -337,13 +384,23 @@ export async function reconcileRefund(reference: string) {
     });
   }, options);
 }
-export async function verifyJuspay(reference: string) {
+async function verifyGateway(reference: string, provider: string) {
   const o = await order(reference);
-  if (o.provider !== JUSPAY) missing();
-  await settle(JUSPAY, await gateway(JUSPAY).status(o));
+  if (o.provider !== provider) missing();
+  if (
+    o.status === "PENDING" ||
+    (o.status === "FAILED" && o.dueAt) ||
+    provider === JUSPAY
+  )
+    await settle(provider, await gateway(provider).status(o));
   await reconcileRefund(reference);
   return o.bookingId;
 }
+export const verifyJuspay = (reference: string) =>
+  verifyGateway(reference, JUSPAY);
+export const verifyRazorpay = (reference: string) =>
+  verifyGateway(reference, RAZORPAY);
+
 export async function refreshCheckout(
   customerId: string,
   bookingId: string,
@@ -355,14 +412,14 @@ export async function refreshCheckout(
     where: {
       bookingId,
       booking: { customerId },
-      provider: { in: [LOCAL, JUSPAY] },
+      provider: { in: checkoutProviders },
     },
   });
   if (!p) missing();
-  if (p.provider === JUSPAY) {
+  if (p.provider !== LOCAL) {
     if (simulationOnly) simulationRequired();
     if (finishPending) closed();
-    await verifyJuspay(p.reference);
+    await verifyGateway(p.reference, p.provider);
   } else {
     if (
       (p.scenario === "delayed" && p.dueAt && +p.dueAt <= Date.now()) ||
@@ -383,7 +440,7 @@ export async function reconcilePayments() {
     now = new Date();
   const due = await db.payment.findMany({
     where: {
-      provider: { in: [LOCAL, JUSPAY] },
+      provider: { in: checkoutProviders },
       OR: [
         { dueAt: { lte: now } },
         {
@@ -409,7 +466,8 @@ export async function reconcilePayments() {
     if (!claimed.count) continue;
     try {
       if (p.status === "SUCCEEDED") await reconcileRefund(p.reference);
-      else if (p.provider === JUSPAY) await verifyJuspay(p.reference);
+      else if (p.provider !== LOCAL)
+        await verifyGateway(p.reference, p.provider);
       else
         await settle(
           LOCAL,

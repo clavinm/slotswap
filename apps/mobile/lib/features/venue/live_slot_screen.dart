@@ -8,9 +8,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/networking/api_failure.dart';
 import '../../shared/design.dart';
+import '../../shared/ticket_refresh_indicator.dart';
 import '../../shared/motion.dart';
 import '../auth/auth_session.dart';
-import '../checkout/live_checkout_data.dart';
+import '../checkout/cart_review.dart';
+import '../../core/networking/api_client.dart';
 import '../customer/customer_data.dart';
 import '../discovery/market_widgets.dart';
 import '../discovery/marketplace.dart';
@@ -329,12 +331,27 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
         setState(() => _notice = 'Use a personal booking account to reserve.');
         return;
       }
-      final id = await ref.read(checkoutStoreProvider).reserve(user.id, (
-        slotId: selected.id,
-        dealId: quote.dealId,
-        price: quote.price,
-      ), ref.read(checkoutRepositoryProvider));
-      if (!mounted) return;
+      final cart = await ref
+          .read(apiClientProvider)
+          .post(
+            '/api/cart',
+            {
+              'action': 'select',
+              'slotId': selected.id,
+              if (quote.dealId != null) 'dealId': quote.dealId,
+            },
+            (j) => j as CartJson,
+            authenticated: true,
+          );
+      if (!mounted || ref.read(authSessionProvider).value?.id != user.id) {
+        return;
+      }
+      final id = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          builder: (_) => CartReview(initial: cart, expectedPrice: quote.price),
+        ),
+      );
+      if (!mounted || id == null) return;
       ref.invalidate(bookingHistoryProvider);
       if (ref.read(authSessionProvider).value?.id == user.id) {
         await context.push('/reservation/$id');
@@ -413,7 +430,7 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
+      body: TicketRefreshIndicator(
         onRefresh: () async {
           await _load();
         },
@@ -598,7 +615,7 @@ class _LiveSlotState extends ConsumerState<LiveSlotScreen> {
         details: selected == null
             ? null
             : '${venue.name} · ${DateFormat('EEE, d MMM').format(marketLocalTime(selected.startsAt, venue.timezone))} · ${selected.endsAt.difference(selected.startsAt).inMinutes} min${quote != null && quote.original > quote.price ? '\nSlot price ${marketMoney(quote.original)} · Saving ${marketMoney(quote.original - quote.price)}' : ''}',
-        action: _reserving ? 'Reserving…' : 'Reserve and pay',
+        action: _reserving ? 'Opening review…' : 'Review booking',
         onPressed: ready ? _reserve : null,
       ),
     );

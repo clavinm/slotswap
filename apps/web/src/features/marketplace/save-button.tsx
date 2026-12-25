@@ -6,10 +6,12 @@ export function SaveButton({
   id,
   saved,
   name,
+  labelled = false,
 }: {
   id: string;
   saved: boolean;
   name: string;
+  labelled?: boolean;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -39,23 +41,39 @@ export function SaveButton({
       setBusy(false);
     }
   }
-  return (
+  const control = (
+    <button
+      className={labelled ? "venue-save-toggle" : "save-heart"}
+      type="button"
+      aria-pressed={saved}
+      aria-label={
+        labelled
+          ? saved
+            ? "Remove from saved"
+            : "Save business"
+          : "Save " + name
+      }
+      disabled={busy || refreshing}
+      onClick={toggle}
+    >
+      <Heart aria-hidden size={19} fill={saved ? "currentColor" : "none"} />
+      {labelled && (saved ? "Saved" : "Save business")}
+    </button>
+  );
+  const feedback = error && (
+    <span className={labelled ? "venue-save-error" : "save-error"} role="alert">
+      {error}
+    </span>
+  );
+  return labelled ? (
+    <div className="venue-save">
+      {control}
+      {feedback}
+    </div>
+  ) : (
     <>
-      <button
-        className="save-heart"
-        type="button"
-        aria-pressed={saved}
-        aria-label={"Save " + name}
-        disabled={busy || refreshing}
-        onClick={toggle}
-      >
-        <Heart size={19} fill={saved ? "currentColor" : "none"} />
-      </button>
-      {error && (
-        <span className="save-error" role="alert">
-          {error}
-        </span>
-      )}
+      {control}
+      {feedback}
     </>
   );
 }

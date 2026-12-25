@@ -95,9 +95,8 @@ test("admin directories, suspension, category changes, commission, disputes, aud
     const client = await customer.newPage();
     await client.goto("/checkout/" + bookingId);
     await client.getByText("Report a booking issue").click();
-    await client
-      .getByLabel("What happened?")
-      .fill("Fixture appointment mismatch");
+    const reason = "Fixture appointment mismatch " + bookingId;
+    await client.getByLabel("What happened?").fill(reason);
     await client.getByRole("button", { name: "Submit dispute" }).click();
     await expect(client.getByText("Awaiting review")).toBeVisible();
     const platform = await page.request.get("/api/admin/analytics");
@@ -109,6 +108,8 @@ test("admin directories, suspension, category changes, commission, disputes, aud
     ).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Administration" });
     await nav.getByRole("link", { name: "Disputes" }).click();
+    await page.getByLabel("Search disputes").fill(reason);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
     const disputeRow = page
       .getByRole("listitem")
       .filter({ hasText: bookingId });

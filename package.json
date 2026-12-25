@@ -18,14 +18,19 @@
     "test:e2e": "playwright test",
     "db:generate": "prisma generate --config prisma.config.ts",
     "db:migrate": "prisma migrate deploy --config prisma.config.ts",
+    "db:seed:hosted-demo": "tsx --env-file=.env.hosted-demo packages/database/seed.ts --hosted-demo",
     "db:seed": "tsx --env-file-if-exists=.env packages/database/seed.ts",
     "postinstall": "npm run db:generate",
     "test": "vitest run packages/database/tests packages/domain/tests apps/worker/tests --no-file-parallelism",
     "local:start": "node scripts/local-env.mjs && node --env-file=.env scripts/native-services.mjs start",
     "local:stop": "node --env-file=.env scripts/native-services.mjs stop",
+    "worker:hosted-demo": "tsx --env-file=.env.hosted-demo apps/worker/main.ts --hosted-demo",
     "worker": "tsx --env-file-if-exists=.env apps/worker/main.ts",
     "bookings:expire": "tsx --env-file-if-exists=.env scripts/expire-bookings.ts",
-    "test:concurrency": "playwright test tests/contention.spec.ts --workers=1"
+    "test:concurrency": "playwright test tests/contention.spec.ts --workers=1",
+    "admin:grant": "tsx --env-file-if-exists=.env scripts/grant-admin.mts",
+    "mobile:brand": "node apps/mobile/tool/apply-brand.mjs",
+    "search:reindex": "tsx --env-file-if-exists=.env scripts/search-reindex.mts"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
@@ -33,7 +38,8 @@
     "prettier": "3.10.2",
     "prisma": "7.10.1",
     "tsx": "4.23.15",
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "sharp": "0.35.6"
   },
   "overrides": {
     "@prisma/config": {
